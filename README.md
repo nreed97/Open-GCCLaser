@@ -16,8 +16,8 @@ MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on
 |---|---|---|
 | 0 | Decode the protocol from captures, build a decoder/linter | **Done** |
 | 1 | Stock MSPLOT on 64-bit Windows (and 32-bit) | **Done** |
-| 2 | Map the original driver's functions onto the MSPLOT source | In progress |
-| 3 | Renderer: Mercury output (header, pens, raster, vectors, 3D, stamp) | Next |
+| 2 | Map the original driver's functions onto the MSPLOT source | **Done**: [docs/function_map.md](docs/function_map.md) |
+| 3 | Renderer: Mercury output (header, pens, raster, vectors, 3D, stamp) | In progress |
 | 4 | Properties UI: pen table and job options like the GCC dialogs | Planned |
 | 5 | Signed installer for Win10/11 x64 | Planned (test-signed packages exist) |
 | 6 | Side-by-side validation against the original driver, then real cuts | Planned |
@@ -57,7 +57,12 @@ real captures in `tests/golden/`; the full spec is in [docs/REBUILD_SCOPE.md](do
 - **Vectors:** after `ESC%E;`, `SP<pen>;` then relative `PU`/`PD` moves in dots. Pens with Raster or
   Vector unticked drop those objects. Mirror negates every X move.
 - **Not part of the stream:** air assist (manual on this machine).
-- **Still unknown:** the `RS` mask, why PPI 750 was sent as 700, a custom Shoulder Level curve,
+- **How the original driver works** (Phase 2): GDI plays each page into a banded surface. A first
+  pass records every object's bounds and pen and captures hairlines as vectors; then each band is
+  rasterised and written as rows spanning the objects' bounds plus the runway; vectors come last,
+  sorted nearest-neighbour. The pen table also has per-pen PPI, Blow and Auto Focus columns, and the
+  options page has a "Use Acceleration Area" tick that switches the runway.
+- **Still unknown:** the `RS` mask (possibly the Blow ticks), why PPI 750 was sent as 700, a custom Shoulder Level curve,
   Color-Fill mode.
 
 ## Install a test build
@@ -86,6 +91,8 @@ Output goes to `build\<arch>\<config>\`: `oglplot.dll` (render), `oglplui.dll` (
 
 - `tools/gccview/gccview.py FILE.prn [--png OUT] [--dump]` decodes, lints and previews a GL358 print file.
 - `tools/re/xref.py` is a capstone helper used to read the original DLLs.
+- `tools/re/funcmap.py` maps the original DLLs' functions to the MSPLOT source; `tools/re/dialogs.py`
+  dumps their dialog layouts. Output is in `docs/re/`.
 
 ## Layout
 
