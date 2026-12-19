@@ -20,6 +20,18 @@ The test codes (0a, 1a … 4a) are the same as in the test list.
 - GCC's real printer is only read: `setup` reads its driver name. Nothing is ever printed to it, and
   its settings are never changed.
 
+## GL358 and the spooler
+
+GL358 crashes the Windows 7 spooler (in `msvcrt.dll`) when it renders a spooled job that didn't come
+from CorelDRAW. So "GL358 (file)" is set up with **advanced printing features off**. GL358 then
+renders inside `testrun.exe` instead of the spooler: if it still crashes, only testrun dies, and it puts
+`mercury.ini` back first. If you made "GL358 (file)" with an earlier testrun, run `testrun setup` again
+to change it. If testrun crashes on a GL358 print, send `testrun.log` and the Application event-log
+entry.
+
+If the spooler does crash, clear the queue before starting it again (admin Command Prompt):
+`net stop spooler`, `del /q C:\Windows\System32\spool\PRINTERS\*`, `net start spooler`.
+
 ## Use (Windows 7, in the unzipped `tools` folder)
 
 The exe asks for administrator rights, because it has to write `mercury.ini` in the driver folder.

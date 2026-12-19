@@ -119,6 +119,18 @@ static void RestoreIni(void)
         Say(L"mercury.ini put back as it was.\n");
 }
 
+/* GL358 crashes the spooler when it renders a spooled (EMF) job from anything but CorelDRAW. With
+   RAW_ONLY ("Enable advanced printing features" off) it renders inside this process instead, so a
+   crash takes down testrun, not the spooler. Put mercury.ini back if that happens. */
+static LONG WINAPI OnCrash(EXCEPTION_POINTERS *ep)
+{
+    Say(L"\n  CRASH 0x%08lx at %p while printing. If this was a GL358 print, GL358 crashed inside\n"
+        L"  testrun (the spooler is fine).\n", ep->ExceptionRecord->ExceptionCode,
+        ep->ExceptionRecord->ExceptionAddress);
+    RestoreIni();
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 static BOOL WINAPI OnCtrl(DWORD ev)
 {
     (void)ev;
@@ -168,7 +180,19 @@ static int Setup(const wchar_t *real)
         return 1;
     }
     if (GetInfo2(GL_PRINTER)) {
-        wprintf(L"\"%s\" already exists. Nothing to do.\n", GL_PRINTER);
+        PRINTER_INFO_2W *cur = GetInfo2(GL_PRINTER);
+        PRINTER_DEFAULTSW pd = { NULL, NULL, PRINTER_ALL_ACCESS };
+        if (cur && !(cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY) && OpenPrinterW(GL_PRINTER, &h, &pd)) {
+            cur->Attributes |= PRINTER_ATTRIBUTE_RAW_ONLY;
+            cur->pSecurityDescriptor = NULL;
+            if (SetPrinterW(h, 2, (LPBYTE)cur, 0))
+                wprintf(L"\"%s\": advanced printing features turned off (GL358 renders in testrun, not the spooler).\n", GL_PRINTER);
+            else
+                fwprintf(stderr, L"Couldn't change \"%s\" (%lu).\n", GL_PRINTER, GetLastError());
+            ClosePrinter(h);
+        } else {
+            wprintf(L"\"%s\" already exists and is set up. Nothing to do.\n", GL_PRINTER);
+        }
         return 0;
     }
     memset(&pi, 0, sizeof(pi));
@@ -178,7 +202,7 @@ static int Setup(const wchar_t *real)
     pi.pPrintProcessor = src->pPrintProcessor ? src->pPrintProcessor : L"WinPrint";
     pi.pDatatype = L"RAW";
     pi.pComment = L"Open-GCCLaser test runner: GL358 printing to files only";
-    pi.Attributes = PRINTER_ATTRIBUTE_LOCAL;
+    pi.Attributes = PRINTER_ATTRIBUTE_LOCAL | PRINTER_ATTRIBUTE_RAW_ONLY;   /* see OnCrash */
     if (!(h = AddPrinterW(NULL, 2, (LPBYTE)&pi))) {
         fwprintf(stderr, L"AddPrinter failed (%lu).\n", GetLastError());
         return 1;
@@ -509,6 +533,13 @@ static int Run(int argc, wchar_t **argv)
     }
     gIniSaved = TRUE;
     SetConsoleCtrlHandler(OnCtrl, TRUE);
+    SetUnhandledExceptionFilter(OnCrash);
+    if (!(gl->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
+        fwprintf(stderr, L"\"%s\" still has advanced printing features on, so GL358 would render in the\n"
+                         L"spooler and crash it. Run  testrun setup \"<GCC's printer>\"  again to turn them off.\n", GL_PRINTER);
+        RestoreIni();
+        return 1;
+    }
     {   /* writable? */
         SetIni(NULL, 0);
         if (!WritePrivateProfileStringW(L"Job", L"Dpi", L"500", gIni)) {
