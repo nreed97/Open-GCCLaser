@@ -50,6 +50,8 @@ typedef struct _MERC_JOB {
     int         RasterPen;          /* pen selected for the raster block (1..16) */
     int         VectorPen0;         /* vector-only jobs: pen selected before ESC%E */
     int         UseRunway;          /* "Use Acceleration Area"; 1 in every capture so far */
+    int         ScaleY;             /* rotary: SC Y value (merc_rotary_scale), 0 = flat bed (SC Y = Dpi).
+                                       A rotary Home job also ends without the park move. */
 } MERC_JOB;
 
 typedef int (*MERC_SINK)(void *ctx, const void *data, unsigned long len);   /* nonzero = ok */
@@ -74,6 +76,9 @@ typedef struct _MERC_WRITER {
 void merc_default_machine(MERC_MACHINE *m);
 void merc_freqs(const MERC_MACHINE *m, int ppi, int speed, int *r, int *v, int *f);
 int  merc_runway_bytes(const MERC_MACHINE *m, int speed, int dpi, int depth);
+/* Rotary fixture: SC Y value for a cylinder of diameter_um (0.001 mm). GL358: diameter * dpi / 88973,
+   rounded down, so an 88.973 mm cylinder needs no scaling (50 mm -> 280, 75 mm -> 421 at 500 DPI). */
+int  merc_rotary_scale(int diameter_um, int dpi);
 unsigned long merc_rle(const unsigned char *in, unsigned long n, unsigned char *out);
 
 int  merc_init(MERC_WRITER *w, const MERC_MACHINE *m, const MERC_JOB *j, MERC_SINK sink, void *ctx);

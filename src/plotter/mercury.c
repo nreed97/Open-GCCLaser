@@ -40,6 +40,9 @@ typedef struct _MSET {
     int     Contrast;       /* GL358 contrast setting, shifts the dither level */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
     int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
+    int     Rotary;         /* rotary fixture on */
+    int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
+    int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
     MPEN    Pen[MERC_PEN_COUNT];
 } MSET;
 
@@ -163,6 +166,7 @@ static void LoadSettings(MSET *s)
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
+    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0;
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
         s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
@@ -201,6 +205,9 @@ static void LoadSettings(MSET *s)
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
     s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
+    s->Rotary    = GetPrivateProfileIntW(L"Rotary", L"Enable", s->Rotary, ini);
+    s->RotaryDia = GetPrivateProfileIntW(L"Rotary", L"Diameter", s->RotaryDia, ini);
+    s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
         s->Pen[i].Speed  = GetPrivateProfileIntW(sec, L"Speed",  s->Pen[i].Speed, ini);
@@ -851,6 +858,7 @@ static void EncodePage(PPDEV pPDev)
     j.Depth = depth;
     j.RasterPen = best + 1;
     j.UseRunway = pm->S.UseRunway;
+    j.ScaleY = pm->S.Rotary ? merc_rotary_scale(pm->S.RotaryDia, j.Dpi) : 0;
     j.ParkX = (int)(((LONGLONG)pm->S.ParkX * pm->S.Dpi + 1270) / 2540);
     j.ParkY = (int)(((LONGLONG)pm->S.ParkY * pm->S.Dpi + 1270) / 2540);
     padpx = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) * 8 / depth : 0;
@@ -863,7 +871,9 @@ static void EncodePage(PPDEV pPDev)
     if (pm->nVec > 1)
         qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
 
-    if (pm->S.Position == MERC_POS_HOME)                /* machine X origin is 25 mm left of the field */
+    if (pm->S.Position == MERC_POS_HOME && pm->S.Rotary) /* rotary: Offset replaces the 25 mm (GL358) */
+        dx = (LONG)((LONGLONG)pm->S.RotaryOff * pm->S.Dpi * 10 / 254000);
+    else if (pm->S.Position == MERC_POS_HOME)           /* machine X origin is 25 mm left of the field */
         dx = (LONG)(((LONGLONG)pm->S.HomeOffX * pm->S.Dpi + 1270) / 2540);
 
     if (pm->S.Position == MERC_POS_CENTER) {

@@ -66,6 +66,8 @@ int main(int argc, char **argv)
             j.Home = !strcmp(mode, "home");
         } else if (!strncmp(line, "park ", 5)) {
             sscanf(line + 5, "%d %d", &j.ParkX, &j.ParkY);
+        } else if (!strncmp(line, "scaley ", 7)) {
+            j.ScaleY = atoi(line + 7);
         } else if (!strncmp(line, "depth ", 6)) {
             j.Depth = atoi(line + 6);
         } else if (!strncmp(line, "rasterpen ", 10)) {

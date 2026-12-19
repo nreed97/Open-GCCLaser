@@ -144,7 +144,7 @@ int merc_begin(MERC_WRITER *w, int has_raster)
         sprintf(ppi, "%d", j->Ppi);
     else
         strcpy(ppi, "Auto");
-    putf(w, "RS65535;PI%s;IP0,0,2032,2032;SC0,%d,0,%d;", ppi, j->Dpi, j->Dpi);
+    putf(w, "RS65535;PI%s;IP0,0,2032,2032;SC0,%d,0,%d;", ppi, j->Dpi, j->ScaleY ? j->ScaleY : j->Dpi);
     if (has_raster)
         putf(w, "%s%d,%d;SP%d;PR1,0;", mv, j->StartX, j->StartY, j->RasterPen);
     /* The original always counts the PR1,0 nudge, even in vector-only jobs where it never sends it. */
@@ -238,11 +238,18 @@ int merc_path(MERC_WRITER *w, int pen, const int *xy, unsigned long npts)
     return w->Ok;
 }
 
+int merc_rotary_scale(int diameter_um, int dpi)
+{
+    return diameter_um > 0 ? (int)((unsigned long long)diameter_um * (unsigned)dpi / 88973u) : 0;
+}
+
 int merc_finish(MERC_WRITER *w)
 {
     if (w->Paths)
         put(w, "PU;", 3);
-    if (w->J.Home)
+    if (w->J.Home && w->J.ScaleY)                   /* rotary: no park move (rotary captures) */
+        put(w, "PG;", 3);
+    else if (w->J.Home)
         putf(w, "PR%d,%d;PG;", w->J.ParkX - w->HeadX, w->J.ParkY - w->HeadY);
     else
         putf(w, "PR%d,%d;PG;", -w->HeadX, -w->HeadY);

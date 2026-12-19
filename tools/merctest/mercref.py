@@ -34,6 +34,7 @@ class Spec:
         self.rows = []            # (y, left, dir, objbytes) with objbytes left-to-right
         self.vectors = []         # (pen, [(x, y), ...]) absolute dots
         self.vector_pen0 = None   # pen selected before ESC%E in vector-only jobs
+        self.scale_y = None       # rotary: SC Y value (diameter_um * dpi // 88973); Home jobs then skip the park move
 
 
 def rle_row(data):
@@ -56,7 +57,7 @@ def encode(s):
     for sp, pw in s.pens:
         w(b"VS%d;FS%d;" % (sp, pw))
     w(b"RS65535;PI%s;" % str(s.ppi).encode())
-    w(b"IP0,0,2032,2032;SC0,%d,0,%d;" % (s.dpi, s.dpi))
+    w(b"IP0,0,2032,2032;SC0,%d,0,%d;" % (s.dpi, s.scale_y or s.dpi))
     move = b"PA" if s.home else b"PR"
     sx, sy = s.start
     # The head starts at the job origin (0,0). The driver always counts the PR1,0 nudge after the
@@ -102,7 +103,9 @@ def encode(s):
             hx, hy = x, y
     if s.vectors:
         w(b"PU;")
-    if s.home:
+    if s.home and s.scale_y:
+        pass                          # rotary: no park move
+    elif s.home:
         w(b"PR%d,%d;" % (s.park[0] - hx, s.park[1] - hy))
     else:
         w(b"PR%d,%d;" % (-hx, -hy))   # back to the job origin
@@ -127,6 +130,8 @@ def extract(data):
             cmd, a = val
             if cmd == "SC":
                 seen_sc = True
+                if len(a) >= 4 and int(a[3]) != int(a[1]):
+                    s.scale_y = int(a[3])
             elif seen_sc and cmd in ("PA", "PR") and a:
                 s.start = (int(a[0]), int(a[1]))
                 break
@@ -146,7 +151,7 @@ def extract(data):
     # gccview tracks the head as sent; the driver's frame is one dot right in vector-only jobs
     dx = 0 if job.rows else 1
     s.vectors = [(pen, [(x + dx, y) for x, y in pts]) for pen, pts in job.vectors]
-    if s.home:
+    if s.home and not s.scale_y:
         # park point = head position before the last PR + that PR
         s.park = (0, 0)
         tmp = Spec()
@@ -170,7 +175,9 @@ def dump_spec(s, out):
         p("pen %d %d\n" % (sp, pw))
     p("ppi %s\ndpi %d\n" % (s.ppi, s.dpi))
     p("start %s %d %d\n" % ("home" if s.home else "rel", *s.start))
-    if s.home:
+    if s.scale_y:
+        p("scaley %d\n" % s.scale_y)
+    if s.home and s.park:
         p("park %d %d\n" % s.park)
     p("depth %d\nrasterpen %d\n" % (s.depth, s.raster_pen))
     if not s.rows and s.vector_pen0:

@@ -26,10 +26,8 @@ MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on
 Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.md).
 
 **Required in the finished driver:** the **rotary fixture** (GL358's "Rotary Fixture" option with
-its diameter setting) as well as the flat bed. Known so far: GL358's UI has a Rotary Fixture
-checkbox and a Rotary Parameter group (Diameter), its settings file has a `[ROTARY]` section
-(DEFAULT_X, OFFSET, DIAMETER, SHOW, DEFAULT), and rotary mode scales the job's Y values by the
-diameter. Still needed: captures with rotary on at two or three diameters, to pin down the scaling.
+its diameter setting) as well as the flat bed. The job format is now done and verified (see
+"Rotary fixture" under Phase 3); the property page that sets the rotary page size is Phase 4.
 
 ### Phase 1 results (Dec 2026)
 
@@ -95,6 +93,17 @@ diameter. Still needed: captures with rotary on at two or three diameters, to pi
     now matches GL358 on all 25 squares, all on pen 1 (`tests/phase3/win7-grey/ogl-corel-grey-0309.prn`).
     Tip: close CorelDRAW before reinstalling, or it keeps using the old driver.
   - `mercury.ini`: `Halftone=DITHER` (default) or `THRESHOLD`, and `Contrast`.
+- **Rotary fixture (Dec 18):** three GL358 captures (50 mm, 75 mm, 75 mm with a 10 mm offset,
+  `tests/rotary/`) plus GL358's code give the whole rule. With rotary on, GL358:
+  - sends `SC0,<dpi>,0,<diameter × dpi / 88973>` (diameter in 0.001 mm, rounded down: 280 for 50 mm,
+    421 for 75 mm at 500 DPI). The design itself is still sent in plain dots; the machine scales Y;
+  - uses the rotary Offset as the X offset (offset × dpi / 25400) instead of the 25 mm Home offset;
+  - ends the job without the park move;
+  - sets the page (in its UI) to 440 mm (`DEFAULT_X`) wide by π × diameter tall, so a centred design
+    sits at half the circumference.
+  - Our encoder rebuilds all three rotary captures byte for byte (and still all 16 flat ones).
+    The driver reads `[Rotary] Enable / Diameter / Offset` from `mercury.ini`; until the Phase 4
+    property page exists, set the page size in the application yourself.
 - **Row direction rule found:** every row inside an object's bounds uses up a direction even when
   it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
 - **Settings for now:** `mercury.ini` in the driver folder (DPI, PPI, mode, position, mirror,
@@ -107,7 +116,7 @@ diameter. Still needed: captures with rotary on at two or three diameters, to pi
   - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);
   - geometric thin lines as vectors (only cosmetic hairlines count);
   - multi-pen raster blocks;
-  - the rotary fixture (required, see above).
+  - rotary page size set by the driver (for now set it in the application; Phase 4).
 - **Grey-step test:** `gditest ... grey` prints 25 squares (greys 5–95 % and six muted colours);
   `python -I tools/gditest/greystep.py ours.prn gl358.prn` reads each square's dither level from
   both files. On Windows 11 every square comes out at the level our formula predicts; the same

@@ -121,6 +121,15 @@ Relative moves continue from wherever the last raster row left the head. The dri
 
 `PG` ends the page. There is no PJL/UEL wrapper.
 
+### Rotary fixture
+Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERUI.dll:
+- `SC0,<dpi>,0,<Ys>` with Ys = diameter_um × dpi / 88973 (unsigned, rounded down; 0x40cf4f). 50 mm → 280, 75 mm → 421. Row and vector coordinates stay in page dots.
+- X offset (`+0x1be4`): rotary uses OFFSET_um × dpi × 10 / 254000 (0x40cb5a) instead of the Home X offset. A 10 mm offset moves everything +196 dots.
+- No end move: the job ends `ESC%E;PG;`.
+- UI (0x40db62): page width = `DEFAULT_X` (440 mm), page height = round(diameter × 3.1416). A design centred on that page is centred on the circumference.
+- `ESC!s<diameter>R` (0x40f424) is only in the Explorer header (OutHeaderExp), not in Mercury jobs.
+- `[ROTARY]` in GL358_MER.ini: DEFAULT_X = 440000, OFFSET = 0, DIAMETER = 50000 (0.001 mm), SHOW = 1, SWITCH_DEF = 0.
+
 ### Still unknown (needs captures with one setting changed)
 - The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
 - `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures, or a constant.
