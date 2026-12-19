@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Open-GCCLaser box-width test (TEST_PLAN 4, extra 32-dot block). GL358 only. Page 635 x 458 mm.
+     Black boxes, 5 mm tall, widths 10.0 10.1 10.2 10.5 12.8 13.0 16.0 mm, one per row. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="635mm" height="458mm" viewBox="0 0 635 458">
+  <rect x="20" y="20" width="10.0" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="30" width="10.1" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="40" width="10.2" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="50" width="10.5" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="60" width="12.8" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="70" width="13.0" height="5" fill="#000000" stroke="none"/>
+  <rect x="20" y="80" width="16.0" height="5" fill="#000000" stroke="none"/>
+</svg>

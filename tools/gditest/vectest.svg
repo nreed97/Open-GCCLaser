@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Open-GCCLaser vector-mode / position / mirror test. Page 635 x 458 mm. Open with File > Open in CorelDRAW.
+     After opening: select the 4 outlined shapes and set Outline = Hairline (no fill). Keep colours RGB.
+     Pen colours: red = pen 2, green = pen 3, blue = pen 5. The filled square is black (pen 1 raster).
+     Drawing order is deliberate (inner, outer, middle, circle): don't reorder. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="635mm" height="458mm" viewBox="0 0 635 458">
+  <rect x="20" y="20" width="20" height="20" fill="#000000" stroke="none"/>
+  <rect x="80" y="40" width="20" height="15" fill="none" stroke="#00ff00" stroke-width="0.01"/>
+  <rect x="50" y="20" width="80" height="55" fill="none" stroke="#ff0000" stroke-width="0.01"/>
+  <rect x="65" y="30" width="50" height="35" fill="none" stroke="#0000ff" stroke-width="0.01"/>
+  <circle cx="160" cy="35" r="10" fill="none" stroke="#ff0000" stroke-width="0.01"/>
+</svg>

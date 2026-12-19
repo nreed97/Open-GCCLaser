@@ -58,9 +58,9 @@ difference. Note which square and row it starts in.
 
 ## 2. Vector modes (code only so far)
 
-Design: three nested rectangles (outer, middle, inner) drawn as hairlines in three pen colours (red,
-blue, green), drawn in a jumbled order (inner first, then outer, then middle). Add a separate small
-circle off to one side, and one filled black square so there's raster before the cuts.
+Design: `tools/gditest/vectest.svg`. It has three nested rectangles drawn as hairlines in three pen colours
+(green inner, red outer, blue middle, drawn in that jumbled order), a separate red circle, and one filled
+black square so there's raster before the cuts. After opening it, set the outlines to Hairline.
 
 | Test | GL358 Vector Function | `VectorMode=` | Expected |
 |---|---|---|---|
@@ -74,21 +74,21 @@ directions.
 
 ## 3. Modes through the driver (the encoder is proven; the render path isn't)
 
-- [ ] `3d`: a white-to-black gradient box in 3D Mode at 80 % power. Levels should match GL358 row by
+- [ ] `3d`: `gradient3d.svg` (21 bars, 0–100 % black) in 3D Mode at 80 % power. Levels should match GL358 row by
   row (level = 2 × black %, capped at 199, × power / 100).
-- [ ] `stamp`: black text and a circle in Stamp Mode, Pitch 0.3 mm, then 1.0 mm. Compare the shoulder
+- [ ] `stamp`: `stamp.svg` (square, ring, thin bar, triangle) in Stamp Mode, Pitch 0.3 mm, then 1.0 mm. Compare the shoulder
   on every edge.
-- [ ] `mirror`: the basic design with Mirror on.
-- [ ] `relative` and `center`: the same design in Relative and Center position modes.
-- [ ] `rotary50`: Rotary Fixture on, diameter 50 mm, page 440 × 157.08 mm, a design centred on the
-  page. Compare with GL358 (`SC0,500,0,280`, no park move at the end).
+- [ ] `mirror`: `vectest.svg` with Mirror on.
+- [ ] `relative` and `center`: `vectest.svg` in Relative and Center position modes.
+- [ ] `rotary50`: `rotary50.svg` (page 440 × 157.08 mm, design centred), Rotary Fixture on, diameter
+  50 mm. Compare with GL358 (`SC0,500,0,280`, no park move at the end).
 
 ## 4. Open questions that need a new capture
 
 Each needs only a GL358 print, with the one setting changed.
 
-- [ ] **Extra 32-dot block.** Print boxes of a few widths (for example 10.0, 10.1, 10.2, 10.5 and
-  12.8 mm wide) in one job, to find when GL358 adds one more 32-dot block to 1-bit rows.
+- [ ] **Extra 32-dot block.** Print `widths.svg` (boxes 10.0, 10.1, 10.2, 10.5, 12.8, 13.0 and 16.0 mm
+  wide) in one job, to find when GL358 adds one more 32-dot block to 1-bit rows.
 - [ ] **Other DPIs in Home mode.** The same box at 250 and 1000 DPI, Home: is the X offset still 25 mm
   and the park point still 660 mm?
 - [ ] **PPI 750.** Set PPI 750 and check whether the file says `PI700` again (and what other values

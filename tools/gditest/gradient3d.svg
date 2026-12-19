@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Open-GCCLaser 3D-mode test: 21 bars, 0 % to 100 % black in 5 % steps (left to right). Page 635 x 458 mm.
+     Open with File > Open, keep colours RGB, no outlines. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="635mm" height="458mm" viewBox="0 0 635 458">
+  <rect x="20" y="20" width="5" height="20" fill="#ffffff" stroke="none"/>
+  <rect x="25" y="20" width="5" height="20" fill="#f2f2f2" stroke="none"/>
+  <rect x="30" y="20" width="5" height="20" fill="#e6e6e6" stroke="none"/>
+  <rect x="35" y="20" width="5" height="20" fill="#d9d9d9" stroke="none"/>
+  <rect x="40" y="20" width="5" height="20" fill="#cccccc" stroke="none"/>
+  <rect x="45" y="20" width="5" height="20" fill="#bfbfbf" stroke="none"/>
+  <rect x="50" y="20" width="5" height="20" fill="#b3b3b3" stroke="none"/>
+  <rect x="55" y="20" width="5" height="20" fill="#a6a6a6" stroke="none"/>
+  <rect x="60" y="20" width="5" height="20" fill="#999999" stroke="none"/>
+  <rect x="65" y="20" width="5" height="20" fill="#8c8c8c" stroke="none"/>
+  <rect x="70" y="20" width="5" height="20" fill="#808080" stroke="none"/>
+  <rect x="75" y="20" width="5" height="20" fill="#737373" stroke="none"/>
+  <rect x="80" y="20" width="5" height="20" fill="#666666" stroke="none"/>
+  <rect x="85" y="20" width="5" height="20" fill="#595959" stroke="none"/>
+  <rect x="90" y="20" width="5" height="20" fill="#4d4d4d" stroke="none"/>
+  <rect x="95" y="20" width="5" height="20" fill="#404040" stroke="none"/>
+  <rect x="100" y="20" width="5" height="20" fill="#333333" stroke="none"/>
+  <rect x="105" y="20" width="5" height="20" fill="#262626" stroke="none"/>
+  <rect x="110" y="20" width="5" height="20" fill="#1a1a1a" stroke="none"/>
+  <rect x="115" y="20" width="5" height="20" fill="#0d0d0d" stroke="none"/>
+  <rect x="120" y="20" width="5" height="20" fill="#000000" stroke="none"/>
+</svg>
