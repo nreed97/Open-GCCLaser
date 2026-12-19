@@ -111,6 +111,9 @@ exit /b 0
 
 rem ---- call :printer "<printer name>" "<model name>"
 :printer
+rem An existing printer keeps its name and picks up the updated driver; adding it again would make "(Copy 1)".
+reg query "%PRNKEY%\%~1" >nul 2>&1
+if not errorlevel 1 goto :printer_exists
 rundll32 printui.dll,PrintUIEntry /if /q /b "%~1" /f "%PKG%ogl_test.inf" /r "FILE:" /m "%~2"
 call :waitkey "%PRNKEY%\%~1"
 if not errorlevel 1 goto :printer_ok
@@ -122,6 +125,9 @@ echo   FAILED to add printer: %~1
 exit /b 1
 :printer_ok
 echo   printer added: %~1
+exit /b 0
+:printer_exists
+echo   printer already there, now using the updated driver: %~1
 exit /b 0
 
 rem ---- call :waitkey "<registry key>"  - waits up to ~10 s for the key to appear
