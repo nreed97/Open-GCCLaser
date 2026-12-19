@@ -1,0 +1,8 @@
+LIBRARY msplot64
+
+
+EXPORTS
+    DllMain
+    DrvQueryDriverInfo
+    DrvEnableDriver
+    DrvDisableDriver

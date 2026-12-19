@@ -1,0 +1,8 @@
+* text=auto
+*.prn binary
+*.pcd binary
+*.png binary
+*.ico binary
+*.hlp binary
+*.cmd text eol=crlf
+*.bat text eol=crlf

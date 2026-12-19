@@ -1,0 +1,25 @@
+# Build output
+/build/
+build.log
+*.obj
+*.pdb
+*.ilk
+
+# Original GCC driver files (proprietary; keep local, not in the public repo)
+/GL358_MER.dll
+/GL358_MERUI.dll
+/GL358.PCD
+/GL358.inf
+/GL358_MER.ini
+/GL358LNG.ini
+/GL358MLNG.ini
+/gccui.hlp
+/Readme.txt
+/Driver-How to Install 32bit Driver_JorVer.pdf
+/README_ L_DR_Win2x_Mercury_V358.jpg
+
+# Personal design capture (not a test pattern)
+/tests/golden/PMAG.prn
+/tests/golden/previews/PMAG.png
+
+__pycache__/

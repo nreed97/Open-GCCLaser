@@ -1,0 +1,161 @@
+# Mercury LaserPro I — 64-bit driver rebuild: reverse-engineering findings & scope
+
+Status: static analysis of the v3.58 driver files, plus real captures from the original driver (`tests/golden/`) that confirm the Mercury stream format.
+Date: 2026-10-29
+
+---
+
+## 1. What the original driver is
+
+| File | What it is |
+|---|---|
+| `GL358_MER.dll` | **Rendering DLL.** 32-bit (i386) *user-mode* GDI printer driver (exports `DrvEnableDriver`, `DrvQueryDriverInfo`, `DrvDisableDriver`; imports `Eng*`/`PATHOBJ_*`/`CLIPOBJ_*` from GDI32 and `WritePrinter` from winspool). Built 2007-01-25. |
+| `GL358_MERUI.dll` | **UI DLL.** Property sheets: pen table, DPI, modes, position, etc. (`DrvDocumentPropertySheets`, `DrvDeviceCapabilities`, `DrvConvertDevMode`…). Reads/writes `.MER` parameter files. |
+| `GL358.PCD` | Plotter characterization data. Magic `Plot`, model name "GCC Mercury (Laser)", init string `;BP;IN;SP0;`, paper sizes. This is the binary format made by Microsoft's **`plotgpc.exe`**. |
+| `GL358_MER.ini` | Machine profile: DPI list, 16-pen defaults, bed size, compression, frequency limits, shoulder table (see §3). |
+| `GL358LNG.ini`, `GL358MLNG.ini` | UTF-16 UI string tables (multi-language). |
+| `GL358.inf` | Win2000/XP plotter-class INF. **x86 only** (`SourceDisksNames.x86`). |
+
+**Key conclusion:** GCC took Microsoft's **MSPLOT** sample driver (`plotter.dll` + `plotui.dll` + `plotgpc`) from the old DDK and modified it. They added GCC's own PCL-style raster path, dithering, vector sorting, and an `ESC !` command set for the laser parameters. The PCD file format, DLL export set and debug strings all match MSPLOT.
+
+It does not run on 64-bit Windows because the spooler only loads print drivers built for the OS architecture. Nothing in it is specific to the parallel port: it hands bytes to `WritePrinter`, and it never reads back from the device. **Any port that accepts a raw byte stream will work**, including LPT1 (onboard or PCIe card) and USB-to-parallel printer adapters (USB00x port).
+
+## 2. The wire protocol
+
+**Confirmed against real captures** (`tests/golden/`, decoded by `tools/gccview/gccview.py`). The driver has two output paths, chosen by `MACH_TYPE` in the machine ini:
+
+- **Mercury group (`MACH_TYPE=0`, our machine):** HP-GL/2 with PCL-style raster rows embedded in it. Described below; both captures use it.
+- **Explorer group (`MACH_TYPE=1`):** a PJL/PCL stream with GCC `ESC!` pen tables (`OutHeaderExp` @ `0x40f3bb`). This path **is not used for the Mercury** and is out of scope. An earlier draft of this doc described it as the Mercury format by mistake.
+
+Function addresses refer to `GL358_MER.dll`, image base `0x400000`.
+
+### Job header — `0x410bf4`
+```
+ESC%N<jobname>                    job name (the CorelDRAW document name)
+ESC IN;                           HP-GL/2 init
+VS<speed>;FS<power>;  × 16        pens 1..16 in order. Speed in 0.1 % (VS770 = 77 %), power in % (FS80 = 80 %)
+RS<mask>;                         16-bit mask, bit i = pen i flag (pen+0x20). NOT the Raster or Vector checkbox (stays 65535 with pen 1 Raster off, and with pen 2 Vector off in -6/-8/-stamp)
+PI<ppi>;                          PPI 30..1500 → the number; anything else → "Auto"
+IP0,0,2032,2032; SC0,<dpi>,0,<dpi>;   user unit = 1 dot at job DPI (rotary mode scales the Y value by diameter)
+PA<x>,<y>;  |  PR<dx>,<dy>;       start: Home = absolute PA; Relative / Center = PR from the head's current position
+SP<pen>; PR1,0;                   (raster jobs)
+```
+**Vector-only jobs** (no raster objects, or all raster pens switched off) skip `SP1;PR1,0;`. The raster setup (`*t`, `*U`, `*M`, `*b1M`) is still sent, then `PU;PR<start>;SP<pen>;ESC%E;SP<pen>;PR;` follows, so `%E` is sent with no matching `%A`.
+
+**Mirror** negates every X move: the start, the raster passes and the vectors. In the captures the start goes from `PR-234,-220` to `PR232,-220` (center mode, rounding differs by 2), and the end move from `PR233,220` to `PR-233,220`.
+
+**A pen with Raster unticked** drops every raster object mapped to that pen; nothing is sent for them. A grayscale gradient maps to pen 1.
+
+Captured examples:
+- 500 DPI, default pens, Home: `VS500;FS50;`×16 `RS65535;PIAuto;…SC0,500,0,500;PA545,191;`
+- 250 DPI, pen 1 at 77 % / 80 %, PPI 700, Relative: `VS770;FS80;VS500;FS50;`… `RS65535;PI700;…SC0,250,0,250;PR12,221;`
+- Center mode: `PR-626,-194;`. The whole job ends up centred on the head (the captured extent is −498…498 × −227…226 dots).
+
+Air assist is not part of the stream. It's a manual compressor plug on this machine.
+
+### Raster block — `0x410e10` + row writer `0x40afb2` (mode 1) + RLE `0x40aeda`
+```
+ESC*t<dpi>R;
+ESC*U<R>R; ESC*U<V>V; ESC*M<F>F;              pulse frequencies (see formula below)
+ESC*b1M;                                      compression mode 1
+ESC%A;  |  ESC%D;                             enter raster: 1-bit (B/W)  |  8-bit gray (3D mode)
+  ESC*b<n>W <payload>  PR<±w>,0; [PR<dx>,<dy>;]   one per row
+ESC%E;                                        leave raster
+```
+- **Row payload:** u16 big-endian unpacked byte count, then `(count, byte)` run pairs, terminated by `00 00`.
+  - `ESC%A` rows: 1 bit per dot, MSB first, 1 = fire.
+  - `ESC%D` rows: 1 byte per dot, a power level. **3D mode:** `level = g × P / 100` (integer), where P is pen 1 power in % and g is the pixel's darkness on a 0–199 scale (black = 199, white = 0; `3DSTAMP_LEVEL = 200` levels). Black at 80 % → 159; at 1 % → 1. Verified on the same gradients at 80 % (-boxes) and 1 % (-9): every pixel with level ≥ 80 at 80 % (g ≥ 100) fires at 1 %, and almost nothing below it does. **g is linear in the CorelDRAW black %:** g ≈ 2 × K%, capped at 199. Confirmed at 100 % power with gradients from white to 100 % / 70 % / 20 % black (-boxes3d): darkest levels 199 / 140 / 40.
+  - **Stamp mode** (same `ESC%D` stream, same header): every non-white pixel is burned at full level (199 at 100 %), so gradients become solid. The design is **not** inverted: black burns and white text inside a black circle stays unburned (-stamp1 vs -9, same design). **Shoulder ramp** (Stamp tab: *Pitch* in mm, plus the 16-step *Shoulder Level* curve set by the two "Adjusting bar" sliders, default = `[SHOULDER] LEVEL_1..16` = 0,6,13,…,93,100 %): every edge of a burned area gets a ramp N = floor(P) − 1 pixels wide, where P = pitch in dots (pitch_mm × DPI / 25.4). Pixel k (k = 1..N, counted from the outside) gets `full × LEVEL(f) / 100`, where f = (k + 0.6) / P × 100 % and LEVEL(f) is the largest table entry ≤ f. Fitted on two captures, so the 0.6 offset is empirical:
+    - 0.30 mm (P = 2.95, N = 1): `105` (53 %).
+    - 1.00 mm (P = 9.84, N = 8): `25 51 65 91 105 131 145 171` (13 26 33 46 53 66 73 86 %), then 199. Exact match on both.
+    - Changing the Adjusting-bar curve presumably changes the 16 table values; not captured. At 1 % power the same rule gives the 1-pixel edge of 1 vs full 2 (stamp appears to round where 3D truncates).
+  - Every captured row decodes to exactly its stated length.
+- **Bidirectional:** `PR±width,0` after each row is the burn pass. Rows burned right-to-left are stored in travel order: bit-reversed for 1-bit rows, byte-reversed for 8-bit rows.
+- **Acceleration runway** (`0x40a4c7`; verified exactly in all 7 raster captures): each row has blank bytes at both ends, so the head is at speed before the first dot. `speed` is pen 1's VS value, and `ACC`, `LEN_MIN`, `LEN_MAX` and `SPEED_MAX` come from [MACHINE]:
+  ```
+  v   = SPEED_MAX * speed / 1000                              mm/s
+  L   = clamp((v*v*10 / (ACC*19600) + 5) / 10 + 2, LEN_MIN, LEN_MAX)   mm   (≈ v²/2a + 2, a = ACC·g)
+  px  = (L * dpi * 1000 / 2540 + 5) / 10
+  pad = (px * bpp + 7) / 8                                    bytes, bpp = 1 (B/W) or 8 (3D)
+  ```
+  Examples: 30 % → 4 mm, 77 % → 13 mm, 100 % → 21 mm. At 250 DPI 3D that's 39 / 128 / 207 bytes; at 500 DPI B/W and 50 % it's 18 bytes.
+- **Next row:** `PR<dx>,<dy>` moves down `dy` rows, skipping blank ones, and shifts `x` to the next row's start.
+
+**Frequency formula** (`0x40ce0f`, integer division throughout; verified against all four captures). `ppi` is the job PPI and `s` is pen 1's VS value:
+```
+if PPI is Auto or outside 30..1500:  R, V, F = MAX_FREQ_RAST, MAX_FREQ_VECT, MIN_FREQ   (200, 200, 4300)
+elif s < 40:                         V = F = 600
+else:
+    V = 3000000 / s / 42 * 1000 / ppi
+    F = V            if V > 6000
+        6000         if 300 < V <= 6000
+        3000000 / ((3000000 / V * 1000 - 10000000) / 30000 + 500)   if V <= 300
+R = (3000000 / s / 42 * 1000 / 500) if ppi < 500 else V
+```
+Frequencies always use **pen 1's** speed, even when pen 1 draws nothing (capture -3: pen 1 at 100 % gives 101/101/2595, but only pen 2 is used). PPI is one global setting, not per pen.
+
+The PPI value actually sent was 700 even though 750 was the intended setting. The UI may round or step PPI; this needs checking in the UI DLL.
+
+### Vectors (after `ESC%E;`)
+```
+SP<pen>; PR; PU<dx>,<dy>; PD<dx>,<dy>; …      relative moves in dots, one SP per pen colour
+```
+Relative moves continue from wherever the last raster row left the head. The driver tracks the head position exactly.
+
+### Job end
+`PU;PR<x>,<y>;PG;`. The final move applies the [POSITION] end rule: Home → right-top park (`PR12100,-6`); Relative / Center → back to the start point (verified: it lands exactly on (0,0)). `PG` ends the page. There is no PJL/UEL wrapper.
+
+### Still unknown (needs captures with one setting changed)
+- `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures, or a constant.
+- A pen with Vector unticked drops its vector paths (the pen 2 outline is absent from -6, -8 and -stamp), the same way Raster-off drops raster.
+- The third frequency branch (300 < V ≤ 6000 → F = 6000) is now confirmed by capture -6 (30 % → 340/340/6000).
+- Why 750 became `PI700`.
+- Stamp shoulder: width and level rule fitted (see the raster section). Still unchecked: a non-default Adjusting-bar curve, and pitches where P isn't near 3 or 10 dots.
+- Color-Fill mode, mirror on raster rows, invert, and Home with other end modes.
+
+### Rendering features the driver implements (and a rebuild must too)
+- Halftoning: ordered dither 2×2 to 8×8 (Dot / Bayer / Corner patterns), and error diffusion (Floyd, Stucki, Jarvis), with an Enhance option.
+- Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
+- Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All-Raster / Vector-only / Optimized.
+- Vector ordering: nearest-neighbour sort (`VectorSortNearest`), plus clustering.
+- Bed 635 × 458 mm (units 0.001 mm). DPI 200–1000. Top-down/bottom-up direction. Mirror, invert, rotary (diameter), dual-head, border, position modes (Home / Without Home / Relative / Center).
+
+## 3. Rebuild options
+
+### Option A — Standalone 64-bit job sender (recommended first)
+A Windows app (Python or C#) that takes **PDF / SVG / EMF** exported from CorelDRAW, Inkscape, Illustrator etc. (or printed through "Microsoft Print to PDF"). It shows the 16-pen table and job settings, renders and dithers the raster, extracts hairline vectors, emits the byte stream above, and sends it **RAW** through `OpenPrinter`/`WritePrinter` to a "Generic / Text Only" queue on LPT1 (or writes `\\.\LPT1` directly).
+
+- ✅ No driver signing and no spooler architecture issues. Not affected by Microsoft's third-party driver phase-out or by Windows Protected Print Mode.
+- ✅ Can import/export the original `.MER` pen files.
+- ❌ You can't hit Print in CorelDRAW; there's an export-then-send step. (A "print to PDF, then watched folder → auto-send" mode closes most of that gap.)
+
+### Option B — Native x64 printer driver (port of MSPLOT + GCC changes)
+Recompile Microsoft's MSPLOT sample for x64 (it shipped in WDK 7.1.0 and the Windows 8/8.1 sample archives; it was removed from the current Windows-driver-samples repo). Then re-implement GCC's additions: header, `ESC!` pen tables, raster/dither pipeline, vector sort, and a new property-sheet UI.
+
+- ✅ Same workflow as before: pick "Mercury" in any app's Print dialog.
+- ❌ About 3× the work. You'd re-implement GDI driver callbacks, and the UI DLL is a full rewrite.
+- ❌ An x64 v3 driver package needs a signed catalog. For personal use that means a self-signed cert added to Trusted Root + Trusted Publishers (doable, but fiddly).
+- ❌ v3 drivers are being phased out. Microsoft stops servicing third-party drivers in stages from 2025 to 2027. Existing drivers still install and work, but Windows Protected Print Mode (opt-in, Win 11 24H2+) blocks them entirely.
+
+### Option C — Stopgap: 32-bit VM
+Run Windows XP/7 32-bit in a VM with the original driver and pass through LPT (VMware/VirtualBox host parallel port). This works today with zero development, but host LPT passthrough is flaky on modern hypervisors. **We need this VM anyway** to capture reference output (see §4).
+
+## 4. Work plan (Option A)
+
+| # | Phase | Deliverable | Rough effort |
+|---|---|---|---|
+| 0 | **Reference captures** | 32-bit XP/7 VM + original driver printing to `FILE:`. Capture ~15 test jobs (single vector line, filled square at each DPI, each dither type, 3D gradient, multi-pen, each position mode). These become golden fixtures. | 1–2 days |
+| 1 | Protocol completion | Decode the RLE compressor exactly; identify the unknown `ESC!` fields (`!sR`, `!rA`, `!rN`, `!rB/M`, `!mS/!sS`) by diffing captures while toggling one UI option at a time. | 2–4 days |
+| 2 | Byte-stream generator | Library: header / raster band / vector / footer writer, unit-tested byte-for-byte against the captures. | 3–4 days |
+| 3 | Rendering pipeline | PDF/SVG → raster at job DPI. Halftoning (ordered + 3 error-diffusion kernels), 3D and Stamp modes, colour → pen mapping, hairline → vector extraction with nearest-neighbour ordering. | 5–8 days |
+| 4 | Transport | RAW send via winspool to LPT1 / USB00x; job cancel; "Generic / Text Only" queue setup helper. | 1 day |
+| 5 | UI | Pen table (16 colours), job settings, `.MER` load/save, preview, send button; optional watched-folder mode. | 4–6 days |
+| 6 | Hardware validation | Graduated tests on the machine: low power, small jobs, then real jobs. Confirm uncompressed vs compressed, home/position behaviour, air assist. | 2–3 days |
+
+**Total ≈ 3–5 weeks** of focused work. Option B would add roughly 6–10 weeks on top of phases 0–2.
+
+## 5. Risks / open questions
+- **Unverified fields.** Without captures, some `ESC!` parameters are only guesses. Phase 0 removes that risk and is the single most important step.
+- **Laser safety.** A malformed power/speed table could fire at full power. Validate against limits before sending (power 0–100, speed ≤ `SPEED_MAX`=1067, PPI range), and test the first jobs at low power on scrap.
+- **Firmware variants.** Profiles for other GCC models (Explorer, Venus, Spirit…) appear in the INF, commented out. Only Mercury is in scope.
+- **Parallel hardware.** The PC needs a real LPT port (onboard or PCIe card) or a USB printer-class adapter. The driver never reads status, so one-way adapters are fine.
