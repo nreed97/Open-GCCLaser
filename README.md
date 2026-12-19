@@ -91,6 +91,9 @@ diameter. Still needed: captures with rotary on at two or three diameters, to pi
     all 25 of GL358's squares. (CorelDRAW sends 50 % grey as 127 to both drivers.)
   - Fills whose colour isn't exactly a pen colour are engraved as grey with **pen 1**, as GL358
     does (it put every grey and muted-colour square on pen 1; we had used the nearest pen).
+  - **Confirmed on Windows 7 with driver 0.3.0.9:** the same CorelDRAW document through our driver
+    now matches GL358 on all 25 squares, all on pen 1 (`tests/phase3/win7-grey/ogl-corel-grey-0309.prn`).
+    Tip: close CorelDRAW before reinstalling, or it keeps using the old driver.
   - `mercury.ini`: `Halftone=DITHER` (default) or `THRESHOLD`, and `Contrast`.
 - **Row direction rule found:** every row inside an object's bounds uses up a direction even when
   it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
