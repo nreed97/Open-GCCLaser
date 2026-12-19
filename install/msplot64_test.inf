@@ -7,7 +7,7 @@ Provider=%Provider%
 ClassGUID={4D36E979-E325-11CE-BFC1-08002BE10318}
 Class=Printer
 CatalogFile=msplot64.cat
-DriverVer=12/18/2026,0.1.0.2
+DriverVer=12/18/2026,0.1.0.3
 PnpLockdown=1
 
 [Manufacturer]

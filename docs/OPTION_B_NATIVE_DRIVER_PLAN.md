@@ -67,6 +67,7 @@ New binary names (`GL64_*`) avoid any clash with the 32-bit originals.
   - Installed and printing on Win11 x64 with no test-signing mode. Two test printers:
     - *Open-GCCLaser MSPLOT Test* (HP-GL/2 pen plotter PCD): prints a valid but empty page, because MSPLOT pen plotters draw only with pens saved from the printer's Properties dialog and none have been saved yet. Expected stock behaviour, not a 64-bit bug.
     - *Open-GCCLaser MSPLOT Test DJ* (DesignJet 750C raster PCD): a System.Drawing test page comes out as correct HP-GL/2 + RTL: PE-encoded polylines for lines and the rectangle, BR/FP fill for the ellipse, and RTL raster for the text. Saved as `tests/phase1/msplot64-dj750c-gdi-test.prn`.
+  - **Windows 7 x64 package:** the DLLs import nothing Windows 7 SP1 lacks (subsystem 6.0, static CRT). `make-package.ps1` also writes `build\x64\package-win7\` and `OpenGCCLaser-test-driver-win7-x64.zip`: SHA-1 catalog file hashes, catalog OS list 6.1–10.0, SHA-1 catalog signature (a catalog holds only one signature; the Win11 package keeps SHA-256), DLLs dual-signed. `install-win7.cmd` uses certutil and `printui.dll` (no PowerShell print cmdlets on Win7) and adds both printers on `FILE:`. Not yet tried on a real Windows 7 machine.
   - **Still to check by hand:** the Properties dialogs (`msplui64.dll`) and printing from Notepad and CorelDRAW.
 
 ### Phase 2 — Binary-to-source mapping (≈1 week)
