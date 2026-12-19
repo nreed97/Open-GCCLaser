@@ -42,6 +42,7 @@ typedef struct _MSET {
     int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
     int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
     int     Shoulder[16];   /* stamp: shoulder level curve, % (GL358 [SHOULDER] LEVEL_1..16) */
+    int     VectorMode;     /* MERC_VEC_* */
     int     Rotary;         /* rotary fixture on */
     int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
     int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
@@ -52,6 +53,7 @@ typedef struct _MOBJ { LONG l, t, r, b; } MOBJ;        /* page dots, r/b exclusi
 
 typedef struct _MVEC {
     int     Pen;            /* 1..16 */
+    int     Index;          /* drawing order */
     ULONG   N;
     int    *XY;             /* page dots */
 } MVEC;
@@ -174,6 +176,7 @@ static void LoadSettings(MSET *s)
     s->HomeOffX = 2500;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0;
     s->Pitch = 300;
+    s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
         s->Shoulder[i] = DefShoulder[i];
     for (i = 0; i < MERC_PEN_COUNT; i++) {
@@ -214,6 +217,9 @@ static void LoadSettings(MSET *s)
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
     s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
+    IniStr(L"Job", L"VectorMode", L"NORMAL", buf, 32, ini);
+    s->VectorMode = !_wcsicmp(buf, L"ALLRASTER") ? MERC_VEC_ALLRASTER : !_wcsicmp(buf, L"VECTOR") ? MERC_VEC_VECTOR :
+                    !_wcsicmp(buf, L"OPTIMIZED") ? MERC_VEC_OPTIMIZED : MERC_VEC_NORMAL;
     s->Pitch     = GetPrivateProfileIntW(L"Stamp", L"Pitch", s->Pitch, ini);
     for (i = 0; i < 16; i++) {
         StringCchPrintfW(sec, 16, L"Level%d", i + 1);
@@ -551,7 +557,8 @@ static void CaptureVectors(PPDEV pPDev, PATHOBJ *ppo, int pen)
             if (i == 0 && (pd.flags & PD_BEGINSUBPATH)) {
                 if (!Grow((void **)&pm->Vec, &pm->cVec, pm->nVec + 1, sizeof(MVEC)))
                     return;
-                v = &pm->Vec[pm->nVec++];
+                v = &pm->Vec[pm->nVec];
+                v->Index = (int)pm->nVec++;
                 v->Pen = pen + 1;
                 v->N = 0;
                 v->XY = NULL;
@@ -639,7 +646,7 @@ BOOL MercStrokePath(SURFOBJ *pso, PATHOBJ *ppo, CLIPOBJ *pco, XFORMOBJ *pxo, BRU
 
     GETPM(pso, pPDev);
     pm = MERC(pPDev);
-    if (plineattrs && !(plineattrs->fl & LA_GEOMETRIC)) {
+    if (plineattrs && !(plineattrs->fl & LA_GEOMETRIC) && pm->S.VectorMode != MERC_VEC_ALLRASTER) {
         /* Cosmetic (hairline) stroke: a vector cut for its pen, never rastered. */
         if (IsWhiteBrush(pbo))
             return TRUE;
@@ -875,7 +882,95 @@ static int __cdecl CmpVecPen(const void *a, const void *b)
     const MVEC *x = (const MVEC *)a, *y = (const MVEC *)b;
     if (x->Pen != y->Pen)
         return x->Pen - y->Pen;
-    return (x < y) ? -1 : (x > y);
+    return x->Index - y->Index;                          /* qsort isn't stable: keep drawing order */
+}
+
+static LONGLONG Dist2(int x, int y, int hx, int hy)
+{
+    return (LONGLONG)(x - hx) * (x - hx) + (LONGLONG)(y - hy) * (y - hy);
+}
+
+static void ReverseVec(MVEC *v)
+{
+    ULONG a, b;
+
+    if (v->N < 2)
+        return;
+    for (a = 0, b = v->N - 1; a < b; a++, b--) {
+        int tx = v->XY[2 * a], ty = v->XY[2 * a + 1];
+        v->XY[2 * a] = v->XY[2 * b]; v->XY[2 * a + 1] = v->XY[2 * b + 1];
+        v->XY[2 * b] = tx; v->XY[2 * b + 1] = ty;
+    }
+}
+
+/* GL358 0x40b659 ("Vector" mode): for each path in drawing order, if an earlier path in the current
+   order has a bounding box containing its own (edges may touch), move it in front of the first such. */
+static void SortInsideFirst(MVEC *v, ULONG n)
+{
+    ULONG i, k, j;
+    RECTL *bb = (RECTL *)LocalAlloc(LMEM_FIXED, n * sizeof(RECTL));
+
+    if (!bb)
+        return;
+    for (i = 0; i < n; i++) {
+        bb[i].left = bb[i].right = v[i].XY[0];
+        bb[i].top = bb[i].bottom = v[i].XY[1];
+        for (k = 1; k < v[i].N; k++) {
+            if (v[i].XY[2 * k] < bb[i].left) bb[i].left = v[i].XY[2 * k];
+            if (v[i].XY[2 * k] > bb[i].right) bb[i].right = v[i].XY[2 * k];
+            if (v[i].XY[2 * k + 1] < bb[i].top) bb[i].top = v[i].XY[2 * k + 1];
+            if (v[i].XY[2 * k + 1] > bb[i].bottom) bb[i].bottom = v[i].XY[2 * k + 1];
+        }
+    }
+    for (i = 1; i < n; i++)                             /* v[0..i) is the order so far */
+        for (k = 0; k < i; k++)
+            if (bb[i].left >= bb[k].left && bb[i].top >= bb[k].top &&
+                bb[i].right <= bb[k].right && bb[i].bottom <= bb[k].bottom) {
+                MVEC tv = v[i];
+                RECTL tb = bb[i];
+                for (j = i; j > k; j--) {
+                    v[j] = v[j - 1];
+                    bb[j] = bb[j - 1];
+                }
+                v[k] = tv;
+                bb[k] = tb;
+                break;
+            }
+    LocalFree(bb);
+}
+
+/* GL358 0x40b76b VectorSortNearest ("Optimized" mode): from the head, repeatedly take the path whose
+   start or end is strictly nearest, reversing a path whenever its end beats the best so far. */
+static void SortNearest(MVEC *v, ULONG n, int hx, int hy)
+{
+    ULONG i, k, best;
+
+    for (i = 0; i < n; i++) {                           /* v[0..i) is done, v[i..n) remains in order */
+        int bx, by;
+        if (v[i].N > 1 && Dist2(v[i].XY[2 * (v[i].N - 1)], v[i].XY[2 * (v[i].N - 1) + 1], hx, hy) <
+                          Dist2(v[i].XY[0], v[i].XY[1], hx, hy))
+            ReverseVec(&v[i]);
+        best = i;
+        bx = v[i].XY[0]; by = v[i].XY[1];
+        for (k = i + 1; k < n; k++) {
+            ULONG e = v[k].N - 1;
+            if (Dist2(v[k].XY[0], v[k].XY[1], hx, hy) < Dist2(bx, by, hx, hy)) {
+                best = k; bx = v[k].XY[0]; by = v[k].XY[1];
+            }
+            if (Dist2(v[k].XY[2 * e], v[k].XY[2 * e + 1], hx, hy) < Dist2(bx, by, hx, hy)) {
+                best = k; bx = v[k].XY[2 * e]; by = v[k].XY[2 * e + 1];
+                ReverseVec(&v[k]);
+            }
+        }
+        if (best != i) {                                /* unlink best, append it to the done list */
+            MVEC t = v[best];
+            for (k = best; k > i; k--)
+                v[k] = v[k - 1];
+            v[i] = t;
+        }
+        hx = v[i].XY[2 * (v[i].N - 1)];
+        hy = v[i].XY[2 * (v[i].N - 1) + 1];
+    }
 }
 
 static void EncodePage(PPDEV pPDev)
@@ -917,8 +1012,29 @@ static void EncodePage(PPDEV pPDev)
         for (i = 0; i < pm->nVec; i++)
             for (k = 0; k < pm->Vec[i].N; k++)
                 pm->Vec[i].XY[2 * k] = pm->PageW - 1 - pm->Vec[i].XY[2 * k];
-    if (pm->nVec > 1)
-        qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
+    for (i = k = 0; i < pm->nVec; i++)                  /* drop empty paths (the sorts index N - 1) */
+        if (pm->Vec[i].N)
+            pm->Vec[k++] = pm->Vec[i];
+        else if (pm->Vec[i].XY)
+            LocalFree(pm->Vec[i].XY);
+    pm->nVec = k;
+    if (pm->nVec > 1) {
+        if (pm->S.VectorMode == MERC_VEC_VECTOR)
+            SortInsideFirst(pm->Vec, pm->nVec);
+        else if (pm->S.VectorMode == MERC_VEC_OPTIMIZED) {
+            /* start where the raster block leaves the head (page dots; page origin if no raster) */
+            int hx = 0, hy = 0;
+            if (pm->nRow) {
+                MROW *lr = &pm->Row[pm->nRow - 1];
+                LONG padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
+                LONG px = (LONG)((lr->Bytes + 2 * padb) * 8 / depth);
+                hx = lr->Dir > 0 ? lr->L - padpx + px : lr->L - padpx;
+                hy = lr->Y;
+            }
+            SortNearest(pm->Vec, pm->nVec, hx, hy);
+        } else
+            qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
+    }
 
     if (pm->S.Position == MERC_POS_HOME && pm->S.Rotary) /* rotary: Offset replaces the 25 mm (GL358) */
         dx = (LONG)((LONGLONG)pm->S.RotaryOff * pm->S.Dpi * 10 / 254000);

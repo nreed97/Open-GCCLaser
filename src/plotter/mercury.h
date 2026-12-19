@@ -17,6 +17,11 @@
 #define MERC_MODE_3D        2
 #define MERC_MODE_STAMP     3
 
+#define MERC_VEC_NORMAL     0   /* GL358 [VECTOR] VECT_DEF: hairlines cut, sorted by pen */
+#define MERC_VEC_ALLRASTER  1   /* hairlines engraved as raster, no cuts */
+#define MERC_VEC_VECTOR     2   /* cuts ordered inside-first (a shape inside another before it) */
+#define MERC_VEC_OPTIMIZED  3   /* cuts ordered nearest-first from the head */
+
 #define MERC_POS_HOME       0
 #define MERC_POS_RELATIVE   2
 #define MERC_POS_CENTER     3

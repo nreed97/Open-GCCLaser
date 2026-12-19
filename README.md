@@ -93,6 +93,11 @@ its diameter setting) as well as the flat bed. The job format is now done and ve
     now matches GL358 on all 25 squares, all on pen 1 (`tests/phase3/win7-grey/ogl-corel-grey-0309.prn`).
     Tip: close CorelDRAW before reinstalling, or it keeps using the old driver.
   - `mercury.ini`: `Halftone=DITHER` (default) or `THRESHOLD`, and `Contrast`.
+- **Vector modes (Dec 18), from GL358's code** (`[VECTOR] VECT_DEF`; no captures of the non-default
+  modes yet): `VectorMode=NORMAL` (default: cuts grouped by pen, drawing order kept), `ALLRASTER`
+  (hairlines engraved instead of cut), `VECTOR` (a shape inside another is cut before it) and
+  `OPTIMIZED` (nearest-first from where the raster leaves the head, reversing paths when their end
+  is nearer).
 - **Stamp shoulder (Dec 18):** the ramp on every edge of a stamp is GL358's: width floor(pitch in
   dots) − 1, levels from the 16-step Shoulder Level curve, measured as chessboard distance from the
   edge (so top, bottom and corners too). Starting from rows flattened to full power, the C code
@@ -117,7 +122,6 @@ its diameter setting) as well as the flat bed. The job format is now done and ve
 - **Not done yet:**
   - GL358's other screens (2×2 to 10×10; Bayer and Corner patterns), Enhance, and error diffusion
     (Floyd, Stucki, Jarvis); only the default 8 × 8 Dot screen is done;
-  - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);
   - geometric thin lines as vectors (only cosmetic hairlines count);
   - multi-pen raster blocks;
   - rotary page size set by the driver (for now set it in the application; Phase 4).

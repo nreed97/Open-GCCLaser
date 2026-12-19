@@ -149,7 +149,7 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
   - B/W fills: a colour that isn't exactly a pen colour is engraved on pen 1.
 - Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
 - Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All-Raster / Vector-only / Optimized.
-- Vector ordering: nearest-neighbour sort (`VectorSortNearest`), plus clustering.
+- Vector ordering, chosen by `[VECTOR] VECT_DEF` (`+0x6f4`, 0x40cbb0): 0 Normal → 0x40b5a3, a stable insertion sort by pen (`+0x10`, set from 0x405ff3, the nearest pen colour within squared distance 0x30000); 1 All-raster → no sort, and hairlines go to the raster handler (0x408c18 instead of StrokeVector 0x408c9e); 2 Vector → 0x40b659, inside-first (a path moves in front of the first earlier path whose bounding box contains its own, edges inclusive); 3 Optimized → 0x40b76b `VectorSortNearest`: greedy from the head (`+0x1db8/0x1dbc`), take the path whose start or end is strictly nearest (squared distance, 0x40b729), reversing a path whenever its end beats the best so far (that reversal sticks even if another path wins).
 - Bed 635 × 458 mm (units 0.001 mm). DPI 200–1000. Top-down/bottom-up direction. Mirror, invert, rotary (diameter), dual-head, border, position modes (Home / Without Home / Relative / Center).
 
 ## 3. Rebuild options
