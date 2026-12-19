@@ -111,16 +111,18 @@ Relative moves continue from wherever the last raster row left the head. The dri
 - After the start move the driver sends `SP<pen>;PR1,0;` and counts the 1-dot nudge. **Vector-only jobs don't send it but still count it**, so their coordinates are one dot right of what the stream alone implies.
 - The first row starts wherever the head is (so in 8-bit jobs row 0 is burned one dot right and the next move corrects it with `PR-1,1`); every later row is preceded by `PR<to its start>,<dy>`.
 - Rows span the object bounds plus exactly one runway on the left and at least one on the right, rounded up to whole bytes.
+- 1-bit rows: the object part is always a multiple of 32 dots wide (every 1-bit capture, and the Win7 side-by-side). The left edge sits on the object's left edge; padding goes on the right. Sometimes GL358 adds one more 32-dot block than rounding needs (Win7 compare: 4388-dot object, 4448-dot row). Not yet predictable; it only adds blank travel. 8-bit rows do not follow this rule.
 
 ### Job end
 `[PU;]PR<x>,<y>;PG;` (`PU;` only after vectors). The final move applies the [POSITION] end rule:
 - Relative / Center (`POS_*_END = 5`, Back Origin Point): back to the job origin (0,0), **not** the start point.
-- Home (`POS_HOME_END = 3`, RightTop): to a fixed park point. Both Home captures park at (12991, 1) at 500 DPI (659.9 mm); where 12991 comes from is unknown (the field is 635 mm), so the encoder takes the park point as a setting.
+- Home (`POS_HOME_END = 3`, RightTop): to a fixed park point, (12991, 1) at 500 DPI. That is the 635 mm field's right edge plus the Home X offset below (660 mm = 12992 dots), minus one dot.
+- **Home X offset:** in Home jobs every absolute X is the page X plus 25 mm (492 dots at 500 DPI); Y has no offset. Found in the Win7 side-by-side (`tests/phase3/win7-compare/`): same design, same 635 × 458 mm page, GL358's rows and start are exactly 492 dots right of ours, in every row. The machine's X origin sits 25 mm left of the field.
 
 `PG` ends the page. There is no PJL/UEL wrapper.
 
 ### Still unknown (needs captures with one setting changed)
-- The Home park point at other DPIs or paper sizes (only 500 DPI captured).
+- The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
 - `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures, or a constant.
 - A pen with Vector unticked drops its vector paths (the pen 2 outline is absent from -6, -8 and -stamp), the same way Raster-off drops raster.
 - The third frequency branch (300 < V ≤ 6000 → F = 6000) is now confirmed by capture -6 (30 % → 340/340/6000).

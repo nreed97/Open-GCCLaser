@@ -37,6 +37,7 @@ typedef struct _MSET {
     int     UseRunway;
     int     Threshold;      /* B/W: luminance below this burns (0..256) */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
+    int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
     MPEN    Pen[MERC_PEN_COUNT];
 } MSET;
 
@@ -133,6 +134,7 @@ static void LoadSettings(MSET *s)
 
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->ParkX = 65994; s->ParkY = 5;
+    s->HomeOffX = 2500;
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
         s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
@@ -166,6 +168,7 @@ static void LoadSettings(MSET *s)
     s->UseRunway = GetPrivateProfileIntW(L"Job", L"UseAccelerationArea", s->UseRunway, ini);
     s->Threshold = GetPrivateProfileIntW(L"Job", L"Threshold", s->Threshold, ini);
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
+    s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
@@ -635,7 +638,7 @@ static BOOL StoreRow(PMERCPDEV pm, LONG y, LONG l, LONG px, int dir, const BYTE 
 static void ProcessBand(PMERCPDEV pm)
 {
     SURFOBJ *pso;
-    LONG rows = pm->PageH - pm->BandTop, r, x, y, L, R;
+    LONG rows = pm->PageH - pm->BandTop, r, x, y, L, R, Rink;
     ULONG k, n, need;
     int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8;
     int pw1 = pm->S.Pen[0].Power;
@@ -659,6 +662,9 @@ static void ProcessBand(PMERCPDEV pm)
         if (R > pm->PageW) R = pm->PageW;
         if (L >= R)
             continue;
+        Rink = R;                                           /* last pixel column + 1 to read */
+        if (depth == 1)                                     /* GL358 1-bit rows: width a multiple of 32 */
+            R = L + ((R - L + 31) & ~31);
         n = (depth == 1) ? (ULONG)((R - L + 7) / 8) : (ULONG)(R - L);
         need = n + 8;
         if (need > pm->LineSize) {
@@ -671,7 +677,7 @@ static void ProcessBand(PMERCPDEV pm)
         ZeroMemory(pm->Line, n);
         {
             const BYTE *px = (const BYTE *)pso->pvScan0 + (LONG_PTR)r * pso->lDelta;
-            for (x = L; x < R; x++) {
+            for (x = L; x < Rink; x++) {
                 const BYTE *p = px + 3 * x;                 /* B, G, R */
                 int c = p[0] | p[1] << 8 | p[2] << 16, pen, lum, lvl;
                 ULONG i = (ULONG)(x - L);
@@ -807,6 +813,9 @@ static void EncodePage(PPDEV pPDev)
                 pm->Vec[i].XY[2 * k] = pm->PageW - 1 - pm->Vec[i].XY[2 * k];
     if (pm->nVec > 1)
         qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
+
+    if (pm->S.Position == MERC_POS_HOME)                /* machine X origin is 25 mm left of the field */
+        dx = (LONG)(((LONGLONG)pm->S.HomeOffX * pm->S.Dpi + 1270) / 2540);
 
     if (pm->S.Position == MERC_POS_CENTER) {
         minx = miny = 0x7fffffff;

@@ -28,7 +28,7 @@ class Spec:
         self.home = False         # True: start with PA (Home), end with the park move
         self.start = (0, 0)
         self.park = None          # Home only: absolute park point (POS_HOME_END = RightTop).
-                                  # Both captures park at (12991, 1) at 500 DPI; source of 12991 unknown
+                                  # Park at (12991, 1) at 500 DPI: bed right edge 635 mm + the 25 mm Home X offset, minus 1 dot
         self.depth = 1            # 1 = ESC%A, 8 = ESC%D
         self.raster_pen = 1
         self.rows = []            # (y, left, dir, objbytes) with objbytes left-to-right

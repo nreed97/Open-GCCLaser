@@ -62,6 +62,15 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
   - The spooler resets the DC before each page, so the job name is carried across ResetDC.
 - **Trace for debugging:** create an empty `C:\Windows\Temp\ogl-merc.log` (writable by everyone)
   and the driver appends what it does; delete the file to stop.
+- **Side-by-side with GL358 on Windows 7 (Dec 18):** the same CorelDRAW design on the same
+  635 × 458 mm page through both drivers (`tests/phase3/win7-compare/`). Header, frequencies, runway,
+  all 3293 rows (y, count, direction) and the ink size matched. Differences found and handled:
+  - GL358 adds **25 mm to X in Home mode**. That also explains its park point. Now done: after the
+    fix, the start point and every row's left edge match GL358 exactly.
+  - GL358 pads **1-bit rows to a multiple of 32 dots**. Now done, though GL358 sometimes adds one
+    more 32-dot block (blank travel only, not yet predictable).
+  - GL358 **dithers** CorelDRAW's black outline (2 of every 8 dots dropped), because its CMYK black
+    isn't pure RGB black. Ours burns it solid. Dithering is still to do.
 - **Row direction rule found:** every row inside an object's bounds uses up a direction even when
   it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
 - **Settings for now:** `mercury.ini` in the driver folder (DPI, PPI, mode, position, mirror,
@@ -103,9 +112,12 @@ real captures in `tests/golden/`; the full spec is in [docs/REBUILD_SCOPE.md](do
   rasterised and written as rows spanning the objects' bounds plus the runway; vectors come last,
   sorted nearest-neighbour. The pen table also has per-pen PPI, Blow and Auto Focus columns, and the
   options page has a "Use Acceleration Area" tick that switches the runway.
-- **Job end:** Relative/Center jobs return to the job origin; Home jobs park at a fixed point
-  (12991, 1 at 500 DPI). RLE runs are capped at 128 bytes.
-- **Still unknown:** the `RS` mask (possibly the Blow ticks), where the Home park point comes from, why PPI 750 was sent as 700, a custom Shoulder Level curve,
+- **Home X offset:** in Home jobs every absolute X is page X + 25 mm (the machine's X origin is
+  25 mm left of the field). Found by printing the same design through both drivers on Windows 7.
+- **Job end:** Relative/Center jobs return to the job origin; Home jobs park at (12991, 1) at 500 DPI,
+  which is the field's right edge (635 mm) plus that 25 mm. RLE runs are capped at 128 bytes.
+- **1-bit row width:** the object part of each row is a multiple of 32 dots.
+- **Still unknown:** the `RS` mask (possibly the Blow ticks), the occasional extra 32 dots at the right of 1-bit rows, why PPI 750 was sent as 700, a custom Shoulder Level curve,
   Color-Fill mode.
 
 ## Install a test build
