@@ -79,6 +79,18 @@ int  merc_runway_bytes(const MERC_MACHINE *m, int speed, int dpi, int depth);
 /* Rotary fixture: SC Y value for a cylinder of diameter_um (0.001 mm). GL358: diameter * dpi / 88973,
    rounded down, so an 88.973 mm cylinder needs no scaling (50 mm -> 280, 75 mm -> 421 at 500 DPI). */
 int  merc_rotary_scale(int diameter_um, int dpi);
+
+/* Stamp shoulder. Rows of one level byte per dot (byte i at x = L + i), sorted by Y ascending; a missing
+   row or a dot outside a row is unburned. Every burned dot whose chessboard distance k to the nearest
+   unburned dot is 1..N, N = floor(P) - 1 with P = pitch in dots, gets full * LEVEL((k + 0.6) / P) / 100,
+   LEVEL(f) = the largest curve entry <= f %. Fitted to GL358's 0.3 mm and 1 mm stamp captures (every
+   dot matches). Returns 0 if rows are out of order or memory runs out (rows then unchanged). */
+typedef struct _MERC_LROW {
+    long            Y, L;
+    unsigned long   N;
+    unsigned char  *Lv;
+} MERC_LROW;
+int  merc_stamp_shoulder(MERC_LROW *rows, long nrows, int pitch_um, int dpi, int full, const int curve[16]);
 unsigned long merc_rle(const unsigned char *in, unsigned long n, unsigned char *out);
 
 int  merc_init(MERC_WRITER *w, const MERC_MACHINE *m, const MERC_JOB *j, MERC_SINK sink, void *ctx);

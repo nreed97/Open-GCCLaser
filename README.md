@@ -93,6 +93,11 @@ its diameter setting) as well as the flat bed. The job format is now done and ve
     now matches GL358 on all 25 squares, all on pen 1 (`tests/phase3/win7-grey/ogl-corel-grey-0309.prn`).
     Tip: close CorelDRAW before reinstalling, or it keeps using the old driver.
   - `mercury.ini`: `Halftone=DITHER` (default) or `THRESHOLD`, and `Contrast`.
+- **Stamp shoulder (Dec 18):** the ramp on every edge of a stamp is GL358's: width floor(pitch in
+  dots) − 1, levels from the 16-step Shoulder Level curve, measured as chessboard distance from the
+  edge (so top, bottom and corners too). Starting from rows flattened to full power, the C code
+  rebuilds all four stamp captures byte for byte (`tools/merctest/run.ps1`). Settings: `[Stamp]
+  Pitch` and `Level1..16` in `mercury.ini`.
 - **Rotary fixture (Dec 18):** three GL358 captures (50 mm, 75 mm, 75 mm with a 10 mm offset,
   `tests/rotary/`) plus GL358's code give the whole rule. With rotary on, GL358:
   - sends `SC0,<dpi>,0,<diameter × dpi / 88973>` (diameter in 0.001 mm, rounded down: 280 for 50 mm,
@@ -110,7 +115,6 @@ its diameter setting) as well as the flat bed. The job format is now done and ve
   runway, halftone/contrast/threshold, Home park point, per-pen speed/power/raster/vector/colour). Defaults are GL358's.
   Phase 4 replaces it with property pages.
 - **Not done yet:**
-  - the stamp shoulder ramp (stamp is full power only);
   - GL358's other screens (2×2 to 10×10; Bayer and Corner patterns), Enhance, and error diffusion
     (Floyd, Stucki, Jarvis); only the default 8 × 8 Dot screen is done;
   - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);

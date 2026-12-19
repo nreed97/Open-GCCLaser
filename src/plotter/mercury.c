@@ -40,6 +40,8 @@ typedef struct _MSET {
     int     Contrast;       /* GL358 contrast setting, shifts the dither level */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
     int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
+    int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
+    int     Shoulder[16];   /* stamp: shoulder level curve, % (GL358 [SHOULDER] LEVEL_1..16) */
     int     Rotary;         /* rotary fixture on */
     int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
     int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
@@ -86,6 +88,10 @@ static const BYTE DefPenRGB[MERC_PEN_COUNT][3] = {     /* GL358_MER.ini [PEN] */
     {0,0,0}, {255,0,0}, {0,255,0}, {255,255,0}, {0,0,255}, {255,0,255}, {0,255,255}, {255,128,128},
     {128,255,128}, {255,255,128}, {128,128,255}, {255,128,255}, {128,255,255}, {128,128,128},
     {0,128,128}, {128,128,0}
+};
+
+static const int DefShoulder[16] = {                   /* GL358_MER.ini [SHOULDER] LEVEL_1..16, % */
+    0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100
 };
 
 /* ------------------------------------------------------------------ trace */
@@ -167,6 +173,9 @@ static void LoadSettings(MSET *s)
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0;
+    s->Pitch = 300;
+    for (i = 0; i < 16; i++)
+        s->Shoulder[i] = DefShoulder[i];
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
         s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
@@ -205,6 +214,11 @@ static void LoadSettings(MSET *s)
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
     s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
+    s->Pitch     = GetPrivateProfileIntW(L"Stamp", L"Pitch", s->Pitch, ini);
+    for (i = 0; i < 16; i++) {
+        StringCchPrintfW(sec, 16, L"Level%d", i + 1);
+        s->Shoulder[i] = GetPrivateProfileIntW(L"Stamp", sec, s->Shoulder[i], ini);
+    }
     s->Rotary    = GetPrivateProfileIntW(L"Rotary", L"Enable", s->Rotary, ini);
     s->RotaryDia = GetPrivateProfileIntW(L"Rotary", L"Diameter", s->RotaryDia, ini);
     s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
@@ -754,7 +768,7 @@ static void ProcessBand(PMERCPDEV pm)
                         pm->PenHits[pen]++;
                     }
                 } else if (pm->S.Mode == MERC_MODE_STAMP) {
-                    /* TODO: shoulder ramp (Pitch / Shoulder Level); full level only for now */
+                    /* full level here; the shoulder ramp is applied to the whole page in StampShoulder */
                     lvl = (199 * pw1 + 50) / 100;
                     pm->Line[i] = (BYTE)(lvl ? lvl : 1);
                     pm->PenHits[pen]++;
@@ -819,6 +833,41 @@ static void Unrle(const BYTE *rle, BYTE *out)
         o += p[0];
         p += 2;
     }
+}
+
+/* Stamp shoulder: unpack the page's rows, apply merc_stamp_shoulder() (it needs the whole page,
+   because the ramp crosses rows and bands), and re-pack. Rows are one byte per dot, byte i at x = L + i
+   (also when mirrored: the stored rows are already in the mirrored frame). */
+static void StampShoulder(PMERCPDEV pm)
+{
+    MERC_LROW *lr;
+    ULONG i;
+    int full = (199 * pm->S.Pen[0].Power + 50) / 100;
+
+    if (!pm->nRow || !(lr = (MERC_LROW *)LocalAlloc(LPTR, pm->nRow * sizeof(MERC_LROW))))
+        return;
+    for (i = 0; i < pm->nRow; i++) {
+        lr[i].Y = pm->Row[i].Y;
+        lr[i].L = pm->Row[i].L;
+        lr[i].N = pm->Row[i].Bytes;
+        if (!(lr[i].Lv = (unsigned char *)LocalAlloc(LMEM_FIXED, pm->Row[i].Bytes)))
+            goto done;
+        Unrle(pm->Row[i].Rle, lr[i].Lv);
+    }
+    if (merc_stamp_shoulder(lr, (long)pm->nRow, pm->S.Pitch, pm->S.Dpi, full ? full : 1, pm->S.Shoulder))
+        for (i = 0; i < pm->nRow; i++) {
+            BYTE *rle = (BYTE *)LocalAlloc(LMEM_FIXED, 2 * pm->Row[i].Bytes + 8);
+            if (!rle)
+                break;
+            LocalFree(pm->Row[i].Rle);
+            pm->Row[i].Rle = rle;
+            pm->Row[i].Clen = merc_rle(lr[i].Lv, pm->Row[i].Bytes, rle);
+        }
+done:
+    for (i = 0; i < pm->nRow; i++)
+        if (lr[i].Lv)
+            LocalFree(lr[i].Lv);
+    LocalFree(lr);
 }
 
 static int __cdecl CmpVecPen(const void *a, const void *b)
@@ -896,6 +945,9 @@ static void EncodePage(PPDEV pPDev)
         dx = -((minx + maxx) / 2);
         dy = -((miny + maxy) / 2);
     }
+
+    if (depth == 8 && pm->S.Mode == MERC_MODE_STAMP)
+        StampShoulder(pm);
 
     if (pm->nRow) {
         j.StartX = pm->Row[0].L + dx - padpx - 1;       /* PR1,0 then lands on the first row */

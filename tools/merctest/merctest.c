@@ -1,7 +1,11 @@
 /*
  * merctest - replay a job spec through src/gcc/merc.c and write the stream.
  *
- *   merctest SPEC OUT.prn
+ *   merctest SPEC OUT.prn [--shoulder PITCH_UM]
+ *
+ * --shoulder: stamp check. Every 8-bit row is flattened to full power (the highest level in the job),
+ * then merc_stamp_shoulder() re-applies the ramp for the given pitch (0.001 mm) with GL358's default
+ * curve. A byte-exact result means the C shoulder reproduces GL358's.
  *
  * SPEC is the text format printed by `python -I mercref.py --spec CAPTURE.prn`. run.ps1 checks
  * every golden capture: extract spec -> merctest -> compare with the capture byte for byte.
@@ -31,9 +35,15 @@ int main(int argc, char **argv)
     MERC_WRITER w;
     int npen = 0, begun = 0, rasterdone = 0, nrows = 0, *xy = NULL;
     unsigned char *obj = NULL;
+    static const int curve[16] = { 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 };
+    int pitch = 0, full = 0;
+    long nlr = 0, ri = 0;
+    MERC_LROW *lr = NULL;
 
-    if (argc != 3) {
-        fprintf(stderr, "usage: merctest SPEC OUT.prn\n");
+    if (argc == 5 && !strcmp(argv[3], "--shoulder"))
+        pitch = atoi(argv[4]);
+    else if (argc != 3) {
+        fprintf(stderr, "usage: merctest SPEC OUT.prn [--shoulder PITCH_UM]\n");
         return 2;
     }
     in = fopen(argv[1], "r");
@@ -76,6 +86,37 @@ int main(int argc, char **argv)
             j.VectorPen0 = atoi(line + 11);
         } else if (!strncmp(line, "row ", 4)) {
             nrows++;
+            if (pitch) {
+                int y, left, dir, pos;
+                unsigned long n, i;
+                const char *h;
+                sscanf(line + 4, "%d %d %d %n", &y, &left, &dir, &pos);
+                h = line + 4 + pos;
+                n = (unsigned long)strlen(h) / 2;
+                lr = (MERC_LROW *)realloc(lr, sizeof(*lr) * (nlr + 1));
+                lr[nlr].Y = y;
+                lr[nlr].L = left;
+                lr[nlr].N = n;
+                lr[nlr].Lv = (unsigned char *)malloc(n + 1);
+                for (i = 0; i < n; i++) {
+                    lr[nlr].Lv[i] = (unsigned char)(hexval(h[2 * i]) << 4 | hexval(h[2 * i + 1]));
+                    if (lr[nlr].Lv[i] > full)
+                        full = lr[nlr].Lv[i];
+                }
+                nlr++;
+            }
+        }
+    }
+    if (pitch) {
+        long r;
+        unsigned long i;
+        for (r = 0; r < nlr; r++)
+            for (i = 0; i < lr[r].N; i++)
+                if (lr[r].Lv[i])
+                    lr[r].Lv[i] = (unsigned char)full;
+        if (!merc_stamp_shoulder(lr, nlr, pitch, j.Dpi, full, curve)) {
+            fprintf(stderr, "merc_stamp_shoulder failed\n");
+            return 1;
         }
     }
     rewind(in);
@@ -96,7 +137,10 @@ int main(int argc, char **argv)
             obj = (unsigned char *)realloc(obj, n + 1);
             for (i = 0; i < n; i++)
                 obj[i] = (unsigned char)(hexval(h[2 * i]) << 4 | hexval(h[2 * i + 1]));
-            merc_row(&w, y, left, dir, obj, n);
+            if (pitch && ri < nlr)
+                merc_row(&w, y, left, dir, lr[ri].Lv, lr[ri].N), ri++;
+            else
+                merc_row(&w, y, left, dir, obj, n);
         } else if (!strncmp(line, "vec ", 4) || !strcmp(line, "end")) {
             if (!rasterdone) {
                 merc_end_raster(&w);

@@ -238,6 +238,81 @@ int merc_path(MERC_WRITER *w, int pen, const int *xy, unsigned long npts)
     return w->Ok;
 }
 
+static long find_row(const MERC_LROW *r, long n, long i, long y)
+{
+    while (i > 0 && r[i].Y > y)
+        i--;
+    while (i + 1 < n && r[i].Y < y)
+        i++;
+    return r[i].Y == y ? i : -1;
+}
+
+int merc_stamp_shoulder(MERC_LROW *rows, long nrows, int pitch_um, int dpi, int full, const int curve[16])
+{
+    long long pk = (long long)pitch_um * dpi * 1000 / 25400;         /* pitch in 0.001 dots */
+    long n = (long)(pk / 1000) - 1, c, i, x, dy, d, k;
+    int lvl[256], j, best, ok = 0;
+    unsigned char **h;
+
+    if (n < 1 || nrows < 1)
+        return 1;
+    for (i = 1; i < nrows; i++)
+        if (rows[i].Y <= rows[i - 1].Y)
+            return 0;
+    if (n > 254)
+        n = 254;
+    c = n + 1;
+    for (k = 1; k <= n; k++) {
+        long long f = ((long long)k * 1000 + 600) * 100;              /* (k + 0.6) * 100, scaled by 1000 */
+        for (best = 0, j = 0; j < 16; j++)
+            if ((long long)curve[j] * pk <= f && curve[j] > best)
+                best = curve[j];
+        lvl[k] = full * best / 100;
+    }
+    if (!(h = (unsigned char **)calloc(nrows, sizeof(*h))))
+        return 0;
+    for (i = 0; i < nrows; i++) {                       /* 1-D distance to the nearest unburned dot */
+        long run;
+        if (!(h[i] = (unsigned char *)malloc(rows[i].N ? rows[i].N : 1)))
+            goto out;
+        for (x = 0, run = 0; x < (long)rows[i].N; x++) {
+            run = rows[i].Lv[x] ? (run < c ? run + 1 : c) : 0;
+            h[i][x] = (unsigned char)run;
+        }
+        for (x = (long)rows[i].N - 1, run = 0; x >= 0; x--) {
+            run = rows[i].Lv[x] ? (run < c ? run + 1 : c) : 0;
+            if (run < h[i][x])
+                h[i][x] = (unsigned char)run;
+        }
+    }
+    for (i = 0; i < nrows; i++)                         /* chessboard: min over dy of max(|dy|, h) */
+        for (x = 0; x < (long)rows[i].N; x++) {
+            if (!rows[i].Lv[x])
+                continue;
+            d = h[i][x];
+            for (dy = 1; dy < d; dy++) {
+                long sgn;
+                for (sgn = -1; sgn <= 1; sgn += 2) {
+                    long ii = find_row(rows, nrows, i, rows[i].Y + sgn * dy), hv = 0, xo;
+                    if (ii >= 0) {
+                        xo = rows[i].L + x - rows[ii].L;
+                        hv = (xo >= 0 && xo < (long)rows[ii].N) ? h[ii][xo] : 0;
+                    }
+                    if ((dy > hv ? dy : hv) < d)
+                        d = dy > hv ? dy : hv;
+                }
+            }
+            if (d <= n)
+                rows[i].Lv[x] = (unsigned char)lvl[d];
+        }
+    ok = 1;
+out:
+    for (i = 0; i < nrows; i++)
+        free(h[i]);
+    free(h);
+    return ok;
+}
+
 int merc_rotary_scale(int diameter_um, int dpi)
 {
     return diameter_um > 0 ? (int)((unsigned long long)diameter_um * (unsigned)dpi / 88973u) : 0;
