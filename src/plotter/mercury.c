@@ -35,7 +35,9 @@ typedef struct _MSET {
     int     Position;       /* MERC_POS_* */
     int     Mirror;
     int     UseRunway;
-    int     Threshold;      /* B/W: luminance below this burns (0..256) */
+    int     Threshold;      /* B/W threshold mode: luminance below this burns (0..256) */
+    int     Dither;         /* B/W: 1 = GL358 ordered dither (8x8 Dot), 0 = threshold */
+    int     Contrast;       /* GL358 contrast setting, shifts the dither level */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
     int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
     MPEN    Pen[MERC_PEN_COUNT];
@@ -110,6 +112,32 @@ void MercTrace(const char *fmt, ...)
     CloseHandle(h);
 }
 
+/* ------------------------------------------------------------------ dither */
+
+/* GL358's 8x8 "Dot" screen (its defaults: Dithering, 8x8, Dot), as the level at which each cell
+   turns on: a dot burns at level L when DotRank8 < L. Read from GL358_MER.dll's pattern tables
+   (65 levels x 64 cells) and checked against its output. Cell = ((x + 1) mod 8, y mod 8) in page
+   dots; the +1 is GL358's driver frame. */
+static const BYTE DotRank8[8][8] = {
+    { 60, 57, 49, 41, 37, 45, 53, 61 },
+    { 52, 33, 29, 21, 17, 25, 34, 58 },
+    { 44, 24, 12,  5,  9, 13, 30, 50 },
+    { 36, 16,  8,  0,  1,  6, 22, 42 },
+    { 40, 20,  4,  3,  2, 10, 18, 38 },
+    { 48, 28, 15, 11,  7, 14, 26, 46 },
+    { 56, 32, 27, 19, 23, 31, 35, 54 },
+    { 63, 55, 47, 39, 43, 51, 59, 62 },
+};
+
+/* GL358 level for an 8x8 matrix (0..64) from darkness 0..255 (sub_40db3c, Enhance off). */
+static int DitherLevel8(int dark, int contrast)
+{
+    int lvl = dark * 1000 / 3984;
+
+    lvl += (contrast >= 0) ? (-8 - contrast) / 16 : (contrast + 8) / -16;
+    return lvl < 0 ? 0 : (lvl > 64 ? 64 : lvl);
+}
+
 /* ------------------------------------------------------------------ settings */
 
 /* String value without its trailing "; comment" and blanks. */
@@ -133,7 +161,7 @@ static void LoadSettings(MSET *s)
     int i;
 
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
-    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->ParkX = 65994; s->ParkY = 5;
+    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
@@ -167,6 +195,9 @@ static void LoadSettings(MSET *s)
     s->Mirror    = GetPrivateProfileIntW(L"Job", L"Mirror", s->Mirror, ini);
     s->UseRunway = GetPrivateProfileIntW(L"Job", L"UseAccelerationArea", s->UseRunway, ini);
     s->Threshold = GetPrivateProfileIntW(L"Job", L"Threshold", s->Threshold, ini);
+    s->Contrast  = GetPrivateProfileIntW(L"Job", L"Contrast", s->Contrast, ini);
+    IniStr(L"Job", L"Halftone", L"DITHER", buf, 32, ini);
+    s->Dither = _wcsicmp(buf, L"THRESHOLD") != 0;
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
     s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
@@ -693,7 +724,10 @@ static void ProcessBand(PMERCPDEV pm)
                     continue;
                 lum = (p[2] * 30 + p[1] * 59 + p[0] * 11) / 100;
                 if (depth == 1) {
-                    if (lum < pm->S.Threshold) {
+                    BOOL burn = pm->S.Dither
+                        ? DotRank8[y & 7][(x + 1) & 7] < DitherLevel8(255 - lum, pm->S.Contrast)
+                        : lum < pm->S.Threshold;
+                    if (burn) {
                         pm->Line[i >> 3] |= (BYTE)(0x80 >> (i & 7));
                         pm->PenHits[pen]++;
                     }
