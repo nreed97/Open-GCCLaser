@@ -2,6 +2,20 @@
 
 Goal: pick "GCC Mercury" in any Windows 11 x64 app's Print dialog. You get the same pen table and job options as the original v3.58 driver, and the laser receives the same byte stream. Protocol background: [REBUILD_SCOPE.md](REBUILD_SCOPE.md).
 
+**Status (2026-12-19):**
+
+| Phase | Status |
+|---|---|
+| 0 Ground truth | Done: golden captures, gccview, protocol rules (open questions in [TEST_PLAN.md](TEST_PLAN.md) §4) |
+| 1 MSPLOT on x64 | Done |
+| 2 Function map | Done |
+| 3 Renderer | Mostly done: see the status under Phase 3 |
+| 4 UI | Not started; `mercury.ini` stands in ([SETTINGS.md](SETTINGS.md)) |
+| 5 Packaging | Test-signed packages for Windows 10/11 and 7 work; no release installer yet |
+| 6 Validation | Windows 7 side-by-side prints done for the default B/W path; the rest is in [TEST_PLAN.md](TEST_PLAN.md) |
+
+Things that turned out differently from this plan: the DLLs are `oglplot.dll` / `oglplui.dll` rather than `GL64_*`; the GCC layer lives in `src/gcc/merc.c` (encoder) and `src/plotter/mercury.c` (render path) rather than `src/plotter/gcc/`; and GCC's own `GL358.PCD` and ini files aren't used: the project has its own `MERCURY.PCD` and `mercury.ini`. Day-to-day detail is in [PROGRESS.md](PROGRESS.md) and [DEVELOPMENT.md](DEVELOPMENT.md).
+
 ---
 
 ## 1. Findings that shape the plan
@@ -37,7 +51,7 @@ App ─GDI/XPS→ spooler → PrintIsolationHost (x64)
 Shared: GL358.PCD, GL358_MER.ini (machine profile), GL358MLNG.ini (strings)
 ```
 
-How settings reach the renderer:
+How settings reach the renderer (planned for Phase 4; today everything comes from `mercury.ini` in the driver folder):
 - Per-job options (DPI, mode, position, direction, dithering, …) go in the **private DEVMODE**.
 - The 16-pen table (RGB → power / speed / PPI / raster / vector / air) goes in **printer data** (`SetPrinterData`), as MSPLOT does for its pen setup. That way it persists per printer and the renderer can read it with `GetPrinterData`.
 - `.MER` import/export lives in the UI.
@@ -94,6 +108,8 @@ Each item is checked against the Phase 0 golden captures, byte for byte where th
 | Coordinate transform, vector resolution, mirror / invert | `TransVectorPoint` |
 | Position modes (Home / Without / Relative / Center), end moves, rotary, dual-head | `[POSITION]`, `[ROTARY]`, `[DUALHEAD]` |
 
+**Status (2026-12-19):** done: banding surface, header and footer, raster block, row RLE, every ordered dither screen (2×2–8×8 Dot/Bayer/Corner), error diffusion, B/W, 3D, Stamp with shoulder, pen-colour mapping, hairline capture with all four vector modes, mirror, the Home/Relative/Center positions and rotary. Not done: Enhance, Manual Color Fill, clustering, Without Home, Bottom Up, dual head, invert, border, geometric thin lines as cuts, raster on several pens. Which done items are proven against GL358, and how, is in the README's feature table.
+
 ### Phase 4 — UI DLL (≈2–3 weeks)
 - Port `plotui` to x64. Add CPSUI pages that match the GCC dialogs:
   - **Pen table:** 16 colours × power / speed / PPI / raster / vector / air.
@@ -101,6 +117,8 @@ Each item is checked against the Phase 0 golden captures, byte for byte where th
   - **Stamp / 3D page.**
 - `.MER` load/save (INI format, compatible with the original files). Read defaults and visibility flags from `GL358_MER.ini`, and language strings from `GL358MLNG.ini`.
 - Private DEVMODE plus `DrvConvertDevMode` and `DrvDeviceCapabilities` (custom form for the 635 × 458 mm bed).
+- **Rotary:** with Rotary Fixture on, set the page to 440 mm (`DEFAULT_X`) × round(π × diameter) as GL358's UI does (0x40db62; REBUILD_SCOPE §2 "Rotary fixture"). This is a hard requirement.
+- Map every `mercury.ini` key to a control ([SETTINGS.md](SETTINGS.md) lists the GL358 control for each), and keep reading `mercury.ini` as a fallback until the pages cover everything.
 
 ### Phase 5 — Packaging and install (≈3–4 days)
 - Install script (PowerShell) that:
@@ -129,7 +147,7 @@ Each item is checked against the Phase 0 golden captures, byte for byte where th
 | No parallel hardware on this PC | PCIe LPT card or USB printer-class adapter; confirm before Phase 6 |
 | MSPLOT sample licence | Microsoft sample code for building drivers; fine for personal use. Check before any public redistribution |
 
-## 5. Repository layout (proposed)
+## 5. Repository layout (as proposed; the actual layout is in the README)
 ```
 src/plotter/      MSPLOT renderer (x64-ported)
 src/plotter/gcc/  GCC laser layer (new code)

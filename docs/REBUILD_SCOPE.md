@@ -1,7 +1,12 @@
 # Mercury LaserPro I — 64-bit driver rebuild: reverse-engineering findings & scope
 
-Status: static analysis of the v3.58 driver files, plus real captures from the original driver (`tests/golden/`) that confirm the Mercury stream format.
-Date: 2026-10-29
+Started 2026-10-29 as a static analysis of the v3.58 driver files; kept up to date since with real captures from the original driver (`tests/golden/`, `tests/rotary/`) and Windows 7 side-by-side prints.
+
+How to read it:
+- **§1** describes GL358.
+- **§2** is the current reference for the wire protocol and GL358's rendering rules, with the addresses they came from. Code changes that follow a new rule go here too.
+- **§3–§4** are the original options and plan, kept for history. Option B (a native driver) was chosen; its plan and status are in [OPTION_B_NATIVE_DRIVER_PLAN.md](OPTION_B_NATIVE_DRIVER_PLAN.md) and [PROGRESS.md](PROGRESS.md).
+- **§5** lists risks.
 
 ---
 
@@ -16,7 +21,7 @@ Date: 2026-10-29
 | `GL358LNG.ini`, `GL358MLNG.ini` | UTF-16 UI string tables (multi-language). |
 | `GL358.inf` | Win2000/XP plotter-class INF. **x86 only** (`SourceDisksNames.x86`). |
 
-**Key conclusion:** GCC took Microsoft's **MSPLOT** sample driver (`plotter.dll` + `plotui.dll` + `plotgpc`) from the old DDK and modified it. They added GCC's own PCL-style raster path, dithering, vector sorting, and an `ESC !` command set for the laser parameters. The PCD file format, DLL export set and debug strings all match MSPLOT.
+**Key conclusion:** GCC took Microsoft's **MSPLOT** sample driver (`plotter.dll` + `plotui.dll` + `plotgpc`) from the old DDK and modified it. They added GCC's own PCL-style raster path, dithering and vector sorting, plus an `ESC !` command set for the laser parameters that only the Explorer machines use (§2). The PCD file format, DLL export set and debug strings all match MSPLOT.
 
 It does not run on 64-bit Windows because the spooler only loads print drivers built for the OS architecture. Nothing in it is specific to the parallel port: it hands bytes to `WritePrinter`, and it never reads back from the device. **Any port that accepts a raw byte stream will work**, including LPT1 (onboard or PCIe card) and USB-to-parallel printer adapters (USB00x port).
 
@@ -131,18 +136,23 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
 - `ESC!s<diameter>R` (0x40f424) is only in the Explorer header (OutHeaderExp), not in Mercury jobs.
 - `[ROTARY]` in GL358_MER.ini: DEFAULT_X = 440000, OFFSET = 0, DIAMETER = 50000 (0.001 mm), SHOW = 1, SWITCH_DEF = 0.
 
-### Still unknown (needs captures with one setting changed)
-- The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
-- `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures, or a constant.
+### Confirmed along the way
 - A pen with Vector unticked drops its vector paths (the pen 2 outline is absent from -6, -8 and -stamp), the same way Raster-off drops raster.
-- The third frequency branch (300 < V ≤ 6000 → F = 6000) is now confirmed by capture -6 (30 % → 340/340/6000).
+- The third frequency branch (300 < V ≤ 6000 → F = 6000) is confirmed by capture -6 (30 % → 340/340/6000).
+
+### Still unknown (needs captures with one setting changed; see [TEST_PLAN.md](TEST_PLAN.md) §4)
+- The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
+- `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures (PPI, Blow, Auto Focus), or a constant.
 - Why 750 became `PI700`.
+- When GL358 adds an extra 32-dot block to a 1-bit row.
 - Stamp shoulder: width and level rule fitted (see the raster section). Still unchecked: a non-default Adjusting-bar curve, and pitches where P isn't near 3 or 10 dots.
-- Color-Fill mode, mirror on raster rows, invert, and Home with other end modes.
+- Color-Fill mode, invert, Without Home, Bottom Up, and Home with other end modes.
 
 ### Rendering features the driver implements (and a rebuild must too)
-- Halftoning: ordered dither 2×2 to 8×8 and 10×10 (Dot / Bayer / Corner patterns), and error diffusion (Floyd, Stucki, Jarvis), with an Enhance option. Defaults: dither, 8×8, Dot.
-  - `NeedFillPattern` (0x40ddb8) looks up a table of (n²+1) levels × n² cells: burn = table[level][y mod n][x mod n]. The tables are nested (level k turns on k cells), so each is one rank matrix.
+Implementation status of each rule: [PROGRESS.md](PROGRESS.md) and the README's feature table. Rules marked "code" there haven't been compared with GL358's output yet.
+
+- Halftoning: ordered dither 2×2 to 8×8 (Dot / Bayer / Corner patterns), and error diffusion (Floyd, Stucki, Jarvis), with an Enhance option. Defaults: dither, 8×8, Dot.
+  - `NeedFillPattern` (0x40ddb8) looks up a table of (n²+1) levels × n² cells: burn = table[level][y mod n][x mod n] (one dword, 0 or 1, per cell). Level k turns on k cells, but not always the same cells as level k − 1 (see the table list below), so the driver keeps every level.
   - `sub_40db3c` maps the pixel value to a level; for 8×8 without Enhance it is value × 1000 / 3984, plus (−8 − contrast) / 16 (contrast ≥ 0) or (contrast + 8) / −16, clamped to 0..64.
   - Tables (sizes 2–8; patterns 0 Dot, 1 Bayer, 2 Corner; NeedFillPattern's jump table at 0x40e0a5): 2: 0x416204/0x4162a4/0x416254, 3: 0x4162f4/0x4165c4/0x41645c, 4: 0x41672c/0x416fac/0x416b6c, 5: 0x4173ec/0x41883c/0x417e14, 6: 0x419264/0x41bc04/0x41a734, 7: 0x41d0d4/0x421d64/0x41f71c, 8: 0x4243ac/0x42c5ac/0x4284ac. Pattern 3 (halved level; tables 0x4306ac/0x4308ec/0x43139c for 4/6/8) isn't offered by the UI. Size 10 (0x43349c) runs past the end of .data, and the UI offers 2–8 only. Most tables are nested; 6×6 and 8×8 Bayer and 7×7 Dot are not, so the driver keeps every level (one 64-bit mask each).
   - Error diffusion (band rasteriser 0x40b06c, `+0x1c20` = 1, kind `+0x1c28`): v = pixel darkness − `+0x1c1c` (Contrast), clamped 0..255. Kernels 0x40e0cf Floyd (2 rows, /16: 7 right; 3 5 1 below), 0x40e2af Stucki (3 rows, /42: 8 4; 2 4 8 4 2; 1 2 4 2 1), 0x40e7f0 Jarvis (3 rows, /48: 7 5; 3 5 7 5 3; 1 3 5 3 1). Error buffer = signed bytes, row y mod K; at x = 0 the row furthest ahead is zeroed; burn when cell + v ≥ 127, then e −= 255; each weight truncated with idiv and added with byte wrap; neighbours off the row's ends dropped.
@@ -152,11 +162,11 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
   - Colour → value: 255 − (31 R + 59 G + 10 B) / 100, fitted to a 25-square grey-step print (greys 5–95 % and six muted colours); 31/60/9 and 32/59/9 fit equally well.
   - B/W fills: a colour that isn't exactly a pen colour is engraved on pen 1.
 - Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
-- Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All-Raster / Vector-only / Optimized.
+- Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All Raster / Vector Sorting / Optimization Sorting.
 - Vector ordering, chosen by `[VECTOR] VECT_DEF` (`+0x6f4`, 0x40cbb0): 0 Normal → 0x40b5a3, a stable insertion sort by pen (`+0x10`, set from 0x405ff3, the nearest pen colour within squared distance 0x30000); 1 All-raster → no sort, and hairlines go to the raster handler (0x408c18 instead of StrokeVector 0x408c9e); 2 Vector → 0x40b659, inside-first (a path moves in front of the first earlier path whose bounding box contains its own, edges inclusive); 3 Optimized → 0x40b76b `VectorSortNearest`: greedy from the head (`+0x1db8/0x1dbc`), take the path whose start or end is strictly nearest (squared distance, 0x40b729), reversing a path whenever its end beats the best so far (that reversal sticks even if another path wins).
 - Bed 635 × 458 mm (units 0.001 mm). DPI 200–1000. Top-down/bottom-up direction. Mirror, invert, rotary (diameter), dual-head, border, position modes (Home / Without Home / Relative / Center).
 
-## 3. Rebuild options
+## 3. Rebuild options (history: Option B was chosen)
 
 ### Option A — Standalone 64-bit job sender (recommended first)
 A Windows app (Python or C#) that takes **PDF / SVG / EMF** exported from CorelDRAW, Inkscape, Illustrator etc. (or printed through "Microsoft Print to PDF"). It shows the 16-pen table and job settings, renders and dithers the raster, extracts hairline vectors, emits the byte stream above, and sends it **RAW** through `OpenPrinter`/`WritePrinter` to a "Generic / Text Only" queue on LPT1 (or writes `\\.\LPT1` directly).
@@ -176,7 +186,7 @@ Recompile Microsoft's MSPLOT sample for x64 (it shipped in WDK 7.1.0 and the Win
 ### Option C — Stopgap: 32-bit VM
 Run Windows XP/7 32-bit in a VM with the original driver and pass through LPT (VMware/VirtualBox host parallel port). This works today with zero development, but host LPT passthrough is flaky on modern hypervisors. **We need this VM anyway** to capture reference output (see §4).
 
-## 4. Work plan (Option A)
+## 4. Work plan (Option A, not followed)
 
 | # | Phase | Deliverable | Rough effort |
 |---|---|---|---|
@@ -191,7 +201,7 @@ Run Windows XP/7 32-bit in a VM with the original driver and pass through LPT (V
 **Total ≈ 3–5 weeks** of focused work. Option B would add roughly 6–10 weeks on top of phases 0–2.
 
 ## 5. Risks / open questions
-- **Unverified fields.** Without captures, some `ESC!` parameters are only guesses. Phase 0 removes that risk and is the single most important step.
+- **Unverified rules.** Anything taken only from GL358's code is a guess until a capture or side-by-side print agrees ([TEST_PLAN.md](TEST_PLAN.md)). The `ESC!` fields turned out to be Explorer-only and don't matter for the Mercury.
 - **Laser safety.** A malformed power/speed table could fire at full power. Validate against limits before sending (power 0–100, speed ≤ `SPEED_MAX`=1067, PPI range), and test the first jobs at low power on scrap.
 - **Firmware variants.** Profiles for other GCC models (Explorer, Venus, Spirit…) appear in the INF, commented out. Only Mercury is in scope.
 - **Parallel hardware.** The PC needs a real LPT port (onboard or PCIe card) or a USB printer-class adapter. The driver never reads status, so one-way adapters are fine.

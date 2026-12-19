@@ -1,0 +1,116 @@
+# Test plan: prints still to make
+
+Several features came from GL358's code and haven't been compared with its output yet. This is the
+list of prints that would check them, most useful first. Tick items off here (and note the result and
+file names) as they're done.
+
+**Nothing here goes to the laser.** Every print is to a file. The first real cuts are the last section.
+
+## How to run a comparison
+
+1. Pick the design. Use `tools/gditest/greystep.svg` for halftone tests, or a small CorelDRAW design
+   for the others. Use the **635 × 458 mm** page in both drivers.
+2. Set the option in **both** drivers. In GL358, use its dialog (the control names are in
+   [SETTINGS.md](SETTINGS.md)). In ours, edit `mercury.ini` as administrator
+   (`C:\Windows\System32\spool\drivers\W32X86\3` on the 32-bit Windows 7 machine). Change one setting at
+   a time and leave everything else at the default.
+3. Print to a file from CorelDRAW through each driver. Save the files to the Desktop as
+   `gl358-<test>.prn` and `ogl-<test>.prn`.
+4. Compare:
+   - `python -I tools\gccview\gccview.py FILE.prn --png FILE.png` on each file (look at the header,
+     row count and lint, and compare the previews);
+   - `python -I tools\gccview\gccview.py FILE.prn --dump > FILE.txt` on both, then diff the two
+     listings;
+   - grey-step prints: `python -I tools\gditest\greystep.py ogl.prn gl358.prn` (this measures 8×8 Dot
+     levels; for other screens compare the dot patterns in the previews or listings).
+5. Copy the pair into `tests/phase3/win7-<test>/` and note the result here.
+
+Close CorelDRAW before reinstalling our driver, or it keeps using the old one.
+
+## 0. Install 0.3.0.12 and check nothing regressed
+
+- [ ] **Windows 11:** run `install\install-test.ps1` as administrator. Then:
+  `build\x64\release\gditest.exe "Open-GCCLaser Mercury (file)" basic.prn basic`, and the same for
+  `grey`. gccview should lint both cleanly, and `greystep.py grey.prn` should put every square at
+  its predicted level. (`tests/phase3/win11-gditest-*.prn` came from builds before dithering and the
+  current colour weights, so the fills there differ by design.)
+- [ ] **Windows 7:** install `OpenGCCLaser-test-driver-win7.zip` and print `greystep.svg` from
+  CorelDRAW. The result should be identical to `tests/phase3/win7-grey/ogl-corel-grey-0309.prn`
+  (25/25 squares matching GL358).
+
+## 1. Halftone options (code only so far)
+
+| Test | GL358 setting | `mercury.ini` | Why |
+|---|---|---|---|
+| [ ] `matrix4-bayer` | Dithering Matrix 4×4, Pattern Bayer | `Matrix=4`, `Pattern=BAYER` | a nested table at another size |
+| [ ] `matrix8-bayer` | 8×8, Bayer | `Matrix=8`, `Pattern=BAYER` | one of the three tables that aren't nested |
+| [ ] `matrix7-dot` | 7×7, Dot | `Matrix=7` | not nested, and an odd size (does the (x + 1) phase hold?) |
+| [ ] `matrix6-corner` | 6×6, Corner | `Matrix=6`, `Pattern=CORNER` | Corner pattern |
+| [ ] `matrix2-dot` | 2×2, Dot | `Matrix=2` | smallest size |
+| [ ] `floyd` | Halftone Error Diffusion, Floyd | `Halftone=ERRDIF`, `Diffusion=FLOYD` | error diffusion |
+| [ ] `stucki` | Error Diffusion, Stucki | `Halftone=ERRDIF`, `Diffusion=STUCKI` | |
+| [ ] `jarvis` | Error Diffusion, Jarvis | `Halftone=ERRDIF`, `Diffusion=JARVIS` | |
+| [ ] `contrast+` / `contrast-` | Contrast slider moved right / left (note the number) | `Contrast=` that number | checks the slider's units and sign |
+
+What to look for: every dot should be the same. For error diffusion, rows with nothing on them may
+show small differences near the shapes (see [SETTINGS.md](SETTINGS.md)). Anything else is a real
+difference. Note which square and row it starts in.
+
+## 2. Vector modes (code only so far)
+
+Design: three nested rectangles (outer, middle, inner) drawn as hairlines in three pen colours (red,
+blue, green), drawn in a jumbled order (inner first, then outer, then middle). Add a separate small
+circle off to one side, and one filled black square so there's raster before the cuts.
+
+| Test | GL358 Vector Function | `VectorMode=` | Expected |
+|---|---|---|---|
+| [ ] `vec-normal` | Normal | `NORMAL` | cuts grouped by pen, drawing order kept within each pen |
+| [ ] `vec-allraster` | All Raster | `ALLRASTER` | no `ESC%E` cuts; the hairlines appear in the raster |
+| [ ] `vec-vector` | Vector Sorting | `VECTOR` | inner rectangle before middle before outer |
+| [ ] `vec-optimized` | Optimization Sorting | `OPTIMIZED` | nearest path first from the end of the raster, some paths reversed |
+
+Compare the `SP`/`PU`/`PD` sequences in the `--dump` listings: the same order, start points and
+directions.
+
+## 3. Modes through the driver (the encoder is proven; the render path isn't)
+
+- [ ] `3d`: a white-to-black gradient box in 3D Mode at 80 % power. Levels should match GL358 row by
+  row (level = 2 × black %, capped at 199, × power / 100).
+- [ ] `stamp`: black text and a circle in Stamp Mode, Pitch 0.3 mm, then 1.0 mm. Compare the shoulder
+  on every edge.
+- [ ] `mirror`: the basic design with Mirror on.
+- [ ] `relative` and `center`: the same design in Relative and Center position modes.
+- [ ] `rotary50`: Rotary Fixture on, diameter 50 mm, page 440 × 157.08 mm, a design centred on the
+  page. Compare with GL358 (`SC0,500,0,280`, no park move at the end).
+
+## 4. Open questions that need a new capture
+
+Each needs only a GL358 print, with the one setting changed.
+
+- [ ] **Extra 32-dot block.** Print boxes of a few widths (for example 10.0, 10.1, 10.2, 10.5 and
+  12.8 mm wide) in one job, to find when GL358 adds one more 32-dot block to 1-bit rows.
+- [ ] **Other DPIs in Home mode.** The same box at 250 and 1000 DPI, Home: is the X offset still 25 mm
+  and the park point still 660 mm?
+- [ ] **PPI 750.** Set PPI 750 and check whether the file says `PI700` again (and what other values
+  do).
+- [ ] **Custom shoulder curve.** Move the Adjusting-bar sliders on the Stamp page and print a stamp
+  design. This should show how the sliders map to the 16 `Level` values.
+- [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
+  **Bottom Up**: one print each with the basic design, to learn what they send.
+- [ ] **Per-pen PPI, Blow, Auto Focus**: change one on pen 1, to find whether the `RS` mask or
+  anything else in the header changes.
+
+## 5. First real job on the laser (Phase 6, after sections 0–3 pass)
+
+Only once our files match GL358's for the same design:
+
+1. Connect the laser. The PC needs a real LPT port (onboard or PCIe) or a USB-to-parallel *printer*
+   adapter, which shows up as a `USB00x` port. Check the machine runs a GL358 job from that port
+   first.
+2. Change the "Open-GCCLaser Mercury" printer's port from the file port to that port (printer
+   Properties → Ports).
+3. Dry run: every pen at **Power 0** (in `mercury.ini`), a small box, lid closed, hand on the stop.
+   Check the head moves where expected and stays on the bed.
+4. Then 5–10 % power on scrap: a 20 × 10 mm filled box and a hairline rectangle. Compare with the same
+   job from GL358 on the same material.
+5. Only then real work. Air assist is switched by hand on this machine.

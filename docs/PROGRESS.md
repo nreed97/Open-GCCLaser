@@ -1,0 +1,135 @@
+# Progress log
+
+What was done and found, in order, with the evidence for each finding. The README has the current
+summary; this file keeps the detail. Dates are 2026. Protocol and rendering rules are written up in
+full in [REBUILD_SCOPE.md](REBUILD_SCOPE.md) §2.
+
+## Phase 0: protocol (Oct–Dec)
+
+- Static analysis of GL358 v3.58 (Oct 29) showed it's Microsoft's MSPLOT plotter sample with GCC's
+  additions: [REBUILD_SCOPE.md](REBUILD_SCOPE.md).
+- The owner's captures from the original driver (`tests/golden/`, Dec 18) proved the Mercury stream
+  is HP-GL/2 with RLE raster rows embedded. The `ESC!` pen-table header in the code belongs to the
+  Explorer machines, not the Mercury. `tools/gccview/gccview.py` decodes, lints and previews the
+  stream.
+- Machine facts from the owner: air assist is a manual compressor plug, not part of the stream.
+  `VS` = speed in 0.1 %, `FS` = power in %.
+
+## Phase 1: MSPLOT on 64-bit Windows (Dec)
+
+- Builds with VS 2022 Build Tools + Windows SDK only (no WDK), with no warnings, for x64 and x86.
+- 64-bit fixes in the MSPLOT source: SEH keywords in `cachegpc.c`, pointer arithmetic in `plotgpc.c`
+  (the PCD compiler now produces byte-identical `.pcd` files on x64 and x86).
+- **Windows 11 x64:** installs test-signed without test-signing mode. A GDI test page prints correct
+  HP-GL/2 vectors, fills and RTL raster (`tests/phase1/msplot64-dj750c-gdi-test.prn`).
+- **Windows 7 32-bit with CorelDRAW:** installs with `install-win7.cmd`. CorelDRAW prints outlines,
+  fills and text through the driver (`tests/phase1/msplot-x86-win7-coreldraw.prn`). Designs outside
+  the page are clipped, so the laser driver needs forms matching the bed.
+
+## Phase 2: function map (Dec)
+
+[function_map.md](function_map.md) and `docs/re/`: every function in both GL358 DLLs, with its
+MSPLOT match, the PDEV callback slots for the Mercury path, and the 8 GCC dialogs control by control.
+
+## Phase 3: renderer (Dec)
+
+### Encoder
+
+`src/gcc/merc.c` writes the Mercury stream: header, frequencies, runway, RLE rows both ways, head
+moves, vectors and the end move. Rebuilding every golden capture from its decoded content gives
+**byte-identical output for all 16 captures**, on x64 and x86 (`tools\merctest\run.ps1`). The Python
+reference `tools/merctest/mercref.py` holds the same rules.
+
+### Driver integration and first prints
+
+- A new "Open-GCCLaser GCC Mercury LaserPro I" model (`src/mini/mercury/mercury.pcd`, bed
+  635 × 458 mm, no margins) switches the renderer to `src/plotter/mercury.c`. GDI draws each page into
+  a banded 24-bit surface at the job DPI, the hooks record each object's bounds, hairlines become
+  cuts, and each band is turned into rows for `merc.c`.
+- **First real prints on Windows 11 (Dec 18):** `tools/gditest` drew test designs through the installed
+  driver. gccview decodes all three outputs with no lint errors. A 20 × 10 mm box gives exactly 197
+  rows at y = 10.0 mm, fills and text come out as raster, red and blue hairlines as cuts on pens 2 and
+  5, and the job name comes through (`tests/phase3/win11-gditest-*.prn`).
+- Bring-up bugs fixed:
+  - MSPLOT overwrites the PCD's device name with the INF model name, so the model is recognised by
+    its data file (`MERCURY.PCD`).
+  - GDI doesn't call DrvSendPage reliably for a banded surface, so the page is flushed after the last
+    band.
+  - The spooler resets the DC before each page, so the job name is carried across ResetDC.
+- **Row direction rule:** every row inside an object's bounds uses up a direction even when it's blank
+  and skipped; rows outside every object don't (PMAG.prn against the 5 × 1.5 captures).
+
+### Side-by-side with GL358 on Windows 7 (Dec 18)
+
+The same CorelDRAW design on the same 635 × 458 mm page through both drivers
+(`tests/phase3/win7-compare/`). The header, frequencies, runway, all 3293 rows (y, count, direction)
+and the ink size matched. Differences found:
+
+- GL358 adds **25 mm to X in Home mode**, which also explains its park point. Fixed: the start point
+  and every row's left edge now match.
+- GL358 pads **1-bit rows to a multiple of 32 dots**. Fixed, though GL358 sometimes adds one more
+  32-dot block (blank travel only, not yet predictable).
+- GL358 **dithers** CorelDRAW's black outline (2 of every 8 dots dropped), because its CMYK black
+  isn't pure RGB black. Ours burned it solid, which led to the dithering work below.
+
+### Dithering (Dec 18)
+
+- GL358's default is an ordered dither on an 8 × 8 "Dot" screen, a dot that grows from the cell
+  centre over 64 levels. Level = darkness × 1000 / 3984 (0..64), shifted by Contrast. The screen is
+  anchored to the page: cell = ((x + 1) mod 8, y mod 8).
+- The screen and phase reproduce every dot of GL358's outline in the Windows 7 capture (64 of 64). On
+  Windows 11 a 50 % grey box prints at 48.6 % coverage (level 31), with every dot where the screen puts
+  it.
+- **Grey-step test:** `gditest … grey` and `tools/gditest/greystep.svg` (for CorelDRAW) print 25
+  squares (greys 5–95 % and six muted colours). `greystep.py` reads each square's level. GL358 can't
+  be driven by gditest: on Windows 7 it crashes the spooler inside `msvcrt.dll` (only GL358's DLLs use
+  it) with every page setting tried.
+- From the Windows 7 grey-step print (`tests/phase3/win7-grey/`): darkness = 255 − (31 R + 59 G +
+  10 B) / 100 reproduces all 25 squares. (31/60/9 and 32/59/9 fit too.) CorelDRAW sends 50 % grey as
+  127 to both drivers. Fills whose colour isn't exactly a pen colour go to **pen 1**, as in GL358.
+- **Confirmed with driver 0.3.0.9:** the same CorelDRAW document through our driver matches GL358 on
+  all 25 squares, all on pen 1 (`ogl-corel-grey-0309.prn`).
+
+### Rotary fixture (Dec 18, driver 0.3.0.10)
+
+The owner requires rotary support in the finished driver. Three GL358 captures (50 mm, 75 mm, 75 mm
+with a 10 mm offset; `tests/rotary/`) plus GL358's code give the rule:
+
+- `SC0,<dpi>,0,<diameter_um × dpi / 88973>` (280 for 50 mm, 421 for 75 mm at 500 DPI), with the design
+  still in plain dots;
+- the rotary Offset replaces the 25 mm Home X offset;
+- no park move at the end;
+- GL358's UI sets the page to 440 mm × π × diameter.
+
+Both encoders rebuild all three captures byte for byte. The page size is set by hand until Phase 4.
+
+### Stamp shoulder (Dec 18, driver 0.3.0.11)
+
+The ramp on every stamp edge is floor(pitch in dots) − 1 dots wide, measured as chessboard distance
+(so top, bottom and corners too), with levels from the 16-step Shoulder Level curve. Starting from rows
+flattened to full power, the C code rebuilds all four stamp captures byte for byte.
+
+### From GL358's code, not yet compared with its output (Dec 18, driver 0.3.0.12)
+
+These follow GL358's code exactly but have no capture or print behind them yet. The checks are in
+[TEST_PLAN.md](TEST_PLAN.md).
+
+- **Vector modes.** Normal now keeps drawing order within a pen; before, qsort could reorder it.
+  All Raster, Vector Sorting (inside-first) and Optimization Sorting (greedy nearest, with GL358's
+  reversal rule) are added.
+- **All dither screens:** 2×2 to 8×8 in Dot, Bayer and Corner, from GL358's tables (one 64-bit mask per
+  level, since three tables aren't nested) with its level divisor for each size. 10×10 exists in the
+  DLL but runs past its data section, and the UI doesn't offer it.
+- **Error diffusion:** Floyd, Stucki and Jarvis with GL358's signed-byte error rows and truncation.
+  A simulation gives coverage that follows the grey level. Known difference: error doesn't carry
+  across rows that have nothing on them.
+
+## Still open
+
+- GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
+  cluster, dual head.
+- Geometric thin lines as cuts (only cosmetic hairlines count today).
+- Raster on several pens in one job.
+- The occasional extra 32-dot block, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+  custom shoulder curve.
+- Phase 4 property pages (including the rotary page size), Phase 5 installer, Phase 6 laser tests.

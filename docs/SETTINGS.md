@@ -1,0 +1,98 @@
+# `mercury.ini`: job settings reference
+
+Until the Phase 4 property pages exist, the Mercury model takes all its job settings from
+`mercury.ini`. The driver reads it at the start of every job from the printer driver folder:
+
+| Windows | Folder |
+|---|---|
+| 64-bit | `C:\Windows\System32\spool\drivers\x64\3\mercury.ini` |
+| 32-bit | `C:\Windows\System32\spool\drivers\W32X86\3\mercury.ini` |
+
+Editing it there needs administrator rights (open your editor as administrator). Changes apply from the
+next print job; there's no need to restart the spooler. The installer copies
+[`install/mercury.ini`](../install/mercury.ini), which holds GL358's defaults. A missing file or
+missing key means "use the default". Values the driver can't parse fall back to the default as well.
+
+The **GL358 control** column names the matching control in GCC's driver dialogs (from
+[re/GL358_MERUI.dialogs.md](re/GL358_MERUI.dialogs.md)), so the same job can be set up in both drivers
+for a side-by-side comparison. The **Checked** column says how far each setting has been checked
+against GL358:
+
+- **capture**: our output rebuilds GL358's captured output byte for byte;
+- **print**: a print through both drivers on Windows 7 gave the same result;
+- **code**: taken from GL358's code, but not yet compared with its output;
+- **ours**: not a GL358 feature.
+
+## `[Job]`
+
+| Key | Values (default first) | GL358 control | Checked | What it does |
+|---|---|---|---|---|
+| `Dpi` | `500`, 1000, 600, 300, 250, 200 | Option Setting → DPI | capture (250, 500) | Job resolution. Out of range (100..1200) → 500. |
+| `Ppi` | `AUTO`, 30..1500 | Option Setting → PPI | capture | Pulses per inch, used in the pulse-frequency formula. `AUTO` (or anything outside 30..1500) sends `PIAuto` and the fixed maximum frequencies. |
+| `Mode` | `BW`, `3D`, `STAMP` | Option Setting → Black & White / 3D Mode / Stamp Mode | capture | B/W = 1-bit dithered raster. 3D = 8-bit power levels from grey. Stamp = full power with a shoulder ramp at the edges (see `[Stamp]`). Manual Color Fill isn't implemented. |
+| `Position` | `HOME`, `RELATIVE`, `CENTER` | Advance Setting → Position Mode | capture | Home = absolute from the machine origin. Relative = from where the head is, design's top-left there. Center = design centred on the head. "Without Home" isn't implemented. |
+| `Mirror` | `0`, 1 | Option Setting → Mirror | capture | Mirrors the job in X. |
+| `UseAccelerationArea` | `1`, 0 | Option Setting → Use Acceleration Area | capture | Adds the blank acceleration runway to both ends of each raster row. |
+| `VectorMode` | `NORMAL`, `ALLRASTER`, `VECTOR`, `OPTIMIZED` | Advance Setting → Vector Function: Normal / All Raster / Vector Sorting / Optimization Sorting | code (NORMAL: capture) | How hairlines are handled; see [Vector modes](#vector-modes). |
+| `Halftone` | `DITHER`, `ERRDIF`, `THRESHOLD` | Raster Setting → Halftone: Dithering / Error Diffusion | DITHER 8×8 Dot: print. ERRDIF: code. THRESHOLD: ours | How grey becomes on/off dots in B/W mode. THRESHOLD is a plain cut-off for testing (`Threshold` below). |
+| `Matrix` | `8`, 2..7 | Raster Setting → Dithering Matrix | 8: print. Others: code | Ordered-dither cell size, n × n (n² + 1 grey levels). |
+| `Pattern` | `DOT`, `BAYER`, `CORNER` | Raster Setting → Pattern Type | DOT: print. Others: code | Ordered-dither screen shape. Dot grows from the cell centre, Bayer spreads the dots out, Corner grows from a corner. |
+| `Diffusion` | `FLOYD`, `STUCKI`, `JARVIS` | Raster Setting → Diffusion Type | code | Error-diffusion kernel, used only with `Halftone=ERRDIF`. |
+| `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked. |
+| `Threshold` | `128`, 0..256 | none | ours | `Halftone=THRESHOLD` only: pixels with luminance below this are burned. |
+| `HomeOffsetX` | `2500` (0.01 mm) | none (fixed in GL358) | print (500 DPI) | Home jobs: the machine's X origin is this far left of the bed, so every X gets this added. |
+| `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
+
+Raster Setting → Enhance Dithering, Advance Setting → Enhanced Vector, Bottom Up, SmartCenter, border,
+cluster and dual head have no setting yet.
+
+### Vector modes
+
+A cosmetic (hairline) stroke is a cut on the pen whose colour is nearest; anything else is engraved as
+raster. Cuts are sent after the raster, in this order:
+
+- `NORMAL`: grouped by pen (pen 1 first), drawing order kept within a pen.
+- `ALLRASTER`: hairlines are engraved as raster too; no cuts at all.
+- `VECTOR`: an inner shape is cut before the shape around it. A path moves in front of the first
+  earlier path whose bounding box contains its own. Pen order isn't kept.
+- `OPTIMIZED`: from where the raster leaves the head, always cut the nearest path next. A path is cut
+  backwards when its end is nearer than its start (GL358's exact rule is in
+  [REBUILD_SCOPE.md](REBUILD_SCOPE.md) §2, "Rendering features").
+
+## `[Stamp]`
+
+Only used with `Mode=STAMP`.
+
+| Key | Default | GL358 control | Checked | What it does |
+|---|---|---|---|---|
+| `Pitch` | `300` (0.001 mm) | Stamp Parameter → Pitch | capture (0.3 and 1.0 mm) | Shoulder width: floor(pitch in dots) − 1 dots on every edge. |
+| `Level1` .. `Level16` | 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 (%) | Stamp Parameter → Shoulder Level curve (the "Adjusting bar" sliders) | default curve: capture | The ramp's steps. Dot k from the edge burns at full × the largest step ≤ (k + 0.6) / pitch-in-dots. How GL358's sliders turn into these 16 numbers hasn't been captured. |
+
+## `[Rotary]`
+
+| Key | Default | GL358 control | Checked | What it does |
+|---|---|---|---|---|
+| `Enable` | `0` | Paper → Rotary Fixture | capture | 1 = rotary job: Y is scaled for the cylinder (`SC0,dpi,0,Ys`), X offset = `Offset`, no park move at the end. |
+| `Diameter` | `50000` (0.001 mm) | Paper → Rotary Parameter → Diameter | capture (50, 75 mm) | Cylinder diameter. |
+| `Offset` | `0` (0.001 mm) | Paper → Rotary Parameter → Offset | capture (10 mm) | X offset; replaces the 25 mm Home offset. |
+
+**Set the page size yourself** until Phase 4: in your program, make the page 440 mm wide and
+π × diameter tall (157.08 mm for 50 mm, 235.62 mm for 75 mm), and place the design on it as GL358 would.
+
+## `[Pen1]` .. `[Pen16]`
+
+| Key | Default | GL358 control | What it does |
+|---|---|---|---|
+| `Speed` | `500` (0.1 %, so 50.0 %), clamped 1..1000 | Pen Setting → Speed | Head speed. Pen 1's speed also sets the pulse frequencies and the runway for the whole job, as in GL358. |
+| `Power` | `50` (%), clamped 0..100 | Pen Setting → Power | Laser power. |
+| `Raster` | `1` | Pen Setting → Raster | 0 = this pen's fills are left out. |
+| `Vector` | `1` | Pen Setting → Vector | 0 = this pen's hairline cuts are left out. |
+| `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch | The colour that selects the pen. |
+
+Fills whose colour isn't exactly one of the 16 pen colours are engraved as grey with **pen 1**, as GL358
+does. Hairlines go to the nearest pen colour. Per-pen PPI, Blow and Auto Focus aren't sent yet.
+
+## Debug trace
+
+Create an empty, everyone-writable `C:\Windows\Temp\ogl-merc.log` and the driver appends what it does
+on every job. Delete the file to stop.
