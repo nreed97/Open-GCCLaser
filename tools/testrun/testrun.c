@@ -1,21 +1,18 @@
 /*
- * testrun - print the docs/TEST_PLAN.md comparison tests through GL358 and our driver, to files.
+ * testrun - the docs/TEST_PLAN.md comparison tests: our driver automatically, GL358 from CorelDRAW.
  *
- *   testrun setup "<GL358 printer>"            make "GL358 (file)": GL358's driver on the FILE: port
- *   testrun run [outdir] [codes...|star|all]   run tests (default: all, into .\testrun-out)
- *   testrun list                               show the tests
+ *   testrun run [outdir] [codes...|star|all]     print our side of the tests, drawn by testrun itself
+ *   testrun corel [outdir] [codes...|star|all]   walk through the tests in CorelDRAW: for each one it
+ *                                                sets our mercury.ini, says what to set in GL358 and
+ *                                                what to name the files, and waits while you print
+ *   testrun list                                 show the tests
  *
- * For each test it draws the design itself (no CorelDRAW), then
- *   GL358: opens GL358's own settings dialog, you change the one setting it names and press OK,
- *          and it prints to <outdir>\<code>-gl358.prn. GL358's settings block is saved next to it
- *          (<code>-gl358.devmode) so the settings can be decoded later.
- *   ours:  rewrites mercury.ini with the test's settings and prints to <outdir>\<code>-ogl.prn.
- * mercury.ini is put back the way it was at the end (a copy is kept in <outdir>\mercury.ini.orig).
+ * GL358 is never driven by testrun: it crashes the Windows 7 spooler when anything but CorelDRAW prints
+ * through it (even with advanced printing features off), so its side is always printed from CorelDRAW.
  *
- * Safety: every job is printed with an output file name, so nothing goes to a port. On top of that
- * the GL358 printer must be "GL358 (file)" or another printer whose port is FILE:/a file/NUL; a
- * printer on LPT, USB or a network port is refused. The real GCC printer is only read (by "setup",
- * to find its driver name), never printed to.
+ * "run" prints only to our printer, always with an output file name, so nothing reaches a port.
+ * mercury.ini is put back the way it was at the end, on Ctrl+C or when the window is closed (a copy is
+ * kept in <outdir>\mercury.ini.orig).
  *
  * Needs administrator rights (to write mercury.ini in the driver folder); the exe asks for them.
  */
@@ -30,7 +27,6 @@
 
 #define OGL_DRIVER  L"Open-GCCLaser GCC Mercury LaserPro I"
 #define OGL_PRINTER L"Open-GCCLaser Mercury (file)"
-#define GL_PRINTER  L"GL358 (file)"
 
 typedef enum { D_GREY, D_VECTEST, D_GRAD3D, D_STAMP, D_ROTARY50, D_WIDTHS } DESIGN;
 typedef enum { P_BED, P_ROTARY50 } PAGE;
@@ -42,7 +38,7 @@ typedef struct {
     DESIGN design;
     PAGE page;
     int flags;
-    const wchar_t *gl358;        /* what to change in GL358's dialog */
+    const wchar_t *gl358;        /* what to change in GL358's Properties */
     SET set[3];                  /* mercury.ini changes */
 } TEST;
 
@@ -119,18 +115,6 @@ static void RestoreIni(void)
         Say(L"mercury.ini put back as it was.\n");
 }
 
-/* GL358 crashes the spooler when it renders a spooled (EMF) job from anything but CorelDRAW. With
-   RAW_ONLY ("Enable advanced printing features" off) it renders inside this process instead, so a
-   crash takes down testrun, not the spooler. Put mercury.ini back if that happens. */
-static LONG WINAPI OnCrash(EXCEPTION_POINTERS *ep)
-{
-    Say(L"\n  CRASH 0x%08lx at %p while printing. If this was a GL358 print, GL358 crashed inside\n"
-        L"  testrun (the spooler is fine).\n", ep->ExceptionRecord->ExceptionCode,
-        ep->ExceptionRecord->ExceptionAddress);
-    RestoreIni();
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
 static BOOL WINAPI OnCtrl(DWORD ev)
 {
     (void)ev;
@@ -140,107 +124,12 @@ static BOOL WINAPI OnCtrl(DWORD ev)
 
 /* ------------------------------------------------------------------ printers */
 
-static PRINTER_INFO_2W *GetInfo2(const wchar_t *name)
-{
-    HANDLE h;
-    DWORD need = 0;
-    PRINTER_INFO_2W *pi = NULL;
-    if (!OpenPrinterW((LPWSTR)name, &h, NULL))
-        return NULL;
-    GetPrinterW(h, 2, NULL, 0, &need);
-    if (need && (pi = (PRINTER_INFO_2W *)calloc(1, need)) && !GetPrinterW(h, 2, (LPBYTE)pi, need, &need)) {
-        free(pi);
-        pi = NULL;
-    }
-    ClosePrinter(h);
-    return pi;
-}
-
-/* A port that can't reach a machine: FILE:, NUL, or a file path. */
-static BOOL FilePort(const wchar_t *port)
-{
-    if (!port)
-        return FALSE;
-    if (!_wcsicmp(port, L"FILE:") || !_wcsicmp(port, L"PORTPROMPT:") || !_wcsicmp(port, L"NUL") || !_wcsicmp(port, L"NUL:") || !_wcsicmp(port, L"nul:"))
-        return TRUE;
-    return (wcslen(port) > 2 && port[1] == L':' && port[2] == L'\\');   /* C:\... */
-}
-
-/* Turn off "Enable advanced printing features" on GL358 (file) and check it stuck. */
-static int EnsureRawOnly(void)
-{
-    PRINTER_INFO_2W *cur = GetInfo2(GL_PRINTER);
-    PRINTER_DEFAULTSW pd = { NULL, NULL, PRINTER_ALL_ACCESS };
-    HANDLE h;
-    if (!cur) {
-        Say(L"Can't read \"%s\" (%lu).\n", GL_PRINTER, GetLastError());
-        return 1;
-    }
-    if (!(cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
-        if (!OpenPrinterW(GL_PRINTER, &h, &pd)) {
-            Say(L"Can't open \"%s\" for changes (%lu). Run as administrator.\n", GL_PRINTER, GetLastError());
-            return 1;
-        }
-        cur->Attributes |= PRINTER_ATTRIBUTE_RAW_ONLY;
-        cur->pSecurityDescriptor = NULL;
-        if (!SetPrinterW(h, 2, (LPBYTE)cur, 0))
-            Say(L"SetPrinter failed (%lu).\n", GetLastError());
-        ClosePrinter(h);
-        free(cur);
-        cur = GetInfo2(GL_PRINTER);
-    }
-    if (cur && (cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
-        Say(L"\"%s\" is ready: port %s, advanced printing features OFF (attributes 0x%lx).\n",
-            GL_PRINTER, cur->pPortName, cur->Attributes);
-        return 0;
-    }
-    Say(L"Couldn't turn off advanced printing features on \"%s\" (attributes 0x%lx).\n"
-        L"Do it by hand: printer Properties > Advanced > untick \"Enable advanced printing features\".\n",
-        GL_PRINTER, cur ? cur->Attributes : 0);
-    return 1;
-}
-
-static int Setup(const wchar_t *real)
-{
-    PRINTER_INFO_2W *src = GetInfo2(real), pi;
-    HANDLE h;
-    if (!src) {
-        Say(L"Can't find a printer called \"%s\" (%lu).\n", real, GetLastError());
-        return 1;
-    }
-    wprintf(L"Using the driver of \"%s\": %s\n", real, src->pDriverName);
-    if (!_wcsicmp(src->pDriverName, OGL_DRIVER)) {
-        Say(L"That's our driver, not GL358's. Name GCC's printer instead.\n");
-        return 1;
-    }
-    if (GetInfo2(GL_PRINTER)) {
-        return EnsureRawOnly();
-    }
-    memset(&pi, 0, sizeof(pi));
-    pi.pPrinterName = GL_PRINTER;
-    pi.pPortName = L"FILE:";
-    pi.pDriverName = src->pDriverName;
-    pi.pPrintProcessor = src->pPrintProcessor ? src->pPrintProcessor : L"WinPrint";
-    pi.pDatatype = L"RAW";
-    pi.pComment = L"Open-GCCLaser test runner: GL358 printing to files only";
-    pi.Attributes = PRINTER_ATTRIBUTE_LOCAL | PRINTER_ATTRIBUTE_RAW_ONLY;   /* see OnCrash */
-    if (!(h = AddPrinterW(NULL, 2, (LPBYTE)&pi))) {
-        Say(L"AddPrinter failed (%lu).\n", GetLastError());
-        return 1;
-    }
-    ClosePrinter(h);
-    wprintf(L"Added \"%s\" on FILE:. The real printer was not changed.\n", GL_PRINTER);
-    return EnsureRawOnly();
-}
-
-/* The printer's default settings with our page size; optionally GL358's dialog on top. */
-static DEVMODEW *Devmode(const wchar_t *printer, PAGE page, BOOL prompt, BOOL *cancelled)
+/* The printer's default settings with our page size. */
+static DEVMODEW *Devmode(const wchar_t *printer, PAGE page)
 {
     HANDLE h;
     LONG n;
     DEVMODEW *dm = NULL, *out;
-    if (cancelled)
-        *cancelled = FALSE;
     if (!OpenPrinterW((LPWSTR)printer, &h, NULL))
         return NULL;
     n = DocumentPropertiesW(NULL, h, (LPWSTR)printer, NULL, NULL, 0);
@@ -259,16 +148,6 @@ static DEVMODEW *Devmode(const wchar_t *printer, PAGE page, BOOL prompt, BOOL *c
     if (DocumentPropertiesW(NULL, h, (LPWSTR)printer, out, dm, DM_IN_BUFFER | DM_OUT_BUFFER) != IDOK)
         goto fail;
     memcpy(dm, out, n);
-    if (prompt) {
-        LONG r = DocumentPropertiesW(GetConsoleWindow(), h, (LPWSTR)printer, out, dm,
-                                     DM_IN_BUFFER | DM_IN_PROMPT | DM_OUT_BUFFER);
-        if (r != IDOK) {
-            if (cancelled)
-                *cancelled = TRUE;
-            goto fail;
-        }
-        memcpy(dm, out, n);
-    }
     free(out);
     ClosePrinter(h);
     return dm;
@@ -288,7 +167,7 @@ static void SaveBlob(const wchar_t *path, const DEVMODEW *dm)
     }
 }
 
-/* Wait until the printer has no jobs left (the spooler renders after EndDoc). */
+/* Wait until the printer has no jobs left (the spooler may still be writing after EndDoc). */
 static BOOL WaitIdle(const wchar_t *printer)
 {
     HANDLE h;
@@ -455,8 +334,6 @@ static BOOL Wanted(const TEST *t, int argc, wchar_t **argv, int first)
     if (argc <= first)
         return TRUE;
     for (i = first; i < argc; i++) {
-        if (!_wcsicmp(argv[i], L"--no-dialog") && argc == first + 1)
-            return TRUE;
         if (!_wcsicmp(argv[i], L"all") || !_wcsicmp(argv[i], t->code))
             return TRUE;
         if (!_wcsicmp(argv[i], L"star") && (t->flags & STAR))
@@ -470,7 +347,7 @@ static BOOL Wanted(const TEST *t, int argc, wchar_t **argv, int first)
 static BOOL IsSelector(const wchar_t *a)
 {
     int i;
-    if (!_wcsicmp(a, L"all") || !_wcsicmp(a, L"star") || !_wcsicmp(a, L"--no-dialog"))
+    if (!_wcsicmp(a, L"all") || !_wcsicmp(a, L"star"))
         return TRUE;
     if (wcslen(a) == 1 && a[0] >= L'0' && a[0] <= L'4')
         return TRUE;
@@ -509,136 +386,104 @@ static int FindIni(void)
     return GetFileAttributesW(gIni) != INVALID_FILE_ATTRIBUTES;
 }
 
-static int Run(int argc, wchar_t **argv)
+/* Shared start of "run" and "corel": arguments, log, mercury.ini backup. Returns the first selector
+   argument, or -1 (error, already reported). */
+static int Prepare(int argc, wchar_t **argv, const wchar_t **outdir)
 {
-    const wchar_t *outdir = L"testrun-out";
-    wchar_t path[MAX_PATH], buf[64];
-    PRINTER_INFO_2W *gl;
-    int first = 2, i, done = 0, failed = 0;
-    BOOL afterPen = FALSE, dialog = TRUE;
-
+    wchar_t path[MAX_PATH];
+    int first = 2, i;
+    *outdir = L"testrun-out";
     if (argc > 2 && !IsSelector(argv[2])) {  /* not a test code: the output folder */
-        outdir = argv[2];
+        *outdir = argv[2];
         first = 3;
     }
     for (i = first; i < argc; i++)
         if (!IsSelector(argv[i])) {
             Say(L"Unknown test \"%s\". Try: testrun list\n", argv[i]);
-            return 2;
+            return -1;
         }
-    for (i = first; i < argc; i++)
-        if (!_wcsicmp(argv[i], L"--no-dialog"))
-            dialog = FALSE;             /* GL358 with its defaults, no questions: for checking the runner */
-    CreateDirectoryW(outdir, NULL);
-    swprintf(path, MAX_PATH, L"%s\\testrun.log", outdir);
+    CreateDirectoryW(*outdir, NULL);
+    swprintf(path, MAX_PATH, L"%s\\testrun.log", *outdir);
     gLog = _wfopen(path, L"a, ccs=UTF-8");
 
-    gl = GetInfo2(GL_PRINTER);
-    if (!gl) {
-        Say(L"No \"%s\" printer. Run:  testrun setup \"<name of GCC's printer>\"\n", GL_PRINTER);
-        return 1;
-    }
-    if (!FilePort(gl->pPortName)) {
-        Say(L"\"%s\" is on port %s, not a file port. Refusing to print to it.\n",
-                 GL_PRINTER, gl->pPortName);
-        return 1;
-    }
     if (!FindIni()) {
         Say(L"Can't find our mercury.ini (looked for %s).\n", gIni);
-        return 1;
+        return -1;
     }
-    swprintf(gIniOrig, MAX_PATH, L"%s\\mercury.ini.orig", outdir);
+    swprintf(gIniOrig, MAX_PATH, L"%s\\mercury.ini.orig", *outdir);
     if (!CopyFileW(gIni, gIniOrig, FALSE)) {
         Say(L"Can't copy %s (%lu). Run as administrator.\n", gIni, GetLastError());
-        return 1;
+        return -1;
     }
     gIniSaved = TRUE;
     SetConsoleCtrlHandler(OnCtrl, TRUE);
-    SetUnhandledExceptionFilter(OnCrash);
-    if (!(gl->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
-        Say(L"\"%s\" still has advanced printing features on, so GL358 would render in the\n"
-                         L"spooler and crash it. Run  testrun setup \"<GCC's printer>\"  again to turn them off.\n", GL_PRINTER);
+    if (!WritePrivateProfileStringW(L"Job", L"Dpi", L"500", gIni)) {    /* writable? */
+        Say(L"Can't write %s (%lu). Run as administrator.\n", gIni, GetLastError());
         RestoreIni();
-        return 1;
+        return -1;
     }
-    {   /* writable? */
-        SetIni(NULL, 0);
-        if (!WritePrivateProfileStringW(L"Job", L"Dpi", L"500", gIni)) {
-            Say(L"Can't write %s (%lu). Run as administrator.\n", gIni, GetLastError());
-            return 1;
-        }
-        CopyFileW(gIniOrig, gIni, FALSE);
-    }
+    CopyFileW(gIniOrig, gIni, FALSE);
+    return first;
+}
 
-    Say(L"\n==== testrun %s\n", outdir);
-    Say(L"GL358 printer: %s (driver %s, port %s)\n", GL_PRINTER, gl->pDriverName, gl->pPortName);
-    Say(L"our printer:   %s, settings %s\n", OGL_PRINTER, gIni);
-    {
-        DEVMODEW *dm = Devmode(GL_PRINTER, P_BED, FALSE, NULL);
-        if (dm) {
-            swprintf(path, MAX_PATH, L"%s\\gl358-default.devmode", outdir);
-            SaveBlob(path, dm);
-            free(dm);
+/* The test's mercury.ini changes, plus the contrast number for 1i. */
+static void TestSet(const TEST *t, SET *set, wchar_t *num, int nnum, BOOL ask)
+{
+    int k;
+    memcpy(set, t->set, sizeof(t->set));
+    set[3].sec = NULL;
+    if (t->flags & ASK_CONTRAST) {
+        if (ask) {
+            wprintf(L"  What number does GL358's Contrast slider show? ");
+            Line(num, nnum);
+        } else {
+            wcscpy(num, L"0");
         }
+        if (!num[0])
+            wcscpy(num, L"0");
+        Say(L"  contrast: %s\n", num);
+        for (k = 0; set[k].sec; k++)
+            ;
+        set[k].sec = L"Job"; set[k].key = L"Contrast"; set[k].val = num;
     }
+}
+
+static const wchar_t *DesignFile(DESIGN d)
+{
+    static const wchar_t *Name[] = { L"greystep", L"vectest", L"gradient3d", L"stamp", L"rotary50", L"widths" };
+    return Name[d];
+}
+
+/* Our side of the tests, drawn by testrun, printed to files. */
+static int Run(int argc, wchar_t **argv)
+{
+    const wchar_t *outdir;
+    wchar_t path[MAX_PATH], num[16];
+    int first, i, done = 0, failed = 0;
+
+    if ((first = Prepare(argc, argv, &outdir)) < 0)
+        return 1;
+    Say(L"\n==== testrun run %s\n", outdir);
+    Say(L"our printer: %s, settings %s\n", OGL_PRINTER, gIni);
+    Say(L"(GL358's side is printed from CorelDRAW: testrun corel)\n");
 
     for (i = 0; i < (int)NTESTS; i++) {
         const TEST *t = &Tests[i];
-        SET set[4] = {{0}};
-        int k;
-        if (!Wanted(t, argc, argv, first))
+        SET set[4];
+        DEVMODEW *dm;
+        if (!Wanted(t, argc, argv, first) || (t->flags & GL_ONLY))
             continue;
-        memcpy(set, t->set, sizeof(t->set));
         Say(L"\n---- %s  %s\n", t->code, t->name);
-
-        if (!(t->flags & OGL_ONLY)) {
-            BOOL cancel;
-            DEVMODEW *dm;
-            Say(L"  GL358: in the dialog that opens, set:  %s\n", t->gl358);
-            Say(L"         Leave everything else at the default. Then press OK (Cancel skips GL358).\n");
-            if (afterPen)
-                Say(L"         Check pen 1 Power is back at 50 %% (3a changed it).\n");
-            if (dialog) {
-                wprintf(L"  Press Enter to open GL358's settings... ");
-                Line(buf, 64);
-            }
-            dm = Devmode(GL_PRINTER, t->page, dialog, &cancel);
-            if (!dm) {
-                Say(cancel ? L"  GL358 skipped (Cancel)\n" : L"  couldn't open GL358's settings (%lu)\n", GetLastError());
-                failed++;
-            } else {
-                swprintf(path, MAX_PATH, L"%s\\%s-gl358.devmode", outdir, t->code);
-                SaveBlob(path, dm);
-                swprintf(path, MAX_PATH, L"%s\\%s-gl358.prn", outdir, t->code);
-                if (!Print(GL_PRINTER, dm, t->design, path))
-                    failed++;
-                free(dm);
-            }
-            if (t->flags & ASK_CONTRAST) {
-                static wchar_t num[16];
-                wprintf(L"  What number did the Contrast slider show? ");
-                if (dialog)
-                    Line(num, 16);
-                else
-                    wcscpy(num, L"0");
-                Say(L"  contrast: %s\n", num);
-                for (k = 0; set[k].sec; k++)
-                    ;
-                set[k].sec = L"Job"; set[k].key = L"Contrast"; set[k].val = num;
-            }
-            if (!wcscmp(t->code, L"3a"))
-                afterPen = TRUE;
-        }
-        if (!(t->flags & GL_ONLY)) {
-            DEVMODEW *dm = Devmode(OGL_PRINTER, t->page, FALSE, NULL);
-            Say(L"  ours:\n");
-            SetIni(set, 4);
-            swprintf(path, MAX_PATH, L"%s\\%s-ogl.prn", outdir, t->code);
-            if (!Print(OGL_PRINTER, dm, t->design, path))
-                failed++;
-            free(dm);
-            CopyFileW(gIniOrig, gIni, FALSE);
-        }
+        TestSet(t, set, num, 16, FALSE);
+        if (t->flags & ASK_CONTRAST)
+            Say(L"  (contrast 0 here; testrun corel asks for GL358's number)\n");
+        dm = Devmode(OGL_PRINTER, t->page);
+        SetIni(set, 4);
+        swprintf(path, MAX_PATH, L"%s\\%s-ogl.prn", outdir, t->code);
+        if (!Print(OGL_PRINTER, dm, t->design, path))
+            failed++;
+        free(dm);
+        CopyFileW(gIniOrig, gIni, FALSE);
         done++;
     }
     RestoreIni();
@@ -648,24 +493,105 @@ static int Run(int argc, wchar_t **argv)
     return failed ? 1 : 0;
 }
 
+/* Walk through the tests in CorelDRAW. testrun prints nothing here: it only switches our mercury.ini
+   and tells you what to set and how to name the files. */
+static int Corel(int argc, wchar_t **argv)
+{
+    const wchar_t *outdir;
+    wchar_t buf[16], num[16], full[MAX_PATH];
+    int first, i, done = 0;
+    BOOL afterPen = FALSE;
+
+    if ((first = Prepare(argc, argv, &outdir)) < 0)
+        return 1;
+    if (!GetFullPathNameW(outdir, MAX_PATH, full, NULL))
+        wcscpy(full, outdir);
+    Say(L"\n==== testrun corel %s\n", full);
+    Say(L"For each test: open the design in CorelDRAW (the same file for both drivers), print it with\n"
+        L"\"Print to file\" ticked, and save into %s under the names shown.\n"
+        L"Our settings come from mercury.ini, which testrun switches for you; GL358's come from its\n"
+        L"Properties button in CorelDRAW's print dialog. Type q and Enter to stop.\n", full);
+
+    for (i = 0; i < (int)NTESTS; i++) {
+        const TEST *t = &Tests[i];
+        SET set[4];
+        if (!Wanted(t, argc, argv, first))
+            continue;
+        Say(L"\n---- %s  %s    design: %s (.cdr / .pdf)%s\n", t->code, t->name, DesignFile(t->design),
+            t->page == P_ROTARY50 ? L", page 440 x 157.08 mm, centred (Ctrl+A, P)" : L"");
+        if (!(t->flags & OGL_ONLY)) {
+            Say(L"  1. GL358 printer > Properties:  %s\n", t->gl358);
+            Say(L"     Everything else at the default.%s  Save as  %s-gl358.prn\n",
+                afterPen ? L" Pen 1 Power back at 50 % (3a changed it)." : L"", t->code);
+            if (!wcscmp(t->code, L"3a"))
+                afterPen = TRUE;
+        }
+        TestSet(t, set, num, 16, TRUE);
+        if (!(t->flags & GL_ONLY)) {
+            SetIni(set, 4);
+            Say(L"  %s. %s > Properties: nothing to change (mercury.ini is set).  Save as  %s-ogl.prn\n",
+                (t->flags & OGL_ONLY) ? L"1" : L"2", OGL_PRINTER, t->code);
+        } else {
+            Say(L"  (GL358 only: nothing to print to ours)\n");
+        }
+        wprintf(L"  Press Enter when done (s = skip, q = stop)... ");
+        Line(buf, 16);
+        if (!WaitIdle(OGL_PRINTER))          /* the spooler may still be rendering with these settings */
+            Say(L"  our job is still in the queue after 5 minutes\n");
+        CopyFileW(gIniOrig, gIni, FALSE);
+        if (buf[0] == L'q' || buf[0] == L'Q')
+            break;
+        if (buf[0] == L's' || buf[0] == L'S') {
+            Say(L"  skipped\n");
+            continue;
+        } else {
+            WIN32_FILE_ATTRIBUTE_DATA fa;
+            int k;
+            for (k = 0; k < 2; k++) {
+                const wchar_t *who = k ? L"ogl" : L"gl358";
+                wchar_t f[MAX_PATH];
+                if ((k == 0 && (t->flags & OGL_ONLY)) || (k == 1 && (t->flags & GL_ONLY)))
+                    continue;
+                swprintf(f, MAX_PATH, L"%s\\%s-%s.prn", full, t->code, who);
+                if (GetFileAttributesExW(f, GetFileExInfoStandard, &fa) && fa.nFileSizeLow)
+                    Say(L"  %s-%s.prn: %lu bytes\n", t->code, who, fa.nFileSizeLow);
+                else
+                    Say(L"  %s-%s.prn: not in %s (or empty)\n", t->code, who, full);
+            }
+        }
+        done++;
+    }
+    RestoreIni();
+    Say(L"\n%d test(s) done. Send me the files in %s (and testrun.log).\n", done, full);
+    if (gLog)
+        fclose(gLog);
+    return 0;
+}
+
 static int Main(int argc, wchar_t **argv)
 {
     int i;
-    if (argc >= 3 && !_wcsicmp(argv[1], L"setup"))
-        return Setup(argv[2]);
     if (argc >= 2 && !_wcsicmp(argv[1], L"run"))
         return Run(argc, argv);
+    if (argc >= 2 && !_wcsicmp(argv[1], L"corel"))
+        return Corel(argc, argv);
+    if (argc >= 2 && !_wcsicmp(argv[1], L"setup")) {
+        Say(L"setup isn't needed any more: GL358 is printed from CorelDRAW (testrun corel).\n"
+            L"You can delete the \"GL358 (file)\" printer it made.\n");
+        return 0;
+    }
     if (argc >= 2 && !_wcsicmp(argv[1], L"list")) {
         for (i = 0; i < (int)NTESTS; i++)
-            wprintf(L"%s%s %-16s %s\n", Tests[i].code, (Tests[i].flags & STAR) ? L"*" : L" ", Tests[i].name,
-                    Tests[i].flags & OGL_ONLY ? L"(ours only)" : Tests[i].gl358);
+            wprintf(L"%s%s %-16s %-11s %s\n", Tests[i].code, (Tests[i].flags & STAR) ? L"*" : L" ", Tests[i].name,
+                    DesignFile(Tests[i].design), Tests[i].flags & OGL_ONLY ? L"(ours only)" : Tests[i].gl358);
         return 0;
     }
     Say(
              L"usage:\n"
-             L"  testrun setup \"<GCC's printer>\"        add \"GL358 (file)\" (GL358's driver on FILE:)\n"
-             L"  testrun run [outdir] [codes|1|2|star|all]   e.g.  testrun run   or  testrun run star  or  testrun run 1a 2b\n"
-             L"  testrun list\n");
+             L"  testrun corel [outdir] [codes|1|2|star|all]   step through the tests in CorelDRAW (both drivers)\n"
+             L"  testrun run [outdir] [codes|1|2|star|all]     print our side automatically\n"
+             L"  testrun list\n"
+             L"  e.g.  testrun corel star    or  testrun corel 1a 2b\n");
     return 2;
 }
 

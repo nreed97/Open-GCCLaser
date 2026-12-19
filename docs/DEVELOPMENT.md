@@ -117,7 +117,9 @@ Where to look for what:
    CorelDRAW on the Windows 7 machine through both drivers. Use the same 635 × 458 mm page and the same
    settings (the GL358 control for each setting is in [SETTINGS.md](SETTINGS.md)). Then compare
    rows, levels and vectors with gccview. `tools/gditest/greystep.svg` is the grey-step design for
-   CorelDRAW. GL358 can't be driven by gditest: it crashes the Windows 7 spooler in `msvcrt.dll`.
+   CorelDRAW. GL358 can't be driven by gditest or testrun: it crashes the Windows 7 spooler in `msvcrt.dll`
+   (offset 0x1d503), even on a printer with advanced printing features off. Print GL358 from CorelDRAW;
+   `testrun corel` switches our settings alongside.
 
 Save every capture that proves something under `tests/` with a short note on how it was made, and add
 encoder captures to `tests/golden/` so `run.ps1` keeps checking them.
