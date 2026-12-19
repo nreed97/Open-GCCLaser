@@ -74,6 +74,18 @@ call :printer "%P_MERC%" "%M_MERC%" || goto :fail
 call :printer "%P_DJ%" "%M_DJ%" || goto :fail
 call :printer "%P_PEN%" "%M_PEN%" || goto :fail
 
+echo Restarting the print spooler so it loads the new driver...
+net stop spooler /y >nul 2>&1
+net start spooler >nul 2>&1
+set "SDIR=%SystemRoot%\System32\spool\drivers\W32X86\3"
+if "%ARCH%"=="x64" set "SDIR=%SystemRoot%\System32\spool\drivers\x64\3"
+fc /b "%PKG%%ADIR%\oglplot.dll" "%SDIR%\oglplot.dll" >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo WARNING: the installed oglplot.dll is not the one in this package, so Windows kept an older
+  echo driver. Run uninstall-win7.cmd, restart the computer, then run install-win7.cmd again.
+  pause & exit /b 1
+)
 echo.
 echo INSTALL OK. These local printers were added (ignore any "(redirected)" printers from Remote Desktop):
 echo   %P_MERC%
