@@ -1,18 +1,22 @@
 @echo off
 rem Open-GCCLaser Phase 1 test driver - installer for Windows 7 SP1, 32-bit or 64-bit (also works on 8/10/11).
-rem Right-click this file and choose "Run as administrator".
-rem Adds two printers that print to a file (Windows asks for the file name each time):
+rem Extract the zip first, then right-click this file and choose "Run as administrator".
+rem Adds two local printers that print to a file (Windows asks for the file name each time):
 rem   "Open-GCCLaser MSPLOT Test DJ"  - DesignJet 750C raster model (use this one)
 rem   "Open-GCCLaser MSPLOT Test"     - HP-GL/2 pen plotter model (needs pens set in Properties first)
+rem Each step is checked in the registry; on failure the details go to install-log.txt.
 rem NOTE: this is the stock MSPLOT test driver. It does NOT drive the laser yet.
 setlocal
-cd /d "%~dp0"
+set "PKG=%~dp0"
+cd /d "%PKG%"
+set "LOG=%PKG%install-log.txt"
 
 net session >nul 2>&1
 if errorlevel 1 (
   echo This must be run as administrator. Right-click install-win7.cmd and choose "Run as administrator".
   pause & exit /b 1
 )
+
 rem Pick the driver architecture. PROCESSOR_ARCHITEW6432 is set when a 32-bit cmd runs on 64-bit Windows.
 set ARCH=
 if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set ARCH=x64
@@ -22,11 +26,14 @@ if not defined ARCH (
   echo Unsupported Windows architecture: %PROCESSOR_ARCHITECTURE%
   pause & exit /b 1
 )
-echo Installing the %ARCH% driver from %~dp0
 set ADIR=x86
+set "PENV=Windows NT x86"
 if "%ARCH%"=="x64" set ADIR=amd64
+if "%ARCH%"=="x64" set "PENV=Windows x64"
+echo Installing the %ARCH% driver from %PKG%
+
 set MISSING=
-for %%f in (OpenGCCLaserTest.cer ogl_test.inf ogl_test.cat hpgl2pen.pcd hp75036.pcd %ADIR%\oglplot.dll %ADIR%\oglplui.dll) do if not exist "%~dp0%%f" (
+for %%f in (OpenGCCLaserTest.cer ogl_test.inf ogl_test.cat hpgl2pen.pcd hp75036.pcd %ADIR%\oglplot.dll %ADIR%\oglplui.dll) do if not exist "%PKG%%%f" (
   echo   missing: %%f
   set MISSING=1
 )
@@ -38,28 +45,108 @@ if defined MISSING (
   pause & exit /b 1
 )
 
-echo [1/3] Trusting the Open-GCCLaser test certificate...
-certutil -f -addstore Root OpenGCCLaserTest.cer >nul || goto :fail
-certutil -f -addstore TrustedPublisher OpenGCCLaserTest.cer >nul || goto :fail
+set "DRVKEY=HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\%PENV%\Drivers\Version-3"
+set "PRNKEY=HKLM\SYSTEM\CurrentControlSet\Control\Print\Printers"
+set "M_DJ=Open-GCCLaser MSPLOT Test (DesignJet 750C raster)"
+set "M_PEN=Open-GCCLaser MSPLOT Test (HP-GL/2)"
+set "P_DJ=Open-GCCLaser MSPLOT Test DJ"
+set "P_PEN=Open-GCCLaser MSPLOT Test"
+set "FAILSTEP="
 
-echo [2/3] Installing the printer driver...
-rundll32 printui.dll,PrintUIEntry /ia /q /m "Open-GCCLaser MSPLOT Test (DesignJet 750C raster)" /h %ARCH% /f "%~dp0ogl_test.inf" || goto :fail
-rundll32 printui.dll,PrintUIEntry /ia /q /m "Open-GCCLaser MSPLOT Test (HP-GL/2)" /h %ARCH% /f "%~dp0ogl_test.inf" || goto :fail
+echo [1/3] Trusting the Open-GCCLaser test certificate...
+set "FAILSTEP=certificate"
+certutil -f -addstore Root "%PKG%OpenGCCLaserTest.cer" >nul || goto :fail
+certutil -f -addstore TrustedPublisher "%PKG%OpenGCCLaserTest.cer" >nul || goto :fail
+
+echo [2/3] Installing the printer drivers...
+set "FAILSTEP=driver"
+call :driver "%M_DJ%" || goto :fail
+call :driver "%M_PEN%" || goto :fail
 
 echo [3/3] Adding the printers on the FILE: port...
-rundll32 printui.dll,PrintUIEntry /if /q /b "Open-GCCLaser MSPLOT Test DJ" /f "%~dp0ogl_test.inf" /r "FILE:" /m "Open-GCCLaser MSPLOT Test (DesignJet 750C raster)" || goto :fail
-rundll32 printui.dll,PrintUIEntry /if /q /b "Open-GCCLaser MSPLOT Test" /f "%~dp0ogl_test.inf" /r "FILE:" /m "Open-GCCLaser MSPLOT Test (HP-GL/2)" || goto :fail
+set "FAILSTEP=printer"
+call :printer "%P_DJ%" "%M_DJ%" || goto :fail
+call :printer "%P_PEN%" "%M_PEN%" || goto :fail
 
-rem printui returns before it finishes; give it a moment, then show what is installed.
-ping -n 4 127.0.0.1 >nul
 echo.
-echo Installed printers:
-wmic printer where "Name like 'Open-GCCLaser%%'" get Name,DriverName,PortName
-echo If the two printers are listed above, the install worked.
+echo INSTALL OK. These local printers were added (ignore any "(redirected)" printers from Remote Desktop):
+echo   %P_DJ%
+echo   %P_PEN%
 pause
 exit /b 0
 
+rem ---- call :driver "<model name>"
+:driver
+rundll32 printui.dll,PrintUIEntry /ia /q /m "%~1" /h %ARCH% /f "%PKG%ogl_test.inf"
+call :waitkey "%DRVKEY%\%~1"
+if not errorlevel 1 goto :driver_ok
+echo   Quiet driver install failed. Retrying with Windows' error messages shown...
+rundll32 printui.dll,PrintUIEntry /ia /m "%~1" /h %ARCH% /f "%PKG%ogl_test.inf"
+call :waitkey "%DRVKEY%\%~1"
+if not errorlevel 1 goto :driver_ok
+echo   FAILED to install driver: %~1
+exit /b 1
+:driver_ok
+echo   driver installed: %~1
+exit /b 0
+
+rem ---- call :printer "<printer name>" "<model name>"
+:printer
+rundll32 printui.dll,PrintUIEntry /if /q /b "%~1" /f "%PKG%ogl_test.inf" /r "FILE:" /m "%~2"
+call :waitkey "%PRNKEY%\%~1"
+if not errorlevel 1 goto :printer_ok
+echo   Quiet printer add failed. Retrying with Windows' error messages shown...
+rundll32 printui.dll,PrintUIEntry /if /b "%~1" /f "%PKG%ogl_test.inf" /r "FILE:" /m "%~2"
+call :waitkey "%PRNKEY%\%~1"
+if not errorlevel 1 goto :printer_ok
+echo   FAILED to add printer: %~1
+exit /b 1
+:printer_ok
+echo   printer added: %~1
+exit /b 0
+
+rem ---- call :waitkey "<registry key>"  - waits up to ~10 s for the key to appear
+:waitkey
+set /a WAITN=0
+:waitkey_loop
+reg query "%~1" >nul 2>&1
+if not errorlevel 1 exit /b 0
+set /a WAITN+=1
+if %WAITN% geq 10 exit /b 1
+ping -n 2 127.0.0.1 >nul
+goto :waitkey_loop
+
 :fail
-echo INSTALL FAILED (step above). Error %errorlevel%.
+echo.
+echo INSTALL FAILED at the %FAILSTEP% step. Writing details to install-log.txt ...
+call :diag > "%LOG%" 2>&1
+echo Please send install-log.txt (in %PKG%) and a screenshot of any error message.
 pause
 exit /b 1
+
+:diag
+echo Open-GCCLaser install log
+echo Failed step: %FAILSTEP%   Arch: %ARCH%   PROCESSOR_ARCHITECTURE=%PROCESSOR_ARCHITECTURE%
+ver
+date /t
+time /t
+echo.
+echo ==== Installed %PENV% printer drivers
+reg query "%DRVKEY%"
+echo.
+echo ==== Printers
+reg query "%PRNKEY%"
+echo.
+echo ==== Test certificate in Root / TrustedPublisher
+certutil -store Root "Open-GCCLaser Test Signing"
+certutil -store TrustedPublisher "Open-GCCLaser Test Signing"
+echo.
+echo ==== PrintService Admin events (newest first)
+wevtutil qe Microsoft-Windows-PrintService/Admin /c:30 /rd:true /f:text
+echo.
+echo ==== setupapi.app.log (last 300 lines)
+powershell -NoProfile -Command "Get-Content $env:windir\inf\setupapi.app.log | Select-Object -Last 300"
+echo.
+echo ==== setupapi.dev.log (last 300 lines)
+powershell -NoProfile -Command "Get-Content $env:windir\inf\setupapi.dev.log | Select-Object -Last 300"
+exit /b 0
