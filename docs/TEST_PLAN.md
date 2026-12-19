@@ -10,9 +10,11 @@ file names) as they're done.
 
 1. Pick the design. Use `tools/gditest/greystep.svg` for halftone tests, or a small CorelDRAW design
    for the others. Use the **635 × 458 mm** page in both drivers.
-   CorelDRAW 12 opens the SVGs at the right size and page but shifts the design about 8 mm toward the
-   top-left. That doesn't matter, because both drivers print the same document. The exception is
-   `rotary50.svg`: after opening it, press Ctrl+A and then P to centre the design on the page.
+   CorelDRAW 12 opens the SVGs at the right size but can put the design off the page. Either open the
+   matching `.pdf` instead (made by `svg2pdf.py`; a PDF keeps every shape in place), or select everything
+   and drag it onto the sheet. The exact spot doesn't matter, because both drivers print the same
+   document, so save it as `.cdr` and use that file for both. The exception is `rotary50`: centre it
+   on its page (Ctrl+A, then P).
 2. Set the option in **both** drivers. In GL358, use its dialog (the control names are in
    [SETTINGS.md](SETTINGS.md)). In ours, edit `mercury.ini` as administrator
    (`C:\Windows\System32\spool\drivers\W32X86\3` on the 32-bit Windows 7 machine). Change one setting at
