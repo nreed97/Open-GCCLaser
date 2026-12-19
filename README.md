@@ -35,6 +35,15 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
   fills and text through the driver (`tests/phase1/msplot-x86-win7-coreldraw.prn`).
   Designs outside the page are clipped, so the laser driver needs forms matching the bed.
 
+### Phase 3 progress
+
+- **Encoder done and proven:** `src/gcc/merc.c` writes the Mercury stream (header, frequencies,
+  runway, RLE rows both ways, head moves, vectors, end move). Rebuilding every golden capture from its
+  decoded content gives **byte-identical output for all 16 captures** (x64 and x86 builds):
+  `tools\merctest\run.ps1`. A Python reference (`tools/merctest/mercref.py`) holds the same rules.
+- **Next:** driver integration: banded page surface, object bounds, hairline vectors, colour-to-pen
+  mapping, halftone / 3D / stamp levels, then a Windows 7 test package for side-by-side prints.
+
 ## What we know about the protocol
 
 The Mercury takes HP-GL/2 with PCL-style raster rows embedded. Everything below is verified against
@@ -62,7 +71,9 @@ real captures in `tests/golden/`; the full spec is in [docs/REBUILD_SCOPE.md](do
   rasterised and written as rows spanning the objects' bounds plus the runway; vectors come last,
   sorted nearest-neighbour. The pen table also has per-pen PPI, Blow and Auto Focus columns, and the
   options page has a "Use Acceleration Area" tick that switches the runway.
-- **Still unknown:** the `RS` mask (possibly the Blow ticks), why PPI 750 was sent as 700, a custom Shoulder Level curve,
+- **Job end:** Relative/Center jobs return to the job origin; Home jobs park at a fixed point
+  (12991, 1 at 500 DPI). RLE runs are capped at 128 bytes.
+- **Still unknown:** the `RS` mask (possibly the Blow ticks), where the Home park point comes from, why PPI 750 was sent as 700, a custom Shoulder Level curve,
   Color-Fill mode.
 
 ## Install a test build
@@ -90,6 +101,8 @@ Output goes to `build\<arch>\<config>\`: `oglplot.dll` (render), `oglplui.dll` (
 ## Tools
 
 - `tools/gccview/gccview.py FILE.prn [--png OUT] [--dump]` decodes, lints and previews a GL358 print file.
+- `tools/merctest/run.ps1` replays every golden capture through the C encoder and compares byte for byte
+  (`build.cmd` builds `merctest.exe`); `mercref.py CAPTURE.prn` does the same with the Python reference.
 - `tools/re/xref.py` is a capstone helper used to read the original DLLs.
 - `tools/re/funcmap.py` maps the original DLLs' functions to the MSPLOT source; `tools/re/dialogs.py`
   dumps their dialog layouts. Output is in `docs/re/`.

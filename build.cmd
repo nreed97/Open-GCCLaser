@@ -25,7 +25,7 @@ if not defined VSDIR (echo Visual Studio Build Tools not found & goto :fail)
 call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" >nul || goto :fail
 echo Building %ARCH% %CFG%
 
-for %%d in (plotlib_km plotlib_um plotter plotui plotgpc) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
+for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
 
 rem /MT: static CRT, so the spooler doesn't need the VC++ redistributable.
 set CFLAGS=/nologo /c /W3 /GS /Gy /guard:cf /Zi /MT /DSTRICT /DUNICODE /D_UNICODE /wd4005
@@ -64,6 +64,10 @@ cl %CFLAGS% %INCS% /DUMODE /Fo"%OBJ%\plotgpc\\" /Fd"%OBJ%\plotgpc\vc.pdb" "%SRC%
 rc /nologo /i "%SRC%\plotgpc" /fo "%OBJ%\plotgpc\plotgpc.res" "%SRC%\plotgpc\plotgpc.rc" || goto :fail
 link %LFLAGS% /OUT:"%OUT%\plotgpc.exe" /PDB:"%OUT%\plotgpc.pdb" "%OBJ%\plotgpc\*.obj" "%OBJ%\plotgpc\plotgpc.res" ^
   "%OBJ%\plotlib_um.lib" user32.lib winspool.lib advapi32.lib kernel32.lib || goto :fail
+
+echo [6/6] merctest.exe (encoder replay test)
+cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC%\gcc\merc.c" "%ROOT%tools\merctest\merctest.c" || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
 
 echo.
 echo Built: %OUT%

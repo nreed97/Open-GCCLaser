@@ -62,7 +62,7 @@ ESC%A;  |  ESC%D;                             enter raster: 1-bit (B/W)  |  8-bi
   ESC*b<n>W <payload>  PR<±w>,0; [PR<dx>,<dy>;]   one per row
 ESC%E;                                        leave raster
 ```
-- **Row payload:** u16 big-endian unpacked byte count, then `(count, byte)` run pairs, terminated by `00 00`.
+- **Row payload:** u16 big-endian unpacked byte count, then `(count, byte)` run pairs, terminated by `00 00`. Runs are greedy and capped at 128 bytes (a run of 207 zeros is `80 00 4F 00`).
   - `ESC%A` rows: 1 bit per dot, MSB first, 1 = fire.
   - `ESC%D` rows: 1 byte per dot, a power level. **3D mode:** `level = g × P / 100` (integer), where P is pen 1 power in % and g is the pixel's darkness on a 0–199 scale (black = 199, white = 0; `3DSTAMP_LEVEL = 200` levels). Black at 80 % → 159; at 1 % → 1. Verified on the same gradients at 80 % (-boxes) and 1 % (-9): every pixel with level ≥ 80 at 80 % (g ≥ 100) fires at 1 %, and almost nothing below it does. **g is linear in the CorelDRAW black %:** g ≈ 2 × K%, capped at 199. Confirmed at 100 % power with gradients from white to 100 % / 70 % / 20 % black (-boxes3d): darkest levels 199 / 140 / 40.
   - **Stamp mode** (same `ESC%D` stream, same header): every non-white pixel is burned at full level (199 at 100 %), so gradients become solid. The design is **not** inverted: black burns and white text inside a black circle stays unburned (-stamp1 vs -9, same design). **Shoulder ramp** (Stamp tab: *Pitch* in mm, plus the 16-step *Shoulder Level* curve set by the two "Adjusting bar" sliders, default = `[SHOULDER] LEVEL_1..16` = 0,6,13,…,93,100 %): every edge of a burned area gets a ramp N = floor(P) − 1 pixels wide, where P = pitch in dots (pitch_mm × DPI / 25.4). Pixel k (k = 1..N, counted from the outside) gets `full × LEVEL(f) / 100`, where f = (k + 0.6) / P × 100 % and LEVEL(f) is the largest table entry ≤ f. Fitted on two captures, so the 0.6 offset is empirical:
@@ -101,11 +101,25 @@ The PPI value actually sent was 700 even though 750 was the intended setting. Th
 SP<pen>; PR; PU<dx>,<dy>; PD<dx>,<dy>; …      relative moves in dots, one SP per pen colour
 ```
 Relative moves continue from wherever the last raster row left the head. The driver tracks the head position exactly.
+- `PR;` follows only the **first** `SP` after `ESC%E`; later pen changes are a bare `SP<pen>;`.
+- A path starts with `PU<dx>,<dy>;` only if its first point isn't where the head already is.
+- `PU;` follows the last path.
+
+### Head bookkeeping (verified by re-encoding every capture byte for byte)
+- The job origin (0,0) is the head's position when the job starts (Home: the machine origin). The start move goes to the first row's left edge.
+- After the start move the driver sends `SP<pen>;PR1,0;` and counts the 1-dot nudge. **Vector-only jobs don't send it but still count it**, so their coordinates are one dot right of what the stream alone implies.
+- The first row starts wherever the head is (so in 8-bit jobs row 0 is burned one dot right and the next move corrects it with `PR-1,1`); every later row is preceded by `PR<to its start>,<dy>`.
+- Rows span the object bounds plus exactly one runway on the left and at least one on the right, rounded up to whole bytes.
 
 ### Job end
-`PU;PR<x>,<y>;PG;`. The final move applies the [POSITION] end rule: Home → right-top park (`PR12100,-6`); Relative / Center → back to the start point (verified: it lands exactly on (0,0)). `PG` ends the page. There is no PJL/UEL wrapper.
+`[PU;]PR<x>,<y>;PG;` (`PU;` only after vectors). The final move applies the [POSITION] end rule:
+- Relative / Center (`POS_*_END = 5`, Back Origin Point): back to the job origin (0,0), **not** the start point.
+- Home (`POS_HOME_END = 3`, RightTop): to a fixed park point. Both Home captures park at (12991, 1) at 500 DPI (659.9 mm); where 12991 comes from is unknown (the field is 635 mm), so the encoder takes the park point as a setting.
+
+`PG` ends the page. There is no PJL/UEL wrapper.
 
 ### Still unknown (needs captures with one setting changed)
+- The Home park point at other DPIs or paper sizes (only 500 DPI captured).
 - `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures, or a constant.
 - A pen with Vector unticked drops its vector paths (the pen 2 outline is absent from -6, -8 and -stamp), the same way Raster-off drops raster.
 - The third frequency branch (300 < V ≤ 6000 → F = 6000) is now confirmed by capture -6 (30 % → 340/340/6000).

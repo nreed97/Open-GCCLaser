@@ -1,0 +1,129 @@
+/*
+ * merctest - replay a job spec through src/gcc/merc.c and write the stream.
+ *
+ *   merctest SPEC OUT.prn
+ *
+ * SPEC is the text format printed by `python -I mercref.py --spec CAPTURE.prn`. run.ps1 checks
+ * every golden capture: extract spec -> merctest -> compare with the capture byte for byte.
+ */
+#define _CRT_SECURE_NO_WARNINGS  /* portable C; buffer sizes are checked */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "merc.h"
+
+static int sink(void *ctx, const void *p, unsigned long n)
+{
+    return fwrite(p, 1, n, (FILE *)ctx) == n;
+}
+
+static int hexval(int c)
+{
+    return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10;
+}
+
+int main(int argc, char **argv)
+{
+    FILE *in, *out;
+    static char line[1 << 22];
+    MERC_MACHINE m;
+    MERC_JOB j;
+    MERC_WRITER w;
+    int npen = 0, begun = 0, rasterdone = 0, nrows = 0, *xy = NULL;
+    unsigned char *obj = NULL;
+
+    if (argc != 3) {
+        fprintf(stderr, "usage: merctest SPEC OUT.prn\n");
+        return 2;
+    }
+    in = fopen(argv[1], "r");
+    out = fopen(argv[2], "wb");
+    if (!in || !out) {
+        fprintf(stderr, "cannot open files\n");
+        return 2;
+    }
+    merc_default_machine(&m);
+    memset(&j, 0, sizeof(j));
+    j.Depth = 1;
+    j.RasterPen = 1;
+    j.UseRunway = 1;
+
+    /* first pass: settings and whether there are rows */
+    while (fgets(line, sizeof(line), in)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "name ", 5)) {
+            strncpy(j.Name, line + 5, sizeof(j.Name) - 1);
+        } else if (!strncmp(line, "pen ", 4) && npen < MERC_PENS) {
+            sscanf(line + 4, "%d %d", &j.Pens[npen].Speed, &j.Pens[npen].Power);
+            npen++;
+        } else if (!strncmp(line, "ppi ", 4)) {
+            j.Ppi = atoi(line + 4);             /* "Auto" -> 0 */
+        } else if (!strncmp(line, "dpi ", 4)) {
+            j.Dpi = atoi(line + 4);
+        } else if (!strncmp(line, "start ", 6)) {
+            char mode[8];
+            sscanf(line + 6, "%7s %d %d", mode, &j.StartX, &j.StartY);
+            j.Home = !strcmp(mode, "home");
+        } else if (!strncmp(line, "park ", 5)) {
+            sscanf(line + 5, "%d %d", &j.ParkX, &j.ParkY);
+        } else if (!strncmp(line, "depth ", 6)) {
+            j.Depth = atoi(line + 6);
+        } else if (!strncmp(line, "rasterpen ", 10)) {
+            j.RasterPen = atoi(line + 10);
+        } else if (!strncmp(line, "vectorpen0 ", 11)) {
+            j.VectorPen0 = atoi(line + 11);
+        } else if (!strncmp(line, "row ", 4)) {
+            nrows++;
+        }
+    }
+    rewind(in);
+    merc_init(&w, &m, &j, sink, out);
+    while (fgets(line, sizeof(line), in)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!begun && (!strncmp(line, "row ", 4) || !strncmp(line, "vec ", 4) || !strcmp(line, "end"))) {
+            merc_begin(&w, nrows > 0);
+            begun = 1;
+        }
+        if (!strncmp(line, "row ", 4)) {
+            int y, left, dir, pos;
+            unsigned long n, i;
+            const char *h;
+            sscanf(line + 4, "%d %d %d %n", &y, &left, &dir, &pos);
+            h = line + 4 + pos;
+            n = (unsigned long)strlen(h) / 2;
+            obj = (unsigned char *)realloc(obj, n + 1);
+            for (i = 0; i < n; i++)
+                obj[i] = (unsigned char)(hexval(h[2 * i]) << 4 | hexval(h[2 * i + 1]));
+            merc_row(&w, y, left, dir, obj, n);
+        } else if (!strncmp(line, "vec ", 4) || !strcmp(line, "end")) {
+            if (!rasterdone) {
+                merc_end_raster(&w);
+                rasterdone = 1;
+            }
+            if (line[0] == 'v') {
+                int pen, pos, k;
+                unsigned long npts, i;
+                char *p;
+                sscanf(line + 4, "%d %lu %n", &pen, &npts, &pos);
+                xy = (int *)realloc(xy, sizeof(int) * 2 * (npts + 1));
+                p = line + 4 + pos;
+                for (i = 0; i < 2 * npts; i++) {
+                    xy[i] = (int)strtol(p, &p, 10);
+                }
+                (void)k;
+                merc_path(&w, pen, xy, npts);
+            } else {
+                merc_finish(&w);
+            }
+        }
+    }
+    merc_free(&w);
+    free(obj);
+    free(xy);
+    fclose(in);
+    if (fclose(out) || !w.Ok) {
+        fprintf(stderr, "write failed\n");
+        return 1;
+    }
+    return 0;
+}
