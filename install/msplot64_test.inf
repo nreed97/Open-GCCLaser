@@ -1,0 +1,58 @@
+; Open-GCCLaser - Phase 1 test package: stock MSPLOT HP-GL/2 plotter driver, x64.
+; Test-signed with a local self-signed certificate. Not for distribution.
+
+[Version]
+Signature="$Windows NT$"
+Provider=%Provider%
+ClassGUID={4D36E979-E325-11CE-BFC1-08002BE10318}
+Class=Printer
+CatalogFile=msplot64.cat
+DriverVer=12/18/2026,0.1.0.2
+PnpLockdown=1
+
+[Manufacturer]
+%Mfg%=Models,NTamd64
+
+[Models.NTamd64]
+%ModelName% = HPGL2PEN_INSTALL, OpenGCCLaser_MSPLOT_Test
+%ModelName2% = HP75036_INSTALL, OpenGCCLaser_MSPLOT_Test_DJ
+
+[HPGL2PEN_INSTALL]
+CopyFiles=DriverFiles
+DataFile=HPGL2PEN.PCD
+DataSection=PLOTTER_DATA
+
+[HP75036_INSTALL]
+CopyFiles=DriverFiles
+DataFile=HP75036.PCD
+DataSection=PLOTTER_DATA
+
+[DriverFiles]
+msplot64.dll
+msplui64.dll
+hpgl2pen.pcd
+hp75036.pcd
+
+[PLOTTER_DATA]
+DriverFile=msplot64.dll
+ConfigFile=msplui64.dll
+DriverIsolation=2
+
+[DestinationDirs]
+DefaultDestDir=66000
+
+[SourceDisksNames.amd64]
+1 = %Disk%,,,
+
+[SourceDisksFiles.amd64]
+msplot64.dll = 1
+msplui64.dll = 1
+hpgl2pen.pcd = 1
+hp75036.pcd = 1
+
+[Strings]
+Provider="Open-GCCLaser"
+Mfg="Open-GCCLaser"
+ModelName="Open-GCCLaser MSPLOT Test (HP-GL/2)"
+ModelName2="Open-GCCLaser MSPLOT Test (DesignJet 750C raster)"
+Disk="Open-GCCLaser test package"

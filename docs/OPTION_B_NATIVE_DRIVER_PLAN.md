@@ -63,7 +63,11 @@ New binary names (`GL64_*`) avoid any clash with the 32-bit originals.
   - Exports match the original GL358 DLLs' driver entry points.
   - Source fixes so far: bare `try/except/finally` → `__try/__except/__finally` in `lib/cachegpc.c` (the WDK build used to define them), and a 64-bit bug in `plotgpc.c` (`LPBYTE *pByte` made the pointer-to-offset subtraction scale by pointer size, writing heap addresses into the PCD). After the fix, `plotgpc hpgl2pen.txt` is byte-identical to the shipped `hpgl2pen.pcd`.
   - Known: `plotgpc.exe` exits 1 even on success.
-  - **Not done yet:** the x64 INF, the self-signed catalog, installing and printing to `FILE:`. Installing a test-signed driver needs admin and puts a test certificate in the machine's trusted stores, so it waits for your go-ahead.
+  - **Install half done (same day):** `install/msplot64_test.inf` (x64, `DriverIsolation=2`, catalog), `install/make-package.ps1` (self-signed cert "Open-GCCLaser Test Signing" in CurrentUser\My, signtool + makecat, no admin), `install/install-test.ps1` (admin: trusts the cert in LocalMachine Root + TrustedPublisher, `pnputil /add-driver`, adds printers on file ports under `build\x64\`), `install/uninstall-test.ps1` undoes all of it.
+  - Installed and printing on Win11 x64 with no test-signing mode. Two test printers:
+    - *Open-GCCLaser MSPLOT Test* (HP-GL/2 pen plotter PCD): prints a valid but empty page, because MSPLOT pen plotters draw only with pens saved from the printer's Properties dialog and none have been saved yet. Expected stock behaviour, not a 64-bit bug.
+    - *Open-GCCLaser MSPLOT Test DJ* (DesignJet 750C raster PCD): a System.Drawing test page comes out as correct HP-GL/2 + RTL: PE-encoded polylines for lines and the rectangle, BR/FP fill for the ellipse, and RTL raster for the text. Saved as `tests/phase1/msplot64-dj750c-gdi-test.prn`.
+  - **Still to check by hand:** the Properties dialogs (`msplui64.dll`) and printing from Notepad and CorelDRAW.
 
 ### Phase 2 — Binary-to-source mapping (≈1 week)
 - Match every function in `GL358_MER.dll` to its MSPLOT counterpart. Use the shared `#d` strings, the DDI table, call-graph shape, and import usage.

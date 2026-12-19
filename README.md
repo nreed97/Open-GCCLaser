@@ -10,7 +10,7 @@ MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on
 
 - **Protocol:** decoded from real captures. See [docs/REBUILD_SCOPE.md](docs/REBUILD_SCOPE.md) §2.
 - **Plan:** [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.md).
-- **Phase 1 (in progress):** stock MSPLOT builds for x64. Not yet installed or signed.
+- **Phase 1 (nearly done):** stock MSPLOT builds for x64, installs test-signed on Win11, and prints HP-GL/2 + RTL. See `install/`.
 
 ## Build
 
