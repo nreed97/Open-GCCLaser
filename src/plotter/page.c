@@ -114,6 +114,9 @@ Revision History:
 
     ResetDBCache(pPDev);
 
+    if (pPDev->pMerc) {
+        return(MercStartPage(pPDev));
+    }
     return(SendPageHeader(pPDev));
 }
 
@@ -171,8 +174,10 @@ Revision History:
         return(FALSE);
     }
 
+    if (pPDev->pMerc) {
+        return(MercSendPage(pPDev));
+    }
     if (pso->iType == STYPE_DEVICE) {
-
         return(SendPageTrailer(pPDev));
 
     } else {
@@ -244,6 +249,7 @@ Revision History:
 
 
     PLOTDBG(DBG_STARTDOC,("DrvStartDoc: DocName = %s", pwDocName));
+    MercSetDocName(pPDev, pwDocName);
 
 
     return(TRUE);

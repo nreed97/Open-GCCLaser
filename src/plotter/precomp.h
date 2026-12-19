@@ -31,3 +31,4 @@
 #include "brush.h"
 #include "path.h"
 #include "textout.h"
+#include "mercury.h"

@@ -1056,6 +1056,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(pso)) {
+        return MercTextOut(pso, pstro, pfo, pco, prclExtra, prclOpaque, pboFore, pboOpaque, pptlBrushOrg, mix);
+    }
 #define pDrvHTInfo  ((PDRVHTINFO)(pPDev->pvDrvHTData))
 
 

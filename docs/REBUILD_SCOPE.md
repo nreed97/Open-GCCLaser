@@ -71,6 +71,7 @@ ESC%E;                                        leave raster
     - Changing the Adjusting-bar curve presumably changes the 16 table values; not captured. At 1 % power the same rule gives the 1-pixel edge of 1 vs full 2 (stamp appears to round where 3D truncates).
   - Every captured row decodes to exactly its stated length.
 - **Bidirectional:** `PR±width,0` after each row is the burn pass. Rows burned right-to-left are stored in travel order: bit-reversed for 1-bit rows, byte-reversed for 8-bit rows.
+- **Direction sequence:** the first row runs left to right. Every row that lies inside some object's bounds uses up a direction, even when it has no ink and is skipped; rows outside every object do not. PMAG.prn (blank rows inside a design) keeps y-parity across its gaps; the 5 × 1.5 captures (gaps between separate objects) alternate strictly per emitted row.
 - **Acceleration runway** (`0x40a4c7`; verified exactly in all 7 raster captures): each row has blank bytes at both ends, so the head is at speed before the first dot. `speed` is pen 1's VS value, and `ACC`, `LEN_MIN`, `LEN_MAX` and `SPEED_MAX` come from [MACHINE]:
   ```
   v   = SPEED_MAX * speed / 1000                              mm/s

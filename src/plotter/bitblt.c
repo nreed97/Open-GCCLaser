@@ -1044,6 +1044,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(psoDst)) {
+        return MercPaint(psoDst, pco, pbo, pptlBrushOrg, Mix);
+    }
     PPDEV       pPDev;
     RECTL       rclDst;
     DWORD       Rop4;
@@ -1176,6 +1179,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(pso)) {
+        return MercFillPath(pso, ppo, pco, pbo, pptlBrushOrg, Mix, flOptions);
+    }
     PPDEV    pPDev;
     ULONG    ulOptions;
     ROP4     rop4;
@@ -1290,6 +1296,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(pso)) {
+        return MercStrokeAndFillPath(pso, ppo, pco, pxo, pboStroke, plineattrs, pboFill, pptlBrushOrg, MixFill, flOptions);
+    }
     PPDEV       pPDev;
     ULONG       ulOptions;
     BOOL        bRetVal;
@@ -1403,6 +1412,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(psoDst) || MercPdev(psoSrc)) {
+        return MercCopyBits(psoDst, psoSrc, pco, pxlo, prclDst, pptlSrc);
+    }
     SURFOBJ *psoHTBlt;
     PPDEV   pPDev;
     RECTL   rclDst;
@@ -1818,6 +1830,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(psoDst)) {
+        return MercStretchBlt(psoDst, psoSrc, psoMask, pco, pxlo, pca, pptlBrushOrg, prclDst, prclSrc, pptlMask, iMode);
+    }
     PPDEV   pPDev;
 
     UNREFERENCED_PARAMETER(iMode);          // we always do HALFTONE
@@ -2053,6 +2068,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(psoDst)) {
+        return MercBitBlt(psoDst, psoSrc, psoMask, pco, pxlo, prclDst, pptlSrc, pptlMask, pbo, pptlBrushOrg, Rop4);
+    }
     PPDEV       pPDev;
     DWORD       Rop3FG;
     DWORD       Rop3BG;

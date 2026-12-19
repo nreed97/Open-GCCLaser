@@ -134,6 +134,10 @@ static const DRVFN DrvFuncTable[] = {
         {  INDEX_DrvEndDoc,              (PFN)DrvEndDoc             },
 
         {  INDEX_DrvEscape,              (PFN)DrvEscape             },
+
+        // GCC Mercury path (mercury.c): banded raster surface
+        {  INDEX_DrvStartBanding,        (PFN)DrvStartBanding       },
+        {  INDEX_DrvNextBand,            (PFN)DrvNextBand           },
     };
 
 #define TOTAL_DRVFUNC   (sizeof(DrvFuncTable)/sizeof(DrvFuncTable[0]))
@@ -437,6 +441,8 @@ Revision History:
     if (pPDev) {
 
         PDRVHTINFO  pDrvHTInfo;
+
+        MercDestroy(pPDev);
 
         if (pPDev->hPalDefault) {
 
@@ -1006,8 +1012,11 @@ Revision History:
     if (!AllocOutBuffer(pPDev)) {
 
         PLOTERR(("DrvEnableSurface: AllocOutBuffer() failed"));
-
         return(NULL);
+    }
+
+    if (pPDev->pMerc) {
+        return(MercEnableSurface(pPDev));
     }
 
     //
@@ -1094,8 +1103,11 @@ Revision History:
 {
 #define  pPDev ((PPDEV)dhpdev)
 
+    if (pPDev->pMerc) {
+        MercDisableSurface(pPDev);
+        return;
+    }
     if (pPDev->hsurf) {
-
         EngDeleteSurface(pPDev->hsurf);
     }
 
@@ -1722,6 +1734,14 @@ Revision History:
 
     pPDev->lCurResolution = (LONG)pPDev->pPlotGPC->RasterXDPI;
 
+    if (!pPDev->pMerc && !MercCreate(pPDev)) {
+        PLOTERR(("CommonStartPDEV: MercCreate() failed"));
+        return(FALSE);
+    }
+    if (pPDev->pMerc) {
+        pPDev->lCurResolution = MercDpi(pPDev);         // job DPI from MERCURY.INI
+    }
+
     PLOTDBG(DBG_GDICAPS, ("CURRENT Resolution = %ld", pPDev->lCurResolution));
 
     SetPlotForm(&(pPDev->PlotForm),
@@ -1738,6 +1758,7 @@ Revision History:
     if ((cjDevCaps) && (pDevCaps)) {
 
         FillDeviceCaps(pPDev, &GdiInfo);
+        MercPatchCaps(pPDev, &GdiInfo, NULL);
         CopyMemory(pDevCaps, &GdiInfo, min(cjDevCaps, sizeof(GDIINFO)));
     }
 
@@ -1748,9 +1769,9 @@ Revision History:
     if ((cjDevInfo) && (pDevInfo)) {
 
         if (!FillDevInfo(pPDev, &DevInfo)) {
-
             return(FALSE);
         }
+        MercPatchCaps(pPDev, NULL, &DevInfo);
 
         CopyMemory(pDevInfo, &DevInfo, min(cjDevInfo, sizeof(DEVINFO)));
     }

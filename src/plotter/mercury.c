@@ -1,0 +1,888 @@
+/*
+ * mercury.c - GCC Mercury LaserPro render path. See mercury.h.
+ *
+ * Page flow (GDI banding):
+ *   DrvStartPage      reset page state
+ *   DrvStartBanding   band 0 at the top of the page
+ *   (GDI draws the band; our hooks record object bounds, capture hairlines, then let GDI draw)
+ *   DrvNextBand       convert the band to rows, move to the next band ... until the page is done,
+ *                     then encode the whole page with src/gcc/merc.c
+ *   DrvSendPage       flush
+ * The header carries the start move, which depends on the first row (and in Center mode on the
+ * extent of the whole job), so rows are kept (compressed) until the page is complete.
+ */
+#include "precomp.h"
+#pragma hdrstop
+
+#include "mercury.h"
+#include "merc.h"
+
+#define MERC_PEN_COUNT  16
+#define BAND_BYTES      (16L * 1024 * 1024)
+
+typedef struct _MPEN {
+    BYTE    R, G, B;
+    int     Speed;          /* 0.1 % */
+    int     Power;          /* % */
+    int     Raster;
+    int     Vector;
+} MPEN;
+
+typedef struct _MSET {
+    int     Dpi;
+    int     Ppi;            /* 0 = Auto */
+    int     Mode;           /* MERC_MODE_* */
+    int     Position;       /* MERC_POS_* */
+    int     Mirror;
+    int     UseRunway;
+    int     Threshold;      /* B/W: luminance below this burns (0..256) */
+    int     ParkX, ParkY;   /* Home park point, 0.01 mm */
+    MPEN    Pen[MERC_PEN_COUNT];
+} MSET;
+
+typedef struct _MOBJ { LONG l, t, r, b; } MOBJ;        /* page dots, r/b exclusive */
+
+typedef struct _MVEC {
+    int     Pen;            /* 1..16 */
+    ULONG   N;
+    int    *XY;             /* page dots */
+} MVEC;
+
+typedef struct _MROW {
+    LONG    Y, L;           /* page dots; L = first object dot (before mirroring) */
+    LONG    Px;             /* object width in dots */
+    ULONG   Bytes;          /* unpacked object bytes */
+    int     Dir;            /* +1 / -1 */
+    ULONG   Clen;
+    BYTE   *Rle;            /* merc_rle() of the object bytes */
+} MROW;
+
+typedef struct _MERCPDEV {
+    MSET    S;
+    char    DocName[128];
+    HBITMAP hbm;
+    LONG    PageW, PageH, BandH, BandTop, Stride;
+    MOBJ   *Obj;  ULONG nObj, cObj;
+    MVEC   *Vec;  ULONG nVec, cVec;
+    MROW   *Row;  ULONG nRow, cRow;
+    ULONG   PenHits[MERC_PEN_COUNT];
+    BYTE   *Line;           /* row scratch */
+    ULONG   LineSize;
+    BOOL    PageDone;
+    int     Dir;            /* direction of the next row that lies inside an object */
+} MERCPDEV, *PMERCPDEV;
+
+#define MERC(pPDev) ((PMERCPDEV)(pPDev)->pMerc)
+
+extern HINSTANCE ghInstance;
+
+static const BYTE DefPenRGB[MERC_PEN_COUNT][3] = {     /* GL358_MER.ini [PEN] */
+    {0,0,0}, {255,0,0}, {0,255,0}, {255,255,0}, {0,0,255}, {255,0,255}, {0,255,255}, {255,128,128},
+    {128,255,128}, {255,255,128}, {128,128,255}, {255,128,255}, {128,255,255}, {128,128,128},
+    {0,128,128}, {128,128,0}
+};
+
+/* ------------------------------------------------------------------ settings */
+
+/* String value without its trailing "; comment" and blanks. */
+static void IniStr(PCWSTR sec, PCWSTR key, PCWSTR def, PWSTR buf, DWORD cch, PCWSTR ini)
+{
+    PWSTR p;
+    size_t n;
+
+    GetPrivateProfileStringW(sec, key, def, buf, cch, ini);
+    if ((p = wcschr(buf, L';')) != NULL)
+        *p = 0;
+    n = wcslen(buf);
+    while (n && (buf[n - 1] == L' ' || buf[n - 1] == L'\t'))
+        buf[--n] = 0;
+}
+
+static void LoadSettings(MSET *s)
+{
+    WCHAR ini[MAX_PATH], sec[16], buf[32];
+    DWORD n;
+    int i;
+
+    s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
+    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->ParkX = 65994; s->ParkY = 5;
+    for (i = 0; i < MERC_PEN_COUNT; i++) {
+        s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
+        s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
+    }
+
+    n = GetModuleFileNameW(ghInstance, ini, MAX_PATH);
+    if (!n || n >= MAX_PATH)
+        return;
+    while (n && ini[n - 1] != L'\\')
+        n--;
+    if (n + 12 >= MAX_PATH)
+        return;
+    StringCchCopyW(ini + n, MAX_PATH - n, L"MERCURY.INI");
+
+    s->Dpi = GetPrivateProfileIntW(L"Job", L"Dpi", s->Dpi, ini);
+    if (s->Dpi < 100 || s->Dpi > 1200)
+        s->Dpi = 500;
+    IniStr(L"Job", L"Ppi", L"AUTO", buf, 32, ini);
+    s->Ppi = _wtoi(buf);                                 /* "AUTO" -> 0 */
+    IniStr(L"Job", L"Mode", L"BW", buf, 32, ini);
+    if (!_wcsicmp(buf, L"3D"))
+        s->Mode = MERC_MODE_3D;
+    else if (!_wcsicmp(buf, L"STAMP"))
+        s->Mode = MERC_MODE_STAMP;
+    IniStr(L"Job", L"Position", L"HOME", buf, 32, ini);
+    if (!_wcsicmp(buf, L"RELATIVE"))
+        s->Position = MERC_POS_RELATIVE;
+    else if (!_wcsicmp(buf, L"CENTER"))
+        s->Position = MERC_POS_CENTER;
+    s->Mirror    = GetPrivateProfileIntW(L"Job", L"Mirror", s->Mirror, ini);
+    s->UseRunway = GetPrivateProfileIntW(L"Job", L"UseAccelerationArea", s->UseRunway, ini);
+    s->Threshold = GetPrivateProfileIntW(L"Job", L"Threshold", s->Threshold, ini);
+    s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
+    s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
+    for (i = 0; i < MERC_PEN_COUNT; i++) {
+        StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
+        s->Pen[i].Speed  = GetPrivateProfileIntW(sec, L"Speed",  s->Pen[i].Speed, ini);
+        s->Pen[i].Power  = GetPrivateProfileIntW(sec, L"Power",  s->Pen[i].Power, ini);
+        s->Pen[i].Raster = GetPrivateProfileIntW(sec, L"Raster", s->Pen[i].Raster, ini);
+        s->Pen[i].Vector = GetPrivateProfileIntW(sec, L"Vector", s->Pen[i].Vector, ini);
+        s->Pen[i].R = (BYTE)GetPrivateProfileIntW(sec, L"R", s->Pen[i].R, ini);
+        s->Pen[i].G = (BYTE)GetPrivateProfileIntW(sec, L"G", s->Pen[i].G, ini);
+        s->Pen[i].B = (BYTE)GetPrivateProfileIntW(sec, L"B", s->Pen[i].B, ini);
+        if (s->Pen[i].Speed < 1) s->Pen[i].Speed = 1;
+        if (s->Pen[i].Speed > 1000) s->Pen[i].Speed = 1000;
+        if (s->Pen[i].Power < 0) s->Pen[i].Power = 0;
+        if (s->Pen[i].Power > 100) s->Pen[i].Power = 100;
+    }
+}
+
+/* ------------------------------------------------------------------ lifetime */
+
+BOOL MercIsMercury(PPDEV pPDev)
+{
+    return pPDev && pPDev->pPlotGPC &&
+           !strncmp((const char *)pPDev->pPlotGPC->DeviceName, "GCC Mercury", 11);
+}
+
+PPDEV MercPdev(SURFOBJ *pso)
+{
+    PPDEV pPDev = pso ? (PPDEV)pso->dhpdev : NULL;
+
+    if (pPDev && pPDev->PDEVBegID == PDEV_BEG_ID && pPDev->pMerc && pPDev->hsurf == pso->hsurf)
+        return pPDev;
+    return NULL;
+}
+
+BOOL MercCreate(PPDEV pPDev)
+{
+    PMERCPDEV pm;
+
+    if (!MercIsMercury(pPDev))
+        return TRUE;
+    if (!(pm = (PMERCPDEV)LocalAlloc(LPTR, sizeof(MERCPDEV))))
+        return FALSE;
+    LoadSettings(&pm->S);
+    StringCchCopyA(pm->DocName, sizeof(pm->DocName), "Untitled");
+    pPDev->pMerc = pm;
+    return TRUE;
+}
+
+static void FreePage(PMERCPDEV pm)
+{
+    ULONG i;
+
+    for (i = 0; i < pm->nRow; i++)
+        LocalFree(pm->Row[i].Rle);
+    for (i = 0; i < pm->nVec; i++)
+        LocalFree(pm->Vec[i].XY);
+    pm->nRow = pm->nVec = pm->nObj = 0;
+    ZeroMemory(pm->PenHits, sizeof(pm->PenHits));
+}
+
+void MercDestroy(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    if (!pm)
+        return;
+    FreePage(pm);
+    if (pm->Obj) LocalFree(pm->Obj);
+    if (pm->Vec) LocalFree(pm->Vec);
+    if (pm->Row) LocalFree(pm->Row);
+    if (pm->Line) LocalFree(pm->Line);
+    LocalFree(pm);
+    pPDev->pMerc = NULL;
+}
+
+LONG MercDpi(PPDEV pPDev)
+{
+    return MERC(pPDev) ? MERC(pPDev)->S.Dpi : 0;
+}
+
+void MercPatchCaps(PPDEV pPDev, GDIINFO *pGdi, DEVINFO *pDev)
+{
+    if (!MERC(pPDev))
+        return;
+    if (pGdi) {
+        pGdi->ulTechnology     = DT_RASPRINTER;
+        pGdi->ulHTOutputFormat = HT_FORMAT_24BPP;
+        pGdi->ulNumColors      = (ULONG)-1;
+        pGdi->cBitsPixel       = 24;
+        pGdi->cPlanes          = 1;
+    }
+    if (pDev) {
+        pDev->flGraphicsCaps &= ~(GCAPS_HALFTONE | GCAPS_BEZIERS);  /* real colours; flat paths */
+        pDev->iDitherFormat   = BMF_24BPP;
+    }
+}
+
+void MercSetDocName(PPDEV pPDev, PCWSTR pwDocName)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    char *p;
+
+    if (!pm || !pwDocName)
+        return;
+    if (!WideCharToMultiByte(CP_ACP, 0, pwDocName, -1, pm->DocName, sizeof(pm->DocName) - 1, NULL, NULL))
+        StringCchCopyA(pm->DocName, sizeof(pm->DocName), "Untitled");
+    for (p = pm->DocName; *p; p++)                      /* ESC would end the ESC%N field */
+        if ((BYTE)*p < 0x20)
+            *p = ' ';
+}
+
+/* ------------------------------------------------------------------ surface */
+
+HSURF MercEnableSurface(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    SIZEL sz;
+
+    pm->PageW  = pPDev->HorzRes;
+    pm->PageH  = pPDev->VertRes;
+    pm->Stride = ((pm->PageW * 3) + 3) & ~3;
+    pm->BandH  = (LONG)(BAND_BYTES / pm->Stride);
+    if (pm->BandH < 16) pm->BandH = 16;
+    if (pm->BandH > pm->PageH) pm->BandH = pm->PageH;
+    sz.cx = pm->PageW;
+    sz.cy = pm->BandH;
+    if (!(pm->hbm = EngCreateBitmap(sz, pm->Stride, BMF_24BPP, BMF_TOPDOWN, NULL))) {
+        PLOTERR(("MercEnableSurface: EngCreateBitmap(%ld x %ld) failed", sz.cx, sz.cy));
+        return NULL;
+    }
+    if (!EngAssociateSurface((HSURF)pm->hbm, (HDEV)pPDev->hpdev,
+                             HOOK_BITBLT | HOOK_STRETCHBLT | HOOK_COPYBITS | HOOK_STROKEPATH |
+                             HOOK_FILLPATH | HOOK_STROKEANDFILLPATH | HOOK_PAINT | HOOK_TEXTOUT) ||
+        !EngMarkBandingSurface((HSURF)pm->hbm)) {
+        PLOTERR(("MercEnableSurface: EngAssociateSurface/EngMarkBandingSurface failed"));
+        EngDeleteSurface((HSURF)pm->hbm);
+        pm->hbm = NULL;
+        return NULL;
+    }
+    pPDev->hsurf = (HSURF)pm->hbm;
+    return pPDev->hsurf;
+}
+
+void MercDisableSurface(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    if (pm && pm->hbm) {
+        EngDeleteSurface((HSURF)pm->hbm);
+        pm->hbm = NULL;
+        pPDev->hsurf = NULL;
+    }
+}
+
+static void EraseBand(PMERCPDEV pm)
+{
+    SURFOBJ *pso = EngLockSurface((HSURF)pm->hbm);
+    RECTL rc;
+
+    if (pso) {
+        rc.left = rc.top = 0;
+        rc.right = pm->PageW;
+        rc.bottom = pm->BandH;
+        EngEraseSurface(pso, &rc, 0x00FFFFFF);
+        EngUnlockSurface(pso);
+    }
+}
+
+/* ------------------------------------------------------------------ recording */
+
+static BOOL Grow(void **pp, ULONG *cap, ULONG need, ULONG elem)
+{
+    void *p;
+    ULONG c;
+
+    if (need <= *cap)
+        return TRUE;
+    c = *cap ? *cap * 2 : 64;
+    while (c < need)
+        c *= 2;
+    p = *pp ? LocalReAlloc(*pp, (SIZE_T)c * elem, LMEM_MOVEABLE) : LocalAlloc(LMEM_FIXED, (SIZE_T)c * elem);
+    if (!p)
+        return FALSE;
+    *pp = p;
+    *cap = c;
+    return TRUE;
+}
+
+static int NearestPen(PMERCPDEV pm, int r, int g, int b)
+{
+    int i, best = 0;
+    long d, bd = 0x7fffffff;
+
+    for (i = 0; i < MERC_PEN_COUNT; i++) {
+        d = (long)(r - pm->S.Pen[i].R) * (r - pm->S.Pen[i].R) +
+            (long)(g - pm->S.Pen[i].G) * (g - pm->S.Pen[i].G) +
+            (long)(b - pm->S.Pen[i].B) * (b - pm->S.Pen[i].B);
+        if (d < bd) {
+            bd = d;
+            best = i;
+        }
+    }
+    return best;
+}
+
+static BOOL IsWhiteBrush(BRUSHOBJ *pbo)
+{
+    return pbo && pbo->iSolidColor == 0x00FFFFFF;      /* PAL_BGR surface: 0x00RRGGBB */
+}
+
+/* Record object bounds given in band (surface) coordinates. */
+static void AddObj(PPDEV pPDev, const RECTL *prc, CLIPOBJ *pco)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    RECTL r = *prc;
+    LONG t;
+
+    if (r.left > r.right) { t = r.left; r.left = r.right; r.right = t; }
+    if (r.top > r.bottom) { t = r.top; r.top = r.bottom; r.bottom = t; }
+    if (pco && pco->iDComplexity != DC_TRIVIAL) {
+        if (r.left < pco->rclBounds.left) r.left = pco->rclBounds.left;
+        if (r.top < pco->rclBounds.top) r.top = pco->rclBounds.top;
+        if (r.right > pco->rclBounds.right) r.right = pco->rclBounds.right;
+        if (r.bottom > pco->rclBounds.bottom) r.bottom = pco->rclBounds.bottom;
+    }
+    if (r.left >= r.right || r.top >= r.bottom)
+        return;
+    if (!Grow((void **)&pm->Obj, &pm->cObj, pm->nObj + 1, sizeof(MOBJ)))
+        return;
+    pm->Obj[pm->nObj].l = r.left;
+    pm->Obj[pm->nObj].r = r.right;
+    pm->Obj[pm->nObj].t = r.top + pm->BandTop;
+    pm->Obj[pm->nObj].b = r.bottom + pm->BandTop;
+    pm->nObj++;
+}
+
+static void AddPathObj(PPDEV pPDev, PATHOBJ *ppo, CLIPOBJ *pco, LONG grow)
+{
+    RECTFX rf;
+    RECTL r;
+
+    PATHOBJ_vGetBounds(ppo, &rf);
+    r.left   = (rf.xLeft >> 4) - grow;
+    r.top    = (rf.yTop >> 4) - grow;
+    r.right  = ((rf.xRight + 15) >> 4) + 1 + grow;
+    r.bottom = ((rf.yBottom + 15) >> 4) + 1 + grow;
+    AddObj(pPDev, &r, pco);
+}
+
+/* Append a point; capacity is 8, then doubles at each power of two from 8 up. */
+static BOOL PushPt(MVEC *v, int x, int y)
+{
+    if (v->N == 0 || (v->N >= 8 && (v->N & (v->N - 1)) == 0)) {
+        ULONG cap = v->N ? v->N * 2 : 8;
+        int *nx = (int *)LocalAlloc(LMEM_FIXED, sizeof(int) * 2 * cap);
+        if (!nx)
+            return FALSE;
+        if (v->XY) {
+            CopyMemory(nx, v->XY, sizeof(int) * 2 * v->N);
+            LocalFree(v->XY);
+        }
+        v->XY = nx;
+    }
+    v->XY[2 * v->N] = x;
+    v->XY[2 * v->N + 1] = y;
+    v->N++;
+    return TRUE;
+}
+
+/* Capture a hairline path as vector paths (one per subpath), once per page. */
+static void CaptureVectors(PPDEV pPDev, PATHOBJ *ppo, int pen)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    PATHDATA pd;
+    RECTFX rf;
+    LONG top;
+    BOOL more;
+    ULONG i;
+    MVEC *v = NULL;
+    int fx = 0, fy = 0;
+
+    PATHOBJ_vGetBounds(ppo, &rf);
+    top = (rf.yTop >> 4) + pm->BandTop;
+    if (!((top >= pm->BandTop && top < pm->BandTop + pm->BandH) || (pm->BandTop == 0 && top < 0)))
+        return;                                         /* captured in the band holding its top */
+
+    PATHOBJ_vEnumStart(ppo);
+    do {
+        more = PATHOBJ_bEnum(ppo, &pd);
+        for (i = 0; i < pd.count; i++) {
+            int x = (int)((pd.pptfx[i].x + 8) >> 4);
+            int y = (int)((pd.pptfx[i].y + 8) >> 4) + pm->BandTop;
+
+            if (i == 0 && (pd.flags & PD_BEGINSUBPATH)) {
+                if (!Grow((void **)&pm->Vec, &pm->cVec, pm->nVec + 1, sizeof(MVEC)))
+                    return;
+                v = &pm->Vec[pm->nVec++];
+                v->Pen = pen + 1;
+                v->N = 0;
+                v->XY = NULL;
+                fx = x;
+                fy = y;
+            }
+            if (!v)
+                continue;
+            if (v->N && v->XY[2 * v->N - 2] == x && v->XY[2 * v->N - 1] == y)
+                continue;                               /* drop zero-length steps */
+            if (!PushPt(v, x, y))
+                return;
+        }
+        if (v && (pd.flags & PD_CLOSEFIGURE) && v->N > 1 &&
+            (v->XY[2 * v->N - 2] != fx || v->XY[2 * v->N - 1] != fy)) {
+            if (!PushPt(v, fx, fy))
+                return;
+        }
+    } while (more);
+}
+
+/* ------------------------------------------------------------------ DDI hooks */
+
+#define GETPM(pso, pPDev) PPDEV pPDev = MercPdev(pso); if (!pPDev) return FALSE
+
+BOOL MercBitBlt(SURFOBJ *psoTrg, SURFOBJ *psoSrc, SURFOBJ *psoMask, CLIPOBJ *pco, XLATEOBJ *pxlo,
+                RECTL *prclTrg, POINTL *pptlSrc, POINTL *pptlMask, BRUSHOBJ *pbo, POINTL *pptlBrush,
+                ROP4 rop4)
+{
+    GETPM(psoTrg, pPDev);
+    if (rop4 != 0xFFFF && !(rop4 == 0xF0F0 && IsWhiteBrush(pbo)))   /* not WHITENESS / white PATCOPY */
+        AddObj(pPDev, prclTrg, pco);
+    return EngBitBlt(psoTrg, psoSrc, psoMask, pco, pxlo, prclTrg, pptlSrc, pptlMask, pbo, pptlBrush, rop4);
+}
+
+BOOL MercStretchBlt(SURFOBJ *psoDest, SURFOBJ *psoSrc, SURFOBJ *psoMask, CLIPOBJ *pco, XLATEOBJ *pxlo,
+                    COLORADJUSTMENT *pca, POINTL *pptlHTOrg, RECTL *prclDest, RECTL *prclSrc,
+                    POINTL *pptlMask, ULONG iMode)
+{
+    GETPM(psoDest, pPDev);
+    AddObj(pPDev, prclDest, pco);
+    return EngStretchBlt(psoDest, psoSrc, psoMask, pco, pxlo, pca, pptlHTOrg, prclDest, prclSrc,
+                         pptlMask, iMode == HALFTONE ? COLORONCOLOR : iMode);
+}
+
+BOOL MercCopyBits(SURFOBJ *psoDest, SURFOBJ *psoSrc, CLIPOBJ *pco, XLATEOBJ *pxlo, RECTL *prclDest,
+                  POINTL *pptlSrc)
+{
+    PPDEV pPDev = MercPdev(psoDest);
+
+    if (pPDev)
+        AddObj(pPDev, prclDest, pco);
+    return EngCopyBits(psoDest, psoSrc, pco, pxlo, prclDest, pptlSrc);
+}
+
+BOOL MercFillPath(SURFOBJ *pso, PATHOBJ *ppo, CLIPOBJ *pco, BRUSHOBJ *pbo, POINTL *pptlBrushOrg,
+                  MIX mix, FLONG flOptions)
+{
+    GETPM(pso, pPDev);
+    if (!IsWhiteBrush(pbo))
+        AddPathObj(pPDev, ppo, pco, 0);
+    return EngFillPath(pso, ppo, pco, pbo, pptlBrushOrg, mix, flOptions);
+}
+
+BOOL MercStrokeAndFillPath(SURFOBJ *pso, PATHOBJ *ppo, CLIPOBJ *pco, XFORMOBJ *pxo, BRUSHOBJ *pboStroke,
+                           LINEATTRS *plineattrs, BRUSHOBJ *pboFill, POINTL *pptlBrushOrg, MIX mixFill,
+                           FLONG flOptions)
+{
+    LONG w;
+
+    GETPM(pso, pPDev);
+    w = (plineattrs && (plineattrs->fl & LA_GEOMETRIC)) ? (LONG)plineattrs->elWidth.e / 2 + 1 : 1;
+    if (!(IsWhiteBrush(pboFill) && IsWhiteBrush(pboStroke)))
+        AddPathObj(pPDev, ppo, pco, w);
+    return EngStrokeAndFillPath(pso, ppo, pco, pxo, pboStroke, plineattrs, pboFill, pptlBrushOrg,
+                                mixFill, flOptions);
+}
+
+BOOL MercStrokePath(SURFOBJ *pso, PATHOBJ *ppo, CLIPOBJ *pco, XFORMOBJ *pxo, BRUSHOBJ *pbo,
+                    POINTL *pptlBrushOrg, LINEATTRS *plineattrs, MIX mix)
+{
+    PMERCPDEV pm;
+    ULONG c;
+    int pen;
+
+    GETPM(pso, pPDev);
+    pm = MERC(pPDev);
+    if (plineattrs && !(plineattrs->fl & LA_GEOMETRIC)) {
+        /* Cosmetic (hairline) stroke: a vector cut for its pen, never rastered. */
+        if (IsWhiteBrush(pbo))
+            return TRUE;
+        c = pbo ? pbo->iSolidColor : 0;
+        pen = (c == 0xFFFFFFFF) ? 0 : NearestPen(pm, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+        if (pm->S.Pen[pen].Vector)
+            CaptureVectors(pPDev, ppo, pen);
+        return TRUE;
+    }
+    if (!IsWhiteBrush(pbo))
+        AddPathObj(pPDev, ppo, pco, plineattrs ? (LONG)plineattrs->elWidth.e / 2 + 1 : 1);
+    return EngStrokePath(pso, ppo, pco, pxo, pbo, pptlBrushOrg, plineattrs, mix);
+}
+
+BOOL MercPaint(SURFOBJ *pso, CLIPOBJ *pco, BRUSHOBJ *pbo, POINTL *pptlBrushOrg, MIX mix)
+{
+    GETPM(pso, pPDev);
+    if (pco && !IsWhiteBrush(pbo))
+        AddObj(pPDev, &pco->rclBounds, NULL);
+    return EngPaint(pso, pco, pbo, pptlBrushOrg, mix);
+}
+
+BOOL MercTextOut(SURFOBJ *pso, STROBJ *pstro, FONTOBJ *pfo, CLIPOBJ *pco, RECTL *prclExtra,
+                 RECTL *prclOpaque, BRUSHOBJ *pboFore, BRUSHOBJ *pboOpaque, POINTL *pptlOrg, MIX mix)
+{
+    GETPM(pso, pPDev);
+    if (pstro && !IsWhiteBrush(pboFore))
+        AddObj(pPDev, &pstro->rclBkGround, pco);
+    if (prclOpaque && !IsWhiteBrush(pboOpaque))
+        AddObj(pPDev, prclOpaque, pco);
+    return EngTextOut(pso, pstro, pfo, pco, prclExtra, prclOpaque, pboFore, pboOpaque, pptlOrg, mix);
+}
+
+/* ------------------------------------------------------------------ bands -> rows */
+
+static BOOL StoreRow(PMERCPDEV pm, LONG y, LONG l, LONG px, int dir, const BYTE *obj, ULONG n)
+{
+    MROW *r;
+    BYTE *rle;
+    ULONG i;
+
+    for (i = 0; i < n && !obj[i]; i++)
+        ;
+    if (i == n)
+        return TRUE;                                    /* blank rows are skipped */
+    if (!Grow((void **)&pm->Row, &pm->cRow, pm->nRow + 1, sizeof(MROW)))
+        return FALSE;
+    if (!(rle = (BYTE *)LocalAlloc(LMEM_FIXED, 2 * n + 8)))
+        return FALSE;
+    r = &pm->Row[pm->nRow++];
+    r->Y = y;
+    r->L = l;
+    r->Px = px;
+    r->Dir = dir;
+    r->Bytes = n;
+    r->Rle = rle;
+    r->Clen = merc_rle(obj, n, rle);
+    return TRUE;
+}
+
+static void ProcessBand(PMERCPDEV pm)
+{
+    SURFOBJ *pso;
+    LONG rows = pm->PageH - pm->BandTop, r, x, y, L, R;
+    ULONG k, n, need;
+    int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8;
+    int pw1 = pm->S.Pen[0].Power;
+    int lastc = -1, lastpen = 0;
+
+    if (rows > pm->BandH)
+        rows = pm->BandH;
+    if (!pm->nObj || !(pso = EngLockSurface((HSURF)pm->hbm)))
+        return;
+    for (r = 0; r < rows; r++) {
+        y = pm->BandTop + r;
+        L = 0x7fffffff;
+        R = -0x7fffffff;
+        for (k = 0; k < pm->nObj; k++) {
+            if (pm->Obj[k].t <= y && y < pm->Obj[k].b) {
+                if (pm->Obj[k].l < L) L = pm->Obj[k].l;
+                if (pm->Obj[k].r > R) R = pm->Obj[k].r;
+            }
+        }
+        if (L < 0) L = 0;
+        if (R > pm->PageW) R = pm->PageW;
+        if (L >= R)
+            continue;
+        n = (depth == 1) ? (ULONG)((R - L + 7) / 8) : (ULONG)(R - L);
+        need = n + 8;
+        if (need > pm->LineSize) {
+            if (pm->Line) LocalFree(pm->Line);
+            pm->LineSize = 0;
+            if (!(pm->Line = (BYTE *)LocalAlloc(LMEM_FIXED, need)))
+                break;
+            pm->LineSize = need;
+        }
+        ZeroMemory(pm->Line, n);
+        {
+            const BYTE *px = (const BYTE *)pso->pvScan0 + (LONG_PTR)r * pso->lDelta;
+            for (x = L; x < R; x++) {
+                const BYTE *p = px + 3 * x;                 /* B, G, R */
+                int c = p[0] | p[1] << 8 | p[2] << 16, pen, lum, lvl;
+                ULONG i = (ULONG)(x - L);
+
+                if (c == 0xFFFFFF)
+                    continue;
+                if (c != lastc) {
+                    lastc = c;
+                    lastpen = NearestPen(pm, p[2], p[1], p[0]);
+                }
+                pen = lastpen;
+                if (!pm->S.Pen[pen].Raster)
+                    continue;
+                lum = (p[2] * 30 + p[1] * 59 + p[0] * 11) / 100;
+                if (depth == 1) {
+                    if (lum < pm->S.Threshold) {
+                        pm->Line[i >> 3] |= (BYTE)(0x80 >> (i & 7));
+                        pm->PenHits[pen]++;
+                    }
+                } else if (pm->S.Mode == MERC_MODE_STAMP) {
+                    /* TODO: shoulder ramp (Pitch / Shoulder Level); full level only for now */
+                    lvl = (199 * pw1 + 50) / 100;
+                    pm->Line[i] = (BYTE)(lvl ? lvl : 1);
+                    pm->PenHits[pen]++;
+                } else {
+                    lvl = (255 - lum) * 200 / 255;
+                    if (lvl > 199) lvl = 199;
+                    lvl = lvl * pw1 / 100;
+                    if (lvl) {
+                        pm->Line[i] = (BYTE)lvl;
+                        pm->PenHits[pen]++;
+                    }
+                }
+            }
+        }
+        if (pm->S.Mirror) {                                 /* flip the row about the page */
+            if (depth == 8) {
+                for (k = 0; k < n / 2; k++) {
+                    BYTE t = pm->Line[k]; pm->Line[k] = pm->Line[n - 1 - k]; pm->Line[n - 1 - k] = t;
+                }
+            } else {
+                LONG w = R - L, i;
+                BYTE *src = (BYTE *)LocalAlloc(LMEM_FIXED, n);
+                if (src) {
+                    CopyMemory(src, pm->Line, n);
+                    ZeroMemory(pm->Line, n);
+                    for (i = 0; i < w; i++)
+                        if (src[i >> 3] & (0x80 >> (i & 7)))
+                            pm->Line[(w - 1 - i) >> 3] |= (BYTE)(0x80 >> ((w - 1 - i) & 7));
+                    LocalFree(src);
+                }
+            }
+            x = L;
+            L = pm->PageW - R;
+            R = pm->PageW - x;
+        }
+        /* Every row inside an object uses up a direction, even when it is blank and skipped
+           (PMAG.prn); rows outside every object do not (the 5x1.5 captures). */
+        StoreRow(pm, y, L, R - L, pm->Dir, pm->Line, n);
+        pm->Dir = -pm->Dir;
+    }
+    EngUnlockSurface(pso);
+}
+
+/* ------------------------------------------------------------------ page output */
+
+static int SinkOut(void *ctx, const void *p, unsigned long n)
+{
+    return OutputBytes((PPDEV)ctx, (LPBYTE)p, (LONG)n) == (LONG)n;
+}
+
+static void Unrle(const BYTE *rle, BYTE *out)
+{
+    ULONG n = (ULONG)rle[0] << 8 | rle[1], o = 0;
+    const BYTE *p = rle + 2;
+
+    while (o < n && p[0]) {
+        FillMemory(out + o, p[0], p[1]);
+        o += p[0];
+        p += 2;
+    }
+}
+
+static int __cdecl CmpVecPen(const void *a, const void *b)
+{
+    const MVEC *x = (const MVEC *)a, *y = (const MVEC *)b;
+    if (x->Pen != y->Pen)
+        return x->Pen - y->Pen;
+    return (x < y) ? -1 : (x > y);
+}
+
+static void EncodePage(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    MERC_MACHINE m;
+    MERC_JOB j;
+    MERC_WRITER w;
+    LONG dx = 0, dy = 0, padpx, minx, maxx, miny, maxy;
+    ULONG i, k, maxb = 0;
+    int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8, best = 0;
+    BYTE *buf;
+
+    if (!pm->nRow && !pm->nVec)
+        return;                                         /* nothing to burn: send nothing */
+
+    merc_default_machine(&m);
+    ZeroMemory(&j, sizeof(j));
+    StringCchCopyA(j.Name, sizeof(j.Name), pm->DocName);
+    for (i = 0; i < MERC_PEN_COUNT; i++) {
+        j.Pens[i].Speed = pm->S.Pen[i].Speed;
+        j.Pens[i].Power = pm->S.Pen[i].Power;
+        if (pm->PenHits[i] > pm->PenHits[best])
+            best = (int)i;
+    }
+    j.Ppi = pm->S.Ppi;
+    j.Dpi = pm->S.Dpi;
+    j.Home = (pm->S.Position == MERC_POS_HOME);
+    j.Depth = depth;
+    j.RasterPen = best + 1;
+    j.UseRunway = pm->S.UseRunway;
+    j.ParkX = (int)(((LONGLONG)pm->S.ParkX * pm->S.Dpi + 1270) / 2540);
+    j.ParkY = (int)(((LONGLONG)pm->S.ParkY * pm->S.Dpi + 1270) / 2540);
+    padpx = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) * 8 / depth : 0;
+
+    /* mirror vectors the same way as rows: x -> PageW - 1 - x */
+    if (pm->S.Mirror)
+        for (i = 0; i < pm->nVec; i++)
+            for (k = 0; k < pm->Vec[i].N; k++)
+                pm->Vec[i].XY[2 * k] = pm->PageW - 1 - pm->Vec[i].XY[2 * k];
+    if (pm->nVec > 1)
+        qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
+
+    if (pm->S.Position == MERC_POS_CENTER) {
+        minx = miny = 0x7fffffff;
+        maxx = maxy = -0x7fffffff;
+        for (i = 0; i < pm->nRow; i++) {
+            if (pm->Row[i].L < minx) minx = pm->Row[i].L;
+            if (pm->Row[i].L + pm->Row[i].Px > maxx) maxx = pm->Row[i].L + pm->Row[i].Px;
+            if (pm->Row[i].Y < miny) miny = pm->Row[i].Y;
+            if (pm->Row[i].Y + 1 > maxy) maxy = pm->Row[i].Y + 1;
+        }
+        for (i = 0; i < pm->nVec; i++)
+            for (k = 0; k < pm->Vec[i].N; k++) {
+                LONG x = pm->Vec[i].XY[2 * k], y = pm->Vec[i].XY[2 * k + 1];
+                if (x < minx) minx = x;
+                if (x > maxx) maxx = x;
+                if (y < miny) miny = y;
+                if (y > maxy) maxy = y;
+            }
+        dx = -((minx + maxx) / 2);
+        dy = -((miny + maxy) / 2);
+    }
+
+    if (pm->nRow) {
+        j.StartX = pm->Row[0].L + dx - padpx - 1;       /* PR1,0 then lands on the first row */
+        if (pm->Row[0].Dir < 0) {                       /* first row runs right to left: start at its right end */
+            LONG padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
+            j.StartX += (LONG)((pm->Row[0].Bytes + 2 * padb) * 8 / depth);
+        }
+        j.StartY = pm->Row[0].Y + dy;
+    } else {
+        j.StartX = pm->Vec[0].XY[0] + dx - 1;
+        j.StartY = pm->Vec[0].XY[1] + dy;
+        j.VectorPen0 = pm->Vec[0].Pen;
+    }
+
+    for (i = 0; i < pm->nRow; i++)
+        if (pm->Row[i].Bytes > maxb)
+            maxb = pm->Row[i].Bytes;
+    buf = maxb ? (BYTE *)LocalAlloc(LMEM_FIXED, maxb) : NULL;
+    if (maxb && !buf)
+        return;
+
+    merc_init(&w, &m, &j, SinkOut, pPDev);
+    merc_begin(&w, pm->nRow > 0);
+    for (i = 0; i < pm->nRow && w.Ok; i++) {
+        Unrle(pm->Row[i].Rle, buf);
+        merc_row(&w, pm->Row[i].Y + dy, pm->Row[i].L + dx - padpx, pm->Row[i].Dir, buf, pm->Row[i].Bytes);
+    }
+    merc_end_raster(&w);
+    for (i = 0; i < pm->nVec && w.Ok; i++) {
+        MVEC *v = &pm->Vec[i];
+        for (k = 0; k < v->N; k++) {
+            v->XY[2 * k] += dx;
+            v->XY[2 * k + 1] += dy;
+        }
+        merc_path(&w, v->Pen, v->XY, v->N);
+    }
+    merc_finish(&w);
+    merc_free(&w);
+    if (buf)
+        LocalFree(buf);
+    if (!w.Ok)
+        PLOTERR(("Mercury: writing the job failed"));
+}
+
+/* ------------------------------------------------------------------ page/band entry points */
+
+BOOL MercStartPage(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    FreePage(pm);
+    pm->BandTop = 0;
+    pm->PageDone = FALSE;
+    pm->Dir = 1;
+    return TRUE;
+}
+
+BOOL MercStartBanding(PPDEV pPDev, POINTL *pptl)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    pm->BandTop = 0;
+    pm->nObj = 0;
+    EraseBand(pm);
+    pptl->x = 0;
+    pptl->y = 0;
+    return TRUE;
+}
+
+BOOL MercNextBand(PPDEV pPDev, POINTL *pptl)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    ProcessBand(pm);
+    pm->nObj = 0;
+    pm->BandTop += pm->BandH;
+    if (pm->BandTop >= pm->PageH) {
+        EncodePage(pPDev);
+        FreePage(pm);
+        pm->PageDone = TRUE;
+        pptl->x = -1;
+        pptl->y = -1;
+        return TRUE;
+    }
+    EraseBand(pm);
+    pptl->x = 0;
+    pptl->y = pm->BandTop;
+    return TRUE;
+}
+
+BOOL MercSendPage(PPDEV pPDev)
+{
+    return FlushOutBuffer(pPDev);
+}
+
+/* ------------------------------------------------------------------ DDI banding hooks */
+
+BOOL WINAPI DrvStartBanding(SURFOBJ *pso, POINTL *pptl)
+{
+    PPDEV pPDev = MercPdev(pso);
+
+    return pPDev ? MercStartBanding(pPDev, pptl) : FALSE;
+}
+
+BOOL WINAPI DrvNextBand(SURFOBJ *pso, POINTL *pptl)
+{
+    PPDEV pPDev = MercPdev(pso);
+
+    return pPDev ? MercNextBand(pPDev, pptl) : FALSE;
+}

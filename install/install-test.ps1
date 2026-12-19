@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-# Installs the Phase 1 test driver package. Run make-package.ps1 first.
+# Installs the test driver package (Mercury + MSPLOT test models). Run make-package.ps1 first.
 #  - Trusts the test cert (LocalMachine Root + TrustedPublisher)
 #  - Adds the package to the driver store and installs the printer driver
 #  - Adds a printer "Open-GCCLaser MSPLOT Test" on a local port that writes to a file
@@ -9,6 +9,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $pkg  = Join-Path $root 'build\package'
 $out  = Join-Path $root 'build\x64\printout.prn'
 $outDj = Join-Path $root 'build\x64\printout-dj.prn'
+$outMerc = Join-Path $root 'build\x64\printout-mercury.prn'
 $log  = Join-Path $root 'build\x64\install-test.log'
 Start-Transcript -Path $log -Force | Out-Null
 try {
@@ -20,6 +21,7 @@ try {
     if ($LASTEXITCODE) { throw "pnputil failed ($LASTEXITCODE)" }
 
     $targets = @(
+        @{ Printer = 'Open-GCCLaser Mercury (file)';  Driver = 'Open-GCCLaser GCC Mercury LaserPro I';                Port = $outMerc },
         @{ Printer = 'Open-GCCLaser MSPLOT Test';    Driver = 'Open-GCCLaser MSPLOT Test (HP-GL/2)';                 Port = $out },
         @{ Printer = 'Open-GCCLaser MSPLOT Test DJ'; Driver = 'Open-GCCLaser MSPLOT Test (DesignJet 750C raster)'; Port = $outDj }
     )

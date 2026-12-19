@@ -1,11 +1,13 @@
 @echo off
-rem Open-GCCLaser Phase 1 test driver - installer for Windows 7 SP1, 32-bit or 64-bit (also works on 8/10/11).
+rem Open-GCCLaser test driver - installer for Windows 7 SP1, 32-bit or 64-bit (also works on 8/10/11).
 rem Extract the zip first, then right-click this file and choose "Run as administrator".
-rem Adds two local printers that print to a file (Windows asks for the file name each time):
+rem Adds local printers that print to a file (Windows asks for the file name each time):
+rem   "Open-GCCLaser Mercury (file)"  - GCC Mercury LaserPro I driver (Phase 3): writes the laser's job format
 rem   "Open-GCCLaser MSPLOT Test DJ"  - DesignJet 750C raster model (use this one)
 rem   "Open-GCCLaser MSPLOT Test"     - HP-GL/2 pen plotter model (needs pens set in Properties first)
 rem Each step is checked in the registry; on failure the details go to install-log.txt.
-rem NOTE: this is the stock MSPLOT test driver. It does NOT drive the laser yet.
+rem NOTE: test build. The Mercury printer writes to a FILE so its output can be compared with the GCC
+rem driver's. Do not send its files to the laser until they have been checked.
 setlocal
 set "PKG=%~dp0"
 cd /d "%PKG%"
@@ -33,7 +35,7 @@ if "%ARCH%"=="x64" set "PENV=Windows x64"
 echo Installing the %ARCH% driver from %PKG%
 
 set MISSING=
-for %%f in (OpenGCCLaserTest.cer ogl_test.inf ogl_test.cat hpgl2pen.pcd hp75036.pcd %ADIR%\oglplot.dll %ADIR%\oglplui.dll) do if not exist "%PKG%%%f" (
+for %%f in (OpenGCCLaserTest.cer ogl_test.inf ogl_test.cat hpgl2pen.pcd hp75036.pcd mercury.pcd mercury.ini %ADIR%\oglplot.dll %ADIR%\oglplui.dll) do if not exist "%PKG%%%f" (
   echo   missing: %%f
   set MISSING=1
 )
@@ -47,6 +49,8 @@ if defined MISSING (
 
 set "DRVKEY=HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\%PENV%\Drivers\Version-3"
 set "PRNKEY=HKLM\SYSTEM\CurrentControlSet\Control\Print\Printers"
+set "M_MERC=Open-GCCLaser GCC Mercury LaserPro I"
+set "P_MERC=Open-GCCLaser Mercury (file)"
 set "M_DJ=Open-GCCLaser MSPLOT Test (DesignJet 750C raster)"
 set "M_PEN=Open-GCCLaser MSPLOT Test (HP-GL/2)"
 set "P_DJ=Open-GCCLaser MSPLOT Test DJ"
@@ -60,16 +64,19 @@ certutil -f -addstore TrustedPublisher "%PKG%OpenGCCLaserTest.cer" >nul || goto 
 
 echo [2/3] Installing the printer drivers...
 set "FAILSTEP=driver"
+call :driver "%M_MERC%" || goto :fail
 call :driver "%M_DJ%" || goto :fail
 call :driver "%M_PEN%" || goto :fail
 
 echo [3/3] Adding the printers on the FILE: port...
 set "FAILSTEP=printer"
+call :printer "%P_MERC%" "%M_MERC%" || goto :fail
 call :printer "%P_DJ%" "%M_DJ%" || goto :fail
 call :printer "%P_PEN%" "%M_PEN%" || goto :fail
 
 echo.
 echo INSTALL OK. These local printers were added (ignore any "(redirected)" printers from Remote Desktop):
+echo   %P_MERC%
 echo   %P_DJ%
 echo   %P_PEN%
 pause

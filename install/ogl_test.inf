@@ -1,6 +1,6 @@
-; Open-GCCLaser - Phase 1 test package: stock MSPLOT plotter driver, x64 and x86.
+; Open-GCCLaser test package: GCC Mercury LaserPro I (Phase 3) plus the stock MSPLOT test models, x64 and x86.
 ; Test-signed with a local self-signed certificate. Not for distribution.
-; Layout: ogl_test.inf, ogl_test.cat, *.pcd, amd64\oglplot.dll + oglplui.dll, x86\oglplot.dll + oglplui.dll
+; Layout: ogl_test.inf, ogl_test.cat, *.pcd, mercury.ini, amd64\oglplot.dll + oglplui.dll, x86\oglplot.dll + oglplui.dll
 
 [Version]
 Signature="$Windows NT$"
@@ -8,19 +8,26 @@ Provider=%Provider%
 ClassGUID={4D36E979-E325-11CE-BFC1-08002BE10318}
 Class=Printer
 CatalogFile=ogl_test.cat
-DriverVer=12/18/2026,0.1.0.4
+DriverVer=12/18/2026,0.3.0.1
 PnpLockdown=1
 
 [Manufacturer]
 %Mfg%=Models,NTamd64,NTx86
 
 [Models.NTamd64]
+%ModelMerc% = MERCURY_INSTALL, OpenGCCLaser_GCC_Mercury_LaserPro_I
 %ModelName% = HPGL2PEN_INSTALL, OpenGCCLaser_MSPLOT_Test
 %ModelName2% = HP75036_INSTALL, OpenGCCLaser_MSPLOT_Test_DJ
 
 [Models.NTx86]
+%ModelMerc% = MERCURY_INSTALL, OpenGCCLaser_GCC_Mercury_LaserPro_I
 %ModelName% = HPGL2PEN_INSTALL, OpenGCCLaser_MSPLOT_Test
 %ModelName2% = HP75036_INSTALL, OpenGCCLaser_MSPLOT_Test_DJ
+
+[MERCURY_INSTALL]
+CopyFiles=DriverFiles
+DataFile=MERCURY.PCD
+DataSection=PLOTTER_DATA
 
 [HPGL2PEN_INSTALL]
 CopyFiles=DriverFiles
@@ -37,6 +44,8 @@ oglplot.dll
 oglplui.dll
 hpgl2pen.pcd
 hp75036.pcd
+mercury.pcd
+mercury.ini
 
 [PLOTTER_DATA]
 DriverFile=oglplot.dll
@@ -59,16 +68,21 @@ oglplot.dll = 1
 oglplui.dll = 1
 hpgl2pen.pcd = 2
 hp75036.pcd = 2
+mercury.pcd = 2
+mercury.ini = 2
 
 [SourceDisksFiles.x86]
 oglplot.dll = 1
 oglplui.dll = 1
 hpgl2pen.pcd = 2
 hp75036.pcd = 2
+mercury.pcd = 2
+mercury.ini = 2
 
 [Strings]
 Provider="Open-GCCLaser"
 Mfg="Open-GCCLaser"
+ModelMerc="Open-GCCLaser GCC Mercury LaserPro I"
 ModelName="Open-GCCLaser MSPLOT Test (HP-GL/2)"
 ModelName2="Open-GCCLaser MSPLOT Test (DesignJet 750C raster)"
 Disk="Open-GCCLaser test package"

@@ -1,0 +1,44 @@
+;
+; GCC Mercury LaserPro I (Open-GCCLaser).
+;
+; The DeviceName prefix "GCC Mercury" switches oglplot.dll to the Mercury render path
+; (src/plotter/mercury.c): banded 24-bit raster at the job DPI, hairlines as vector cuts,
+; output in the GL358 stream format. RasterDPI is only the fallback: the job DPI comes from
+; MERCURY.INI. Bed 635 x 458 mm ([FIELD] in GL358_MER.ini), no margins.
+;
+DeviceName      { "GCC Mercury LaserPro I" }
+DeviceSize      { 635000, 458000 }          ; engraving field, 1/1000 mm
+DeviceMargin    { 0, 0, 0, 0 }
+RasterCap       { 1 }
+ColorCap        { 1 }                       ; colours pick pens
+BezierCap       { 0 }
+RasterByteAlign { 0 }
+PushPopPal      { 0 }
+TransparentCap  { 0 }
+WindingFillCap  { 1 }
+RollFeedCap     { 0 }
+PaperTrayCap    { 0 }
+RTLMonoEncode5  { 0 }                       ; unused by the Mercury path
+RTLNoDPIxy      { 0 }
+RTLMonoNoCID    { 0 }
+RTLMonoFixPal   { 0 }
+RasterDPI       { 500, 500 }
+PlotDPI         { 1016, 1016 }
+ROPLevel        { ROP_LEVEL_2 }
+MaxScale        { 100 }
+MaxPens         { 16 }
+MaxCopies       { 1 }
+MaxPolygonPts   { 8192 }
+MaxQuality      { 1 }
+NoBitmapFont    { 0 }
+DevicePelsDPI   { 0 }
+HTPatternSize   { HT_PATSIZE_6x6_M }
+FormInfo        { "Mercury bed 635 x 458 mm",   635000,  458000, 0, 0, 0, 0 }
+FormInfo        { "Mercury bed 25 x 18 in",     635000,  457200, 0, 0, 0, 0 }
+FormInfo        { "ANSI A 8.5 x 11 in",         215900,  279400, 0, 0, 0, 0 }
+FormInfo        { "ANSI B 11 x 17 in",          279400,  431800, 0, 0, 0, 0 }
+FormInfo        { "Arch B 12 x 18 in",          304800,  457200, 0, 0, 0, 0 }
+FormInfo        { "ISO A4 210 x 297 mm",        210000,  297000, 0, 0, 0, 0 }
+FormInfo        { "ISO A3 297 x 420 mm",        297000,  420000, 0, 0, 0, 0 }
+FormInfo        { "300 x 200 mm",               300000,  200000, 0, 0, 0, 0 }
+FormInfo        { "600 x 400 mm",               600000,  400000, 0, 0, 0, 0 }

@@ -414,6 +414,9 @@ Revision History:
 --*/
 
 {
+    if (MercPdev(pso)) {
+        return MercStrokePath(pso, ppo, pco, pxo, pbo, pptlBrushOrg, plineattrs, Mix);
+    }
     PPDEV   pPDev;
     BOOL    bRetVal;
 

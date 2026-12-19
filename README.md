@@ -6,9 +6,10 @@ A 64-bit Windows printer driver for the **GCC Mercury LaserPro I** CO2 laser, to
 GL358 is a GDI plotter driver built on Microsoft's MSPLOT sample, so this project starts from
 MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on top.
 
-> **Not ready for the laser yet.** The test builds below are the stock MSPLOT plotter driver.
-> They prove the driver builds, installs and prints on modern Windows, but they don't speak the
-> Mercury's protocol. Don't send their output to the machine.
+> **Not ready for the laser yet.** The test package now includes a first **GCC Mercury LaserPro I**
+> model that writes the Mercury job format, but its output hasn't been checked against the GCC
+> driver yet. It prints to a file on purpose. Don't send its files to the machine until they've
+> been compared side by side (Phase 6).
 
 ## Progress
 
@@ -41,8 +42,26 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
   runway, RLE rows both ways, head moves, vectors, end move). Rebuilding every golden capture from its
   decoded content gives **byte-identical output for all 16 captures** (x64 and x86 builds):
   `tools\merctest\run.ps1`. A Python reference (`tools/merctest/mercref.py`) holds the same rules.
-- **Next:** driver integration: banded page surface, object bounds, hairline vectors, colour-to-pen
-  mapping, halftone / 3D / stamp levels, then a Windows 7 test package for side-by-side prints.
+- **Driver integration, first cut (built, not yet run):** a new "Open-GCCLaser GCC Mercury
+  LaserPro I" model (`src/mini/mercury/mercury.pcd`, bed 635 × 458 mm, no margins) switches the
+  renderer to `src/plotter/mercury.c`:
+  - GDI draws each page into a banded 24-bit surface at the job DPI;
+  - the drawing hooks record each object's bounds (rows span object bounds, as in GL358);
+  - cosmetic (hairline) strokes become vector cuts for the nearest pen colour instead of being drawn;
+  - each band is converted to rows (B/W threshold, or 3D levels), then `merc.c` writes the job.
+- **Row direction rule found:** every row inside an object's bounds uses up a direction even when
+  it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
+- **Settings for now:** `mercury.ini` in the driver folder (DPI, PPI, mode, position, mirror,
+  runway, threshold, Home park point, per-pen speed/power/raster/vector/colour). Defaults are GL358's.
+  Phase 4 replaces it with property pages.
+- **Not done yet:**
+  - the stamp shoulder ramp (stamp is full power only);
+  - dithering and error diffusion (B/W is a plain threshold);
+  - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);
+  - geometric thin lines as vectors (only cosmetic hairlines count);
+  - multi-pen raster blocks.
+- **Next:** test prints on Windows 11 and on the Windows 7 + CorelDRAW machine, compared byte by byte
+  with the GCC driver's output for the same designs.
 
 ## What we know about the protocol
 
@@ -79,10 +98,15 @@ real captures in `tests/golden/`; the full spec is in [docs/REBUILD_SCOPE.md](do
 ## Install a test build
 
 - **Windows 10/11 x64:** `install\make-package.ps1`, then `install\install-test.ps1` as admin.
-  Adds printers that write to files under `build\x64\`. Undo with `install\uninstall-test.ps1`.
+  Adds printers that write to files under `build\x64\`; "Open-GCCLaser Mercury (file)" writes
+  `printout-mercury.prn`. Undo with `install\uninstall-test.ps1`.
 - **Windows 7 (32- or 64-bit):** extract `build\OpenGCCLaser-test-driver-win7.zip`, run
   `install-win7.cmd` as administrator. It checks each step and writes `install-log.txt` on failure.
+  It adds "Open-GCCLaser Mercury (file)" plus the two MSPLOT test printers, all on `FILE:`.
   Undo with `uninstall-win7.cmd`.
+- **Mercury settings:** edit `mercury.ini` in `C:\Windows\System32\spool\drivers\x64\3`
+  (or `W32X86\3` on 32-bit) as administrator. Print a design to a file, then compare it with the GCC
+  driver's file for the same design: `python tools\gccview\gccview.py <file.prn>`.
 
 Both trust a local self-signed test certificate ("Open-GCCLaser Test Signing") on that machine.
 

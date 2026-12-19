@@ -46,7 +46,7 @@ cl %CFLAGS% %INCS% /DUMODE /Fo"%OBJ%\plotlib_um\\" /Fd"%OBJ%\plotlib_um\vc.pdb" 
 lib /nologo /out:"%OBJ%\plotlib_um.lib" "%OBJ%\plotlib_um\*.obj" || goto :fail
 
 echo [3/5] oglplot.dll (render)
-cl %CFLAGS% %INCS% /DUSERMODE_DRIVER /Fo"%OBJ%\plotter\\" /Fd"%OBJ%\plotter\vc.pdb" "%SRC%\plotter\*.c" || goto :fail
+cl %CFLAGS% %INCS% /I"%SRC%\gcc" /DUSERMODE_DRIVER /Fo"%OBJ%\plotter\\" /Fd"%OBJ%\plotter\vc.pdb" "%SRC%\plotter\*.c" "%SRC%\gcc\merc.c" || goto :fail
 rc /nologo /i "%SRC%\plotter" /fo "%OBJ%\plotter\plotter.res" "%SRC%\plotter\plotter.rc" || goto :fail
 link %LFLAGS% /DLL /DEF:"%SRC%\plotter\plotter.def" /OUT:"%OUT%\oglplot.dll" /PDB:"%OUT%\oglplot.pdb" ^
   "%OBJ%\plotter\*.obj" "%OBJ%\plotter\plotter.res" "%OBJ%\plotlib_km.lib" ^

@@ -21,7 +21,8 @@ foreach ($a in $arches.Keys) {
     New-Item -ItemType Directory "$pkg\$a" | Out-Null
     Copy-Item "$bin\oglplot.dll", "$bin\oglplui.dll" "$pkg\$a"
 }
-Copy-Item (Join-Path $root 'src\mini\hpgl2pen\hpgl2pen.pcd'), (Join-Path $root 'src\mini\hp75036\hp75036.pcd') $pkg
+Copy-Item (Join-Path $root 'src\mini\hpgl2pen\hpgl2pen.pcd'), (Join-Path $root 'src\mini\hp75036\hp75036.pcd'), (Join-Path $root 'src\mini\mercury\mercury.pcd') $pkg
+Copy-Item (Join-Path $PSScriptRoot 'mercury.ini') $pkg
 Copy-Item (Join-Path $PSScriptRoot 'ogl_test.inf') $pkg
 
 $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $subject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
@@ -40,7 +41,7 @@ if ($LASTEXITCODE) { throw 'signtool sha1 failed' }
 if ($LASTEXITCODE) { throw 'signtool sha256 failed' }
 
 # Catalog with SHA-1 file hashes (readable by Windows 7), OS list 6.1 (Win7) to 10.0.
-$entries = @("<hash>ogl_test.inf=$pkg\ogl_test.inf", "<hash>hpgl2pen.pcd=$pkg\hpgl2pen.pcd", "<hash>hp75036.pcd=$pkg\hp75036.pcd")
+$entries = @("<hash>ogl_test.inf=$pkg\ogl_test.inf", "<hash>hpgl2pen.pcd=$pkg\hpgl2pen.pcd", "<hash>hp75036.pcd=$pkg\hp75036.pcd", "<hash>mercury.pcd=$pkg\mercury.pcd", "<hash>mercury.ini=$pkg\mercury.ini")
 foreach ($a in $arches.Keys) { foreach ($f in 'oglplot.dll','oglplui.dll') { $entries += "<hash>${a}_$f=$pkg\$a\$f" } }
 $cdf = @"
 [CatalogHeader]
