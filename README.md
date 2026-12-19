@@ -25,6 +25,12 @@ MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on
 
 Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.md).
 
+**Required in the finished driver:** the **rotary fixture** (GL358's "Rotary Fixture" option with
+its diameter setting) as well as the flat bed. Known so far: GL358's UI has a Rotary Fixture
+checkbox and a Rotary Parameter group (Diameter), its settings file has a `[ROTARY]` section
+(DEFAULT_X, OFFSET, DIAMETER, SHOW, DEFAULT), and rotary mode scales the job's Y values by the
+diameter. Still needed: captures with rotary on at two or three diameters, to pin down the scaling.
+
 ### Phase 1 results (Dec 2026)
 
 - Builds with VS 2022 Build Tools + Windows SDK only (no WDK), 0 warnings, for x64 and x86.
@@ -94,7 +100,12 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
     (Floyd, Stucki, Jarvis); only the default 8 × 8 Dot screen is done;
   - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);
   - geometric thin lines as vectors (only cosmetic hairlines count);
-  - multi-pen raster blocks.
+  - multi-pen raster blocks;
+  - the rotary fixture (required, see above).
+- **Grey-step test:** `gditest ... grey` prints 25 squares (greys 5–95 % and six muted colours);
+  `python -I tools/gditest/greystep.py ours.prn gl358.prn` reads each square's dither level from
+  both files. On Windows 11 every square comes out at the level our formula predicts; the same
+  print through GL358 on Windows 7 will show whether GL358 converts colour to grey the same way.
 - **Next:** test prints on Windows 11 and on the Windows 7 + CorelDRAW machine, compared byte by byte
   with the GCC driver's output for the same designs.
 
@@ -165,7 +176,8 @@ Output goes to `build\<arch>\<config>\`: `oglplot.dll` (render), `oglplui.dll` (
 - `tools/gccview/gccview.py FILE.prn [--png OUT] [--dump]` decodes, lints and previews a GL358 print file.
 - `tools/merctest/run.ps1` replays every golden capture through the C encoder and compares byte for byte
   (`build.cmd` builds `merctest.exe`); `mercref.py CAPTURE.prn` does the same with the Python reference.
-- `build\x64\release\gditest.exe "<printer>" [out.prn] [basic|box|hair]` prints a GDI test design (boxes, text, hairlines) to a printer, optionally straight into a file.
+- `build\x64\release\gditest.exe "<printer>" [out.prn] [basic|box|hair|grey]` prints a GDI test design (boxes, text, hairlines, grey steps) to a printer, optionally straight into a file. The Windows 7 zip has the 32-bit build in `tools\`.
+- `tools/gditest/greystep.py OURS.prn [GL358.prn]` measures the dither level of each square in a `grey` print.
 - `tools/re/xref.py` is a capstone helper used to read the original DLLs.
 - `tools/re/funcmap.py` maps the original DLLs' functions to the MSPLOT source; `tools/re/dialogs.py`
   dumps their dialog layouts. Output is in `docs/re/`.

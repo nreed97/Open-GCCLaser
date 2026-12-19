@@ -8,6 +8,12 @@
  *            rectangle and circle, blue hairline cross
  *   box      one black 20x10 box at (10,10)
  *   hair     one red hairline rectangle 30x15 at (10,10), nothing else
+ *   grey     grey steps for checking the halftone: 15x15 squares on a 20 mm pitch from x = 10.
+ *            Row 1 (y = 10): greys 10 % .. 90 % dark, RGB 255 - round(2.55 * p) each channel.
+ *            Row 2 (y = 30): greys 5 % .. 95 % dark in 10 % steps.
+ *            Row 3 (y = 50): muted colours of mid darkness, for the colour -> grey weights:
+ *            (200,100,50) (50,100,200) (100,200,50) (150,150,50) (50,150,150) (150,50,150).
+ *            Analyse the output with tools/gditest/greystep.py.
  */
 #include <windows.h>
 #include <stdio.h>
@@ -43,7 +49,7 @@ int wmain(int argc, wchar_t **argv)
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
 
     if (argc < 2) {
-        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair]\n");
+        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey]\n");
         return 2;
     }
     if (!(dc = CreateDCW(L"WINSPOOL", argv[1], NULL, NULL))) {
@@ -60,6 +66,22 @@ int wmain(int argc, wchar_t **argv)
     }
     if (!wcscmp(design, L"box")) {
         Box(dc, RGB(0, 0, 0), 10, 10, 20, 10);
+    } else if (!wcscmp(design, L"grey")) {
+        static const COLORREF Tint[6] = {
+            RGB(200, 100, 50), RGB(50, 100, 200), RGB(100, 200, 50),
+            RGB(150, 150, 50), RGB(50, 150, 150), RGB(150, 50, 150),
+        };
+        int i;
+        for (i = 0; i < 9; i++) {
+            int g1 = 255 - (int)(2.55 * (10 * (i + 1)) + 0.5);
+            Box(dc, RGB(g1, g1, g1), 10 + 20 * i, 10, 15, 15);
+        }
+        for (i = 0; i < 10; i++) {
+            int g2 = 255 - (int)(2.55 * (10 * i + 5) + 0.5);
+            Box(dc, RGB(g2, g2, g2), 10 + 20 * i, 30, 15, 15);
+        }
+        for (i = 0; i < 6; i++)
+            Box(dc, Tint[i], 10 + 20 * i, 50, 15, 15);
     } else if (!wcscmp(design, L"hair")) {
         Hairline(dc, RGB(255, 0, 0));
         Rectangle(dc, X(10), Y(10), X(40), Y(25));
