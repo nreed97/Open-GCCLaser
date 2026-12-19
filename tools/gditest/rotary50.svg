@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Open-GCCLaser rotary test, 50 mm diameter: page 440 x 157.08 mm (pi x 50), design centred.
-     Open with File > Open so the page size is kept. Black filled box plus a red hairline ring
+     Open with File > Open so the page size is kept, then Ctrl+A, P to centre it (CorelDRAW 12 shifts it). Black filled box plus a red hairline ring
      (set its Outline = Hairline after opening). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="440mm" height="157.08mm" viewBox="0 0 440 157.08">
   <rect x="210" y="68.54" width="20" height="20" fill="#000000" stroke="none"/>
