@@ -37,6 +37,7 @@ typedef struct _MSET {
     int     UseRunway;
     int     Threshold;      /* B/W threshold mode: luminance below this burns (0..256) */
     int     Dither;         /* B/W: 1 = GL358 ordered dither (8x8 Dot), 0 = threshold */
+    int     Diffusion;      /* B/W: 0 off, else GL358 error diffusion 1 Floyd, 2 Stucki, 3 Jarvis */
     int     Contrast;       /* GL358 contrast setting, shifts the dither level */
     int     Matrix;         /* dither matrix size 2..8 (GL358 default 8) */
     int     Pattern;        /* 0 Dot, 1 Bayer, 2 Corner (GL358 default Dot) */
@@ -80,6 +81,8 @@ typedef struct _MERCPDEV {
     ULONG   PenHits[MERC_PEN_COUNT];
     BYTE   *Line;           /* row scratch */
     ULONG   LineSize;
+    signed char *Ed;        /* error-diffusion rows (3 x EdW), GL358's signed-byte error buffer */
+    LONG    EdW, EdY;       /* row width, last diffused row */
     BOOL    PageDone;
     int     Dir;            /* direction of the next row that lies inside an object */
 } MERCPDEV, *PMERCPDEV;
@@ -149,6 +152,78 @@ static int DitherLevel(int n, int dark, int contrast)
     return lvl < 0 ? 0 : (lvl > n * n ? n * n : lvl);
 }
 
+/* GL358's error diffusion (Halftone = Error Diffusion; 0x40e0cf Floyd, 0x40e2af Stucki, 0x40e7f0
+   Jarvis). v = darkness - Contrast (0..255). Errors live in signed bytes, K rows (2 Floyd, 3 others)
+   indexed by y mod K; a dot burns when error + v >= 127, and then 255 is taken off. Weights are each
+   truncated (C division) and added with byte wrap, as GL358 does. */
+static BOOL ErrDiffuse(PMERCPDEV pm, LONG x, LONG y, int v)
+{
+    LONG W = pm->EdW;
+    int K = (pm->S.Diffusion == 1) ? 2 : 3, r = (int)(y % K), e, burn;
+    signed char *c0 = pm->Ed + r * W, *c1 = pm->Ed + ((r + 1) % K) * W, *c2 = pm->Ed + ((r + 2) % K) * W;
+
+    e = c0[x] + v;
+    burn = e >= 127;
+    if (burn)
+        e -= 255;
+    if (pm->S.Diffusion == 1) {
+        int a = e * 7 / 16, b = e * 3 / 16, c = e * 5 / 16, d = e / 16;
+        if (x + 1 < W) {
+            c0[x + 1] = (signed char)(c0[x + 1] + a);
+            c1[x + 1] = (signed char)(c1[x + 1] + d);
+        }
+        c1[x] = (signed char)(c1[x] + c);
+        if (x > 0)
+            c1[x - 1] = (signed char)(c1[x - 1] + b);
+    } else {
+        int D = (pm->S.Diffusion == 2) ? 42 : 48;
+        int A = e * (pm->S.Diffusion == 2 ? 8 : 7) / D, B = e * (pm->S.Diffusion == 2 ? 4 : 5) / D;
+        int C = e * (pm->S.Diffusion == 2 ? 2 : 3) / D, E1 = e / D;
+        if (x + 1 < W) {
+            c0[x + 1] = (signed char)(c0[x + 1] + A);
+            c1[x + 1] = (signed char)(c1[x + 1] + B);
+            c2[x + 1] = (signed char)(c2[x + 1] + C);
+        }
+        if (x + 2 < W) {
+            c0[x + 2] = (signed char)(c0[x + 2] + B);
+            c1[x + 2] = (signed char)(c1[x + 2] + C);
+            c2[x + 2] = (signed char)(c2[x + 2] + E1);
+        }
+        c1[x] = (signed char)(c1[x] + A);
+        c2[x] = (signed char)(c2[x] + B);
+        if (x > 0) {
+            c1[x - 1] = (signed char)(c1[x - 1] + B);
+            c2[x - 1] = (signed char)(c2[x - 1] + C);
+        }
+        if (x > 1) {
+            c1[x - 2] = (signed char)(c1[x - 2] + C);
+            c2[x - 2] = (signed char)(c2[x - 2] + E1);
+        }
+    }
+    return (BOOL)burn;
+}
+
+/* Start error-diffusion row y: like GL358, clear the row furthest ahead; rows skipped since the last
+   one (no objects on them) reset all rows, which drops whatever error was still travelling. */
+static BOOL ErrDiffuseRow(PMERCPDEV pm, LONG y)
+{
+    int K = (pm->S.Diffusion == 1) ? 2 : 3;
+
+    if (!pm->Ed || pm->EdW != pm->PageW) {
+        if (pm->Ed) LocalFree(pm->Ed);
+        pm->EdW = pm->PageW;
+        if (!(pm->Ed = (signed char *)LocalAlloc(LMEM_FIXED, 3 * (SIZE_T)pm->EdW)))
+            return FALSE;
+        pm->EdY = -2;
+    }
+    if (y == pm->EdY + 1)
+        ZeroMemory(pm->Ed + ((y + K - 1) % K) * pm->EdW, pm->EdW);
+    else
+        ZeroMemory(pm->Ed, 3 * (SIZE_T)pm->EdW);
+    pm->EdY = y;
+    return TRUE;
+}
+
 /* ------------------------------------------------------------------ settings */
 
 /* String value without its trailing "; comment" and blanks. */
@@ -214,6 +289,11 @@ static void LoadSettings(MSET *s)
     s->Contrast  = GetPrivateProfileIntW(L"Job", L"Contrast", s->Contrast, ini);
     IniStr(L"Job", L"Halftone", L"DITHER", buf, 32, ini);
     s->Dither = _wcsicmp(buf, L"THRESHOLD") != 0;
+    s->Diffusion = 0;
+    if (!_wcsicmp(buf, L"ERRDIF")) {
+        IniStr(L"Job", L"Diffusion", L"FLOYD", buf, 32, ini);
+        s->Diffusion = !_wcsicmp(buf, L"STUCKI") ? 2 : !_wcsicmp(buf, L"JARVIS") ? 3 : 1;
+    }
     s->Matrix    = GetPrivateProfileIntW(L"Job", L"Matrix", s->Matrix, ini);
     if (s->Matrix < 2 || s->Matrix > 8)
         s->Matrix = 8;
@@ -317,6 +397,7 @@ void MercDestroy(PPDEV pPDev)
     if (pm->Vec) LocalFree(pm->Vec);
     if (pm->Row) LocalFree(pm->Row);
     if (pm->Line) LocalFree(pm->Line);
+    if (pm->Ed) LocalFree(pm->Ed);
     LocalFree(pm);
     pPDev->pMerc = NULL;
 }
@@ -752,6 +833,8 @@ static void ProcessBand(PMERCPDEV pm)
             pm->LineSize = need;
         }
         ZeroMemory(pm->Line, n);
+        if (depth == 1 && pm->S.Diffusion && !ErrDiffuseRow(pm, y))
+            break;
         {
             const BYTE *px = (const BYTE *)pso->pvScan0 + (LONG_PTR)r * pso->lDelta;
             for (x = L; x < Rink; x++) {
@@ -759,20 +842,29 @@ static void ProcessBand(PMERCPDEV pm)
                 int c = p[0] | p[1] << 8 | p[2] << 16, pen, lum, lvl;
                 ULONG i = (ULONG)(x - L);
 
-                if (c == 0xFFFFFF)
+                if (c == 0xFFFFFF) {
+                    if (depth == 1 && pm->S.Diffusion)
+                        ErrDiffuse(pm, x, y, 0);            /* white still carries error on */
                     continue;
+                }
                 if (c != lastc) {
                     lastc = c;
                     lastpen = RasterPen(pm, p[2], p[1], p[0]);
                 }
                 pen = lastpen;
-                if (!pm->S.Pen[pen].Raster)
+                if (!pm->S.Pen[pen].Raster) {
+                    if (depth == 1 && pm->S.Diffusion)
+                        ErrDiffuse(pm, x, y, 0);
                     continue;
+                }
                 /* GL358's colour -> grey weights (fitted to its Win7 grey-step print: these
                    reproduce all 25 squares; 31/60/9 and 32/59/9 would too) */
                 lum = (p[2] * 31 + p[1] * 59 + p[0] * 10) / 100;
                 if (depth == 1) {
-                    BOOL burn = pm->S.Dither
+                    int dv = 255 - lum - pm->S.Contrast;
+                    BOOL burn = pm->S.Diffusion
+                        ? ErrDiffuse(pm, x, y, dv < 0 ? 0 : (dv > 255 ? 255 : dv))
+                        : pm->S.Dither
                         ? DitherBurn(pm->S.Matrix, pm->S.Pattern,
                                      DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y)
                         : lum < pm->S.Threshold;
@@ -1124,6 +1216,7 @@ BOOL MercStartPage(PPDEV pPDev)
     MercTrace("MercStartPage");
     FreePage(pm);
     pm->BandTop = 0;
+    pm->EdY = -2;
     pm->PageDone = FALSE;
     pm->Dir = 1;
     return TRUE;
