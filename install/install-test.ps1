@@ -6,7 +6,7 @@
 # Undo with uninstall-test.ps1.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$pkg  = Join-Path $root 'build\x64\package'
+$pkg  = Join-Path $root 'build\package'
 $out  = Join-Path $root 'build\x64\printout.prn'
 $outDj = Join-Path $root 'build\x64\printout-dj.prn'
 $log  = Join-Path $root 'build\x64\install-test.log'
@@ -16,7 +16,7 @@ try {
     Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
 
-    pnputil.exe /add-driver (Join-Path $pkg 'msplot64_test.inf')
+    pnputil.exe /add-driver (Join-Path $pkg 'ogl_test.inf')
     if ($LASTEXITCODE) { throw "pnputil failed ($LASTEXITCODE)" }
 
     $targets = @(

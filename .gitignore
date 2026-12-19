@@ -23,3 +23,4 @@ build.log
 /tests/golden/previews/PMAG.png
 
 __pycache__/
+build-*.log

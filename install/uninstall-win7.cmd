@@ -1,14 +1,17 @@
 @echo off
 rem Removes what install-win7.cmd added. Run as administrator.
 setlocal
+set ARCH=x86
+if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set ARCH=x64
+if /i "%PROCESSOR_ARCHITEW6432%"=="AMD64" set ARCH=x64
 net session >nul 2>&1
 if errorlevel 1 (echo Run as administrator. & pause & exit /b 1)
 
 rundll32 printui.dll,PrintUIEntry /dl /q /n "Open-GCCLaser MSPLOT Test DJ"
 rundll32 printui.dll,PrintUIEntry /dl /q /n "Open-GCCLaser MSPLOT Test"
 ping -n 4 127.0.0.1 >nul
-rundll32 printui.dll,PrintUIEntry /dd /q /m "Open-GCCLaser MSPLOT Test (DesignJet 750C raster)" /h x64 /v 3
-rundll32 printui.dll,PrintUIEntry /dd /q /m "Open-GCCLaser MSPLOT Test (HP-GL/2)" /h x64 /v 3
+rundll32 printui.dll,PrintUIEntry /dd /q /m "Open-GCCLaser MSPLOT Test (DesignJet 750C raster)" /h %ARCH% /v 3
+rundll32 printui.dll,PrintUIEntry /dd /q /m "Open-GCCLaser MSPLOT Test (HP-GL/2)" /h %ARCH% /v 3
 ping -n 4 127.0.0.1 >nul
 
 certutil -delstore Root "Open-GCCLaser Test Signing" >nul

@@ -1,22 +1,29 @@
 @echo off
-rem Builds the x64 plotter driver (render DLL, UI DLL, PCD compiler) with
+rem Builds the plotter driver (render DLL, UI DLL, PCD compiler) with
 rem VS 2022 Build Tools + Windows SDK 10.0.22621. No WDK needed.
-rem Usage: build.cmd [debug]
+rem Usage: build.cmd [debug] [x86]     (default: release, x64; args in any order)
 setlocal enableextensions
 
 set ROOT=%~dp0
 set SRC=%ROOT%src
 set CFG=release
-if /i "%~1"=="debug" set CFG=debug
-set OUT=%ROOT%build\x64\%CFG%
+set ARCH=x64
+for %%a in (%*) do (
+  if /i "%%~a"=="debug" set CFG=debug
+  if /i "%%~a"=="x86" set ARCH=x86
+  if /i "%%~a"=="x64" set ARCH=x64
+)
+set OUT=%ROOT%build\%ARCH%\%CFG%
 set OBJ=%OUT%\obj
+set VCVARS=vcvars64.bat
+set MACHINE=X64
+if /i "%ARCH%"=="x86" (set VCVARS=vcvars32.bat& set MACHINE=X86)
 
-if defined VCToolsInstallDir goto :haveenv
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 for /f "usebackq delims=" %%i in (`call "%VSWHERE%" -latest -products * -property installationPath`) do set "VSDIR=%%i"
 if not defined VSDIR (echo Visual Studio Build Tools not found & goto :fail)
-call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul || goto :fail
-:haveenv
+call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" >nul || goto :fail
+echo Building %ARCH% %CFG%
 
 for %%d in (plotlib_km plotlib_um plotter plotui plotgpc) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
 
@@ -24,7 +31,7 @@ rem /MT: static CRT, so the spooler doesn't need the VC++ redistributable.
 set CFLAGS=/nologo /c /W3 /GS /Gy /guard:cf /Zi /MT /DSTRICT /DUNICODE /D_UNICODE /wd4005
 if /i "%CFG%"=="debug" (set CFLAGS=%CFLAGS% /Od /DDBG=1) else (set CFLAGS=%CFLAGS% /O2 /DNDEBUG)
 set INCS=/I"%SRC%\inc" /I"%SRC%\lib" /I"%SRC%\plotter"
-set LFLAGS=/nologo /DEBUG /OPT:REF /OPT:ICF /GUARD:CF /DYNAMICBASE /NXCOMPAT /MACHINE:X64
+set LFLAGS=/nologo /DEBUG /OPT:REF /OPT:ICF /GUARD:CF /DYNAMICBASE /NXCOMPAT /MACHINE:%MACHINE%
 
 set LIBSRC=cachegpc devmode drvinfo file forms halftone plotdbg plotdm readgpc regdata widechar
 
@@ -38,17 +45,17 @@ echo [2/5] plotlib (UI-side flavour)
 cl %CFLAGS% %INCS% /DUMODE /Fo"%OBJ%\plotlib_um\\" /Fd"%OBJ%\plotlib_um\vc.pdb" %FILES% || goto :fail
 lib /nologo /out:"%OBJ%\plotlib_um.lib" "%OBJ%\plotlib_um\*.obj" || goto :fail
 
-echo [3/5] msplot64.dll (render)
+echo [3/5] oglplot.dll (render)
 cl %CFLAGS% %INCS% /DUSERMODE_DRIVER /Fo"%OBJ%\plotter\\" /Fd"%OBJ%\plotter\vc.pdb" "%SRC%\plotter\*.c" || goto :fail
 rc /nologo /i "%SRC%\plotter" /fo "%OBJ%\plotter\plotter.res" "%SRC%\plotter\plotter.rc" || goto :fail
-link %LFLAGS% /DLL /DEF:"%SRC%\plotter\plotter.def" /OUT:"%OUT%\msplot64.dll" /PDB:"%OUT%\msplot64.pdb" ^
+link %LFLAGS% /DLL /DEF:"%SRC%\plotter\plotter.def" /OUT:"%OUT%\oglplot.dll" /PDB:"%OUT%\oglplot.pdb" ^
   "%OBJ%\plotter\*.obj" "%OBJ%\plotter\plotter.res" "%OBJ%\plotlib_km.lib" ^
   winspool.lib user32.lib kernel32.lib advapi32.lib umpdddi.lib ntdll.lib || goto :fail
 
-echo [4/5] msplui64.dll (UI)
+echo [4/5] oglplui.dll (UI)
 cl %CFLAGS% %INCS% /I"%SRC%\plotui" /DUMODE /Fo"%OBJ%\plotui\\" /Fd"%OBJ%\plotui\vc.pdb" "%SRC%\plotui\*.c" || goto :fail
 rc /nologo /i "%SRC%\plotui" /fo "%OBJ%\plotui\plotui.res" "%SRC%\plotui\plotui.rc" || goto :fail
-link %LFLAGS% /DLL /DEF:"%SRC%\plotui\plotui.def" /OUT:"%OUT%\msplui64.dll" /PDB:"%OUT%\msplui64.pdb" ^
+link %LFLAGS% /DLL /DEF:"%SRC%\plotui\plotui.def" /OUT:"%OUT%\oglplui.dll" /PDB:"%OUT%\oglplui.pdb" ^
   "%OBJ%\plotui\*.obj" "%OBJ%\plotui\plotui.res" "%OBJ%\plotlib_um.lib" ^
   advapi32.lib user32.lib kernel32.lib winspool.lib shell32.lib gdi32.lib compstui.lib || goto :fail
 

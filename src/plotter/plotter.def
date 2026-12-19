@@ -1,4 +1,4 @@
-LIBRARY msplot64
+LIBRARY oglplot
 
 
 EXPORTS

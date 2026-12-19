@@ -10,7 +10,7 @@ MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and adds GCC's laser protocol on
 
 - **Protocol:** decoded from real captures. See [docs/REBUILD_SCOPE.md](docs/REBUILD_SCOPE.md) §2.
 - **Plan:** [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.md).
-- **Phase 1 (nearly done):** stock MSPLOT builds for x64, installs test-signed on Win11, and prints HP-GL/2 + RTL. See `install/`.
+- **Phase 1 (nearly done):** stock MSPLOT builds for x64, installs test-signed on Win11, and prints HP-GL/2 + RTL. Builds for x64 and x86 (`build.cmd x86`); a Windows 7 package is in `install/`.
 
 ## Build
 
@@ -19,9 +19,10 @@ Needs Visual Studio 2022 Build Tools (MSVC v143) and Windows SDK 10.0.22621. No 
 ```
 build.cmd            # release
 build.cmd debug
+build.cmd x86          # 32-bit (Windows 7 32-bit test machine)
 ```
 
-Output goes to `build\x64\<config>\`: `msplot64.dll` (render), `msplui64.dll` (UI), `plotgpc.exe` (PCD compiler).
+Output goes to `build\x64\<config>\`: `oglplot.dll` (render), `oglplui.dll` (UI), `plotgpc.exe` (PCD compiler).
 
 ## Tools
 

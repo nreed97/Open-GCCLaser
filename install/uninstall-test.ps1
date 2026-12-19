@@ -15,7 +15,7 @@ Remove-PrinterPort -Name (Join-Path $root 'build\x64\printout-dj.prn') -ErrorAct
 # Remove the package from the driver store (oemNN.inf whose original name is ours).
 $entries = (pnputil.exe /enum-drivers) -join "`n" -split "`n`n"
 foreach ($e in $entries) {
-    if ($e -match 'msplot64_test\.inf' -and $e -match 'Published Name:\s+(oem\d+\.inf)') {
+    if ($e -match '(msplot64_test|ogl_test)\.inf' -and $e -match 'Published Name:\s+(oem\d+\.inf)') {
         pnputil.exe /delete-driver $Matches[1] /uninstall /force
     }
 }

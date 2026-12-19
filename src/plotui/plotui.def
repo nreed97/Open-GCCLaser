@@ -1,4 +1,4 @@
-LIBRARY msplui64
+LIBRARY oglplui
 
 EXPORTS
     DllMain
