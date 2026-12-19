@@ -16,7 +16,9 @@
  *            Analyse the output with tools/gditest/greystep.py.
  */
 #include <windows.h>
+#include <winspool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int MM(HDC dc, double mm, int axis)
@@ -42,8 +44,37 @@ static void Hairline(HDC dc, COLORREF c)
     SelectObject(dc, GetStockObject(NULL_BRUSH));
 }
 
+/* The printer's own default settings with the page set to the Mercury bed (635 x 458 mm),
+   the way CorelDRAW passes them. Some drivers (GL358) print nothing when CreateDC gets no DEVMODE. */
+static DEVMODEW *BedDevmode(wchar_t *printer)
+{
+    HANDLE h;
+    LONG n;
+    DEVMODEW *dm = NULL;
+
+    if (!OpenPrinterW(printer, &h, NULL))
+        return NULL;
+    n = DocumentPropertiesW(NULL, h, printer, NULL, NULL, 0);
+    if (n > 0 && (dm = (DEVMODEW *)calloc(1, n)) != NULL) {
+        if (DocumentPropertiesW(NULL, h, printer, dm, NULL, DM_OUT_BUFFER) != IDOK) {
+            free(dm);
+            dm = NULL;
+        } else {
+            dm->dmPaperSize = DMPAPER_USER;
+            dm->dmPaperWidth = 6350;            /* 0.1 mm */
+            dm->dmPaperLength = 4580;
+            dm->dmOrientation = DMORIENT_PORTRAIT;
+            dm->dmFields |= DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH | DM_ORIENTATION;
+            DocumentPropertiesW(NULL, h, printer, dm, dm, DM_IN_BUFFER | DM_OUT_BUFFER);
+        }
+    }
+    ClosePrinter(h);
+    return dm;
+}
+
 int wmain(int argc, wchar_t **argv)
 {
+    DEVMODEW *dm;
     HDC dc;
     DOCINFOW di = { sizeof(di) };
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
@@ -52,7 +83,10 @@ int wmain(int argc, wchar_t **argv)
         fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey]\n");
         return 2;
     }
-    if (!(dc = CreateDCW(L"WINSPOOL", argv[1], NULL, NULL))) {
+    dm = BedDevmode(argv[1]);
+    if (!dm)
+        fwprintf(stderr, L"note: couldn't read the printer's settings (%lu), using none\n", GetLastError());
+    if (!(dc = CreateDCW(L"WINSPOOL", argv[1], NULL, dm))) {
         fwprintf(stderr, L"CreateDC failed (%lu)\n", GetLastError());
         return 1;
     }

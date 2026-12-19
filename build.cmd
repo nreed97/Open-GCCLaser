@@ -69,7 +69,7 @@ echo [6/6] merctest.exe (encoder replay test)
 cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC%\gcc\merc.c" "%ROOT%tools\merctest\merctest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\gditest\gditest.obj" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" || goto :fail
-link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
 
 echo.
 echo Built: %OUT%
