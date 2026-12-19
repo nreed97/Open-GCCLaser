@@ -42,13 +42,26 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
   runway, RLE rows both ways, head moves, vectors, end move). Rebuilding every golden capture from its
   decoded content gives **byte-identical output for all 16 captures** (x64 and x86 builds):
   `tools\merctest\run.ps1`. A Python reference (`tools/merctest/mercref.py`) holds the same rules.
-- **Driver integration, first cut (built, not yet run):** a new "Open-GCCLaser GCC Mercury
+- **Driver integration, first cut, printing on Windows 11:** a new "Open-GCCLaser GCC Mercury
   LaserPro I" model (`src/mini/mercury/mercury.pcd`, bed 635 × 458 mm, no margins) switches the
   renderer to `src/plotter/mercury.c`:
   - GDI draws each page into a banded 24-bit surface at the job DPI;
   - the drawing hooks record each object's bounds (rows span object bounds, as in GL358);
   - cosmetic (hairline) strokes become vector cuts for the nearest pen colour instead of being drawn;
   - each band is converted to rows (B/W threshold, or 3D levels), then `merc.c` writes the job.
+- **First real prints (Dec 18):** `tools/gditest` drew test designs through the installed driver.
+  gccview decodes all three outputs with no lint errors: frequencies and runway as expected, a
+  20 × 10 mm box gives exactly 197 rows at y = 10.0 mm, filled shapes and text come out as raster,
+  red and blue hairlines as vector cuts on pens 2 and 5, and the job name comes through. Files:
+  `tests/phase3/win11-gditest-*.prn`, preview `tests/phase3/win11-gditest-basic.png`.
+- **Bugs fixed during bring-up:**
+  - MSPLOT overwrites the PCD's DeviceName with the INF model name, so the Mercury model is now
+    recognised by its data file (`MERCURY.PCD`).
+  - GDI doesn't call DrvSendPage reliably for a banded surface, so the page is flushed after the
+    last band.
+  - The spooler resets the DC before each page, so the job name is carried across ResetDC.
+- **Trace for debugging:** create an empty `C:\Windows\Temp\ogl-merc.log` (writable by everyone)
+  and the driver appends what it does; delete the file to stop.
 - **Row direction rule found:** every row inside an object's bounds uses up a direction even when
   it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
 - **Settings for now:** `mercury.ini` in the driver folder (DPI, PPI, mode, position, mirror,
@@ -56,7 +69,7 @@ Details: [docs/OPTION_B_NATIVE_DRIVER_PLAN.md](docs/OPTION_B_NATIVE_DRIVER_PLAN.
   Phase 4 replaces it with property pages.
 - **Not done yet:**
   - the stamp shoulder ramp (stamp is full power only);
-  - dithering and error diffusion (B/W is a plain threshold);
+  - dithering and error diffusion (B/W is a plain threshold, so a 50 % grey fill drops out);
   - nearest-neighbour vector sorting (vectors are grouped by pen in drawing order);
   - geometric thin lines as vectors (only cosmetic hairlines count);
   - multi-pen raster blocks.
@@ -127,6 +140,7 @@ Output goes to `build\<arch>\<config>\`: `oglplot.dll` (render), `oglplui.dll` (
 - `tools/gccview/gccview.py FILE.prn [--png OUT] [--dump]` decodes, lints and previews a GL358 print file.
 - `tools/merctest/run.ps1` replays every golden capture through the C encoder and compares byte for byte
   (`build.cmd` builds `merctest.exe`); `mercref.py CAPTURE.prn` does the same with the Python reference.
+- `build\x64\release\gditest.exe "<printer>" [out.prn] [basic|box|hair]` prints a GDI test design (boxes, text, hairlines) to a printer, optionally straight into a file.
 - `tools/re/xref.py` is a capstone helper used to read the original DLLs.
 - `tools/re/funcmap.py` maps the original DLLs' functions to the MSPLOT source; `tools/re/dialogs.py`
   dumps their dialog layouts. Output is in `docs/re/`.

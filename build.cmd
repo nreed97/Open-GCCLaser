@@ -25,7 +25,7 @@ if not defined VSDIR (echo Visual Studio Build Tools not found & goto :fail)
 call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" >nul || goto :fail
 echo Building %ARCH% %CFG%
 
-for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
+for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest gditest) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
 
 rem /MT: static CRT, so the spooler doesn't need the VC++ redistributable.
 set CFLAGS=/nologo /c /W3 /GS /Gy /guard:cf /Zi /MT /DSTRICT /DUNICODE /D_UNICODE /wd4005
@@ -68,6 +68,8 @@ link %LFLAGS% /OUT:"%OUT%\plotgpc.exe" /PDB:"%OUT%\plotgpc.pdb" "%OBJ%\plotgpc\*
 echo [6/6] merctest.exe (encoder replay test)
 cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC%\gcc\merc.c" "%ROOT%tools\merctest\merctest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
+cl %CFLAGS% /Fo"%OBJ%\gditest\gditest.obj" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib || goto :fail
 
 echo.
 echo Built: %OUT%

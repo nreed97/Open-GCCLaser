@@ -593,6 +593,7 @@ Revision History:
 
     #endif  // !USERMODE_DRIVER
 
+    MercTrace("DrvEnablePDEV: data file %ls", pwszDataFile ? pwszDataFile : L"(null)");
     if ( NULL == pDriverInfo ||  NULL == pwszDataFile )
     {
         // do nothing
@@ -628,6 +629,7 @@ Revision History:
         pPDev->SizePDEV    = sizeof(PDEV);
         pPDev->PDEVBegID   = PDEV_BEG_ID;
         pPDev->PDEVEndID   = PDEV_END_ID;
+        pPDev->IsMercury   = MercIsMercuryDataFile(pwszDataFile);
 
         //
         // We will get the PLOTGPC from the cach, the pPlotGPC is
@@ -818,8 +820,10 @@ Revision History:
     }
 
     //
-    // We have nothing to carry over from old to new
+    // Only the Mercury job name is carried over from old to new
     //
+
+    MercResetPDEV(pPDevOld, pPDevNew);
 
     return(TRUE);
 

@@ -82,6 +82,33 @@ static const BYTE DefPenRGB[MERC_PEN_COUNT][3] = {     /* GL358_MER.ini [PEN] */
     {0,128,128}, {128,128,0}
 };
 
+/* ------------------------------------------------------------------ trace */
+
+/* Opt-in trace: appends to %SystemRoot%\Temp\ogl-merc.log only if that file already exists. */
+void MercTrace(const char *fmt, ...)
+{
+    char buf[512];
+    WCHAR path[MAX_PATH];
+    va_list ap;
+    HANDLE h;
+    DWORD n;
+    int len;
+
+    if (!GetSystemWindowsDirectoryW(path, MAX_PATH - 24))
+        return;
+    StringCchCatW(path, MAX_PATH, L"\\Temp\\ogl-merc.log");
+    h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    len = StringCchPrintfA(buf, sizeof(buf), "[%lu] ", GetCurrentProcessId()) == S_OK ? (int)strlen(buf) : 0;
+    va_start(ap, fmt);
+    StringCchVPrintfA(buf + len, sizeof(buf) - len - 2, fmt, ap);
+    va_end(ap);
+    StringCchCatA(buf, sizeof(buf), "\r\n");
+    WriteFile(h, buf, (DWORD)strlen(buf), &n, NULL);
+    CloseHandle(h);
+}
+
 /* ------------------------------------------------------------------ settings */
 
 /* String value without its trailing "; comment" and blanks. */
@@ -158,10 +185,22 @@ static void LoadSettings(MSET *s)
 
 /* ------------------------------------------------------------------ lifetime */
 
+/* MSPLOT replaces the PCD's DeviceName with the INF model name, so the Mercury model is
+   recognised by its data file instead. */
+BOOL MercIsMercuryDataFile(PCWSTR pwszDataFile)
+{
+    PCWSTR p;
+
+    if (!pwszDataFile)
+        return FALSE;
+    p = wcsrchr(pwszDataFile, L'\\');
+    p = p ? p + 1 : pwszDataFile;
+    return !_wcsicmp(p, L"MERCURY.PCD");
+}
+
 BOOL MercIsMercury(PPDEV pPDev)
 {
-    return pPDev && pPDev->pPlotGPC &&
-           !strncmp((const char *)pPDev->pPlotGPC->DeviceName, "GCC Mercury", 11);
+    return pPDev && pPDev->IsMercury;
 }
 
 PPDEV MercPdev(SURFOBJ *pso)
@@ -177,6 +216,8 @@ BOOL MercCreate(PPDEV pPDev)
 {
     PMERCPDEV pm;
 
+    MercTrace("MercCreate: DeviceName='%.31s' merc=%d", pPDev && pPDev->pPlotGPC ? (const char *)pPDev->pPlotGPC->DeviceName : "?",
+              MercIsMercury(pPDev));
     if (!MercIsMercury(pPDev))
         return TRUE;
     if (!(pm = (PMERCPDEV)LocalAlloc(LPTR, sizeof(MERCPDEV))))
@@ -250,6 +291,12 @@ void MercSetDocName(PPDEV pPDev, PCWSTR pwDocName)
             *p = ' ';
 }
 
+void MercResetPDEV(PPDEV pOld, PPDEV pNew)
+{
+    if (MERC(pOld) && MERC(pNew))
+        StringCchCopyA(MERC(pNew)->DocName, sizeof(MERC(pNew)->DocName), MERC(pOld)->DocName);
+}
+
 /* ------------------------------------------------------------------ surface */
 
 HSURF MercEnableSurface(PPDEV pPDev)
@@ -279,6 +326,7 @@ HSURF MercEnableSurface(PPDEV pPDev)
         return NULL;
     }
     pPDev->hsurf = (HSURF)pm->hbm;
+    MercTrace("MercEnableSurface: %ld x %ld, band %ld rows", pm->PageW, pm->PageH, pm->BandH);
     return pPDev->hsurf;
 }
 
@@ -692,7 +740,11 @@ static void ProcessBand(PMERCPDEV pm)
 
 static int SinkOut(void *ctx, const void *p, unsigned long n)
 {
-    return OutputBytes((PPDEV)ctx, (LPBYTE)p, (LONG)n) == (LONG)n;
+    LONG r = OutputBytes((PPDEV)ctx, (LPBYTE)p, (LONG)n);
+
+    if (r != (LONG)n)
+        MercTrace("SinkOut: OutputBytes(%lu) = %ld, flags %08lx, err %lu", n, r, ((PPDEV)ctx)->Flags, GetLastError());
+    return r == (LONG)n;
 }
 
 static void Unrle(const BYTE *rle, BYTE *out)
@@ -813,6 +865,7 @@ static void EncodePage(PPDEV pPDev)
         merc_path(&w, v->Pen, v->XY, v->N);
     }
     merc_finish(&w);
+    MercTrace("EncodePage: %lu rows, %lu vectors, ok %d, buffered %ld", pm->nRow, pm->nVec, w.Ok, (LONG)pPDev->cbBufferBytes);
     merc_free(&w);
     if (buf)
         LocalFree(buf);
@@ -826,6 +879,7 @@ BOOL MercStartPage(PPDEV pPDev)
 {
     PMERCPDEV pm = MERC(pPDev);
 
+    MercTrace("MercStartPage");
     FreePage(pm);
     pm->BandTop = 0;
     pm->PageDone = FALSE;
@@ -852,9 +906,17 @@ BOOL MercNextBand(PPDEV pPDev, POINTL *pptl)
     ProcessBand(pm);
     pm->nObj = 0;
     pm->BandTop += pm->BandH;
+    MercTrace("MercNextBand: top %ld, rows so far %lu, vectors %lu", pm->BandTop, pm->nRow, pm->nVec);
     if (pm->BandTop >= pm->PageH) {
         EncodePage(pPDev);
         FreePage(pm);
+        /* Flush here: GDI doesn't reliably call DrvSendPage for a banded surface, and the
+           output buffer is discarded with the PDEV. */
+        {
+            LONG n = (LONG)pPDev->cbBufferBytes;
+            BOOL ok = FlushOutBuffer(pPDev);
+            MercTrace("MercNextBand: page done, flushed %ld bytes, ok %d, err %lu", n, ok, ok ? 0 : GetLastError());
+        }
         pm->PageDone = TRUE;
         pptl->x = -1;
         pptl->y = -1;
@@ -868,7 +930,11 @@ BOOL MercNextBand(PPDEV pPDev, POINTL *pptl)
 
 BOOL MercSendPage(PPDEV pPDev)
 {
-    return FlushOutBuffer(pPDev);
+    LONG n = (LONG)pPDev->cbBufferBytes;
+    BOOL ok = FlushOutBuffer(pPDev);
+
+    MercTrace("MercSendPage: flushed %ld bytes, ok %d, err %lu", n, ok, ok ? 0 : GetLastError());
+    return ok;
 }
 
 /* ------------------------------------------------------------------ DDI banding hooks */

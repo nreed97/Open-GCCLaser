@@ -1,7 +1,7 @@
 ;
 ; GCC Mercury LaserPro I (Open-GCCLaser).
 ;
-; The DeviceName prefix "GCC Mercury" switches oglplot.dll to the Mercury render path
+; The data file name MERCURY.PCD switches oglplot.dll to the Mercury render path
 ; (src/plotter/mercury.c): banded 24-bit raster at the job DPI, hairlines as vector cuts,
 ; output in the GL358 stream format. RasterDPI is only the fallback: the job DPI comes from
 ; MERCURY.INI. Bed 635 x 458 mm ([FIELD] in GL358_MER.ini), no margins.

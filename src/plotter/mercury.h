@@ -1,7 +1,7 @@
 /*
  * mercury.h - GCC Mercury LaserPro render path for the MSPLOT-based driver.
  *
- * Active when the PCD's DeviceName starts with "GCC Mercury". GDI renders each page into a
+ * Active when the data file is MERCURY.PCD (MSPLOT overwrites the PCD's DeviceName). GDI renders each page into a
  * 24-bit RGB band surface at the job DPI. The drawing hooks record every object's bounds (row
  * spans come from object bounds, like GL358) and let GDI draw; hairline strokes are captured as
  * vectors instead of drawn. Each finished band is converted into raster rows; at the end of the
@@ -21,13 +21,16 @@
 #define MERC_POS_RELATIVE   2
 #define MERC_POS_CENTER     3
 
+void  MercTrace(const char *fmt, ...);
 BOOL  MercIsMercury(PPDEV pPDev);
+BOOL  MercIsMercuryDataFile(PCWSTR pwszDataFile);  /* ...\\MERCURY.PCD */
 PPDEV MercPdev(SURFOBJ *pso);               /* the PDEV if pso is a Mercury surface, else NULL */
 BOOL  MercCreate(PPDEV pPDev);              /* allocate state, load settings */
 void  MercDestroy(PPDEV pPDev);
 LONG  MercDpi(PPDEV pPDev);
 void  MercPatchCaps(PPDEV pPDev, GDIINFO *pGdi, DEVINFO *pDev);
 void  MercSetDocName(PPDEV pPDev, PCWSTR pwDocName);
+void  MercResetPDEV(PPDEV pOld, PPDEV pNew);
 
 HSURF MercEnableSurface(PPDEV pPDev);
 void  MercDisableSurface(PPDEV pPDev);

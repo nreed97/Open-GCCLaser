@@ -200,6 +200,7 @@ typedef struct _PDEV {
     INTDECIW        PenWidth;           // pen width variable cache
     DBCACHE         DBCache[RF_MAX_IDX];// DevBrush cache
     LPVOID          pMerc;              // GCC Mercury render state (mercury.c), NULL otherwise
+    BOOL            IsMercury;          // data file is MERCURY.PCD
 
     DWORD           PDEVEndID;          // ending block ID checking
     } PDEV, *PPDEV;
