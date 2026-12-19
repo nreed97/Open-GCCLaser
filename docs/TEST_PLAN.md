@@ -39,9 +39,25 @@ by hand.
 
 Close CorelDRAW before reinstalling our driver, or it keeps using the old one.
 
+## Results: ★ tests, Windows 7, CorelDRAW, 2026-12-19 (driver 0.3.0.12)
+
+Both drivers printed the same `.cdr` from CorelDRAW 12. Compared with gccview: the decoded dots, levels
+and vectors, after aligning the two jobs.
+
+| Test | Result |
+|---|---|
+| 2a `vec-normal`, 2b `vec-optimized` | **Same dots, vectors, pens and path order** (2b: 2, 5, 3, 2). |
+| 3g `rotary50` | **Same rows, vectors and `SC0,500,0,280`.** Only the start differs: GL358 switches the paper to 440 × 157 mm when Rotary is on, our driver keeps the 635 × 458 bed, so CorelDRAW places the page differently. |
+| 3a `3d` | GL358's job had pen 1 **Speed** 80 instead of Power 80. Its levels are exactly ours × 50/80, so the level and power rule holds. Its runway (276 bytes at speed 80) matches the runway formula at a second speed. |
+| 1d `matrix7-dot` | Same dot count. 383,590 dots differ as printed, 7,218 after shifting ours 1 dot left: the screen is tied to the bed, and our job sits 1 dot right (next row). |
+| 1a `floyd` | Same dot count within 0.03 %. 1 % of dots differ, starting at shape edges (row 36, the right edge of a square) and spreading. |
+| 3b `stamp` 0.3 mm | The shoulder steps differ: GL358 19/39/59/79 %, ours 26/39/59/73 %. Our rule was fitted at 250 dpi and still reproduces those captures; it doesn't hold at 500 dpi. Needs 3c (1.0 mm at 500 dpi) to refit. |
+| every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. |
+| every raster test but 2a/3g | GL358 trims **each row** to its own first and last burned dot (window byte-aligned, width a multiple of 32 dots, plus runway). Ours uses one window per row from the drawn objects' bounding box, so our rows are longer (more travel, same burn). |
+
 ## 0. Install 0.3.0.12 and check nothing regressed
 
-- [ ] **Windows 11:** run `install\install-test.ps1` as administrator. Then:
+- [x] **Windows 11** (passed 2026-12-19)**:** run `install\install-test.ps1` as administrator. Then:
   `build\x64\release\gditest.exe "Open-GCCLaser Mercury (file)" basic.prn basic`, and the same for
   `grey`. gccview should lint both cleanly, and `greystep.py grey.prn` should put every square at
   its predicted level. (`tests/phase3/win11-gditest-*.prn` came from builds before dithering and the
@@ -76,10 +92,10 @@ black square so there's raster before the cuts. After opening it, set the outlin
 
 | Test | GL358 Vector Function | `VectorMode=` | Expected |
 |---|---|---|---|
-| [ ] `vec-normal` | Normal | `NORMAL` | cuts grouped by pen, drawing order kept within each pen |
+| [x] `vec-normal` | Normal | `NORMAL` | cuts grouped by pen, drawing order kept within each pen |
 | [ ] `vec-allraster` | All Raster | `ALLRASTER` | no `ESC%E` cuts; the hairlines appear in the raster |
 | [ ] `vec-vector` | Vector Sorting | `VECTOR` | inner rectangle before middle before outer |
-| [ ] `vec-optimized` | Optimization Sorting | `OPTIMIZED` | nearest path first from the end of the raster, some paths reversed |
+| [x] `vec-optimized` | Optimization Sorting | `OPTIMIZED` | nearest path first from the end of the raster, some paths reversed |
 
 Compare the `SP`/`PU`/`PD` sequences in the `--dump` listings: the same order, start points and
 directions.
