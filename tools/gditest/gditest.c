@@ -14,6 +14,11 @@
  *            Row 3 (y = 50): muted colours of mid darkness, for the colour -> grey weights:
  *            (200,100,50) (50,100,200) (100,200,50) (150,150,50) (50,150,150) (150,50,150).
  *            Analyse the output with tools/gditest/greystep.py.
+ *
+ * A 4th argument picks the page settings handed to the driver:
+ *   page=bed      (default) the printer's settings with the page set to 635 x 458 mm
+ *   page=default  the printer's settings unchanged (whatever its Printing Preferences say)
+ *   page=none     no settings at all (CreateDC with no DEVMODE)
  */
 #include <windows.h>
 #include <winspool.h>
@@ -46,7 +51,7 @@ static void Hairline(HDC dc, COLORREF c)
 
 /* The printer's own default settings with the page set to the Mercury bed (635 x 458 mm),
    the way CorelDRAW passes them. Some drivers (GL358) print nothing when CreateDC gets no DEVMODE. */
-static DEVMODEW *BedDevmode(wchar_t *printer)
+static DEVMODEW *BedDevmode(wchar_t *printer, BOOL bed)
 {
     HANDLE h;
     LONG n;
@@ -59,7 +64,7 @@ static DEVMODEW *BedDevmode(wchar_t *printer)
         if (DocumentPropertiesW(NULL, h, printer, dm, NULL, DM_OUT_BUFFER) != IDOK) {
             free(dm);
             dm = NULL;
-        } else {
+        } else if (bed) {
             dm->dmPaperSize = DMPAPER_USER;
             dm->dmPaperWidth = 6350;            /* 0.1 mm */
             dm->dmPaperLength = 4580;
@@ -80,12 +85,17 @@ int wmain(int argc, wchar_t **argv)
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
 
     if (argc < 2) {
-        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey]\n");
+        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey] [page=bed|default|none]\n");
         return 2;
     }
-    dm = BedDevmode(argv[1]);
-    if (!dm)
-        fwprintf(stderr, L"note: couldn't read the printer's settings (%lu), using none\n", GetLastError());
+    {
+        const wchar_t *page = argc > 4 ? argv[4] : L"page=bed";
+        if (!_wcsicmp(page, L"page=none"))
+            dm = NULL;
+        else if (!(dm = BedDevmode(argv[1], _wcsicmp(page, L"page=default") != 0)))
+            fwprintf(stderr, L"note: couldn't read the printer's settings (%lu), using none\n", GetLastError());
+        wprintf(L"page settings: %s\n", page);
+    }
     if (!(dc = CreateDCW(L"WINSPOOL", argv[1], NULL, dm))) {
         fwprintf(stderr, L"CreateDC failed (%lu)\n", GetLastError());
         return 1;
