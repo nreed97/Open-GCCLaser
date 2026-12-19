@@ -38,6 +38,8 @@ typedef struct _MSET {
     int     Threshold;      /* B/W threshold mode: luminance below this burns (0..256) */
     int     Dither;         /* B/W: 1 = GL358 ordered dither (8x8 Dot), 0 = threshold */
     int     Contrast;       /* GL358 contrast setting, shifts the dither level */
+    int     Matrix;         /* dither matrix size 2..8 (GL358 default 8) */
+    int     Pattern;        /* 0 Dot, 1 Bayer, 2 Corner (GL358 default Dot) */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
     int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
     int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
@@ -125,28 +127,26 @@ void MercTrace(const char *fmt, ...)
 
 /* ------------------------------------------------------------------ dither */
 
-/* GL358's 8x8 "Dot" screen (its defaults: Dithering, 8x8, Dot), as the level at which each cell
-   turns on: a dot burns at level L when DotRank8 < L. Read from GL358_MER.dll's pattern tables
-   (65 levels x 64 cells) and checked against its output. Cell = ((x + 1) mod 8, y mod 8) in page
-   dots; the +1 is GL358's driver frame. */
-static const BYTE DotRank8[8][8] = {
-    { 60, 57, 49, 41, 37, 45, 53, 61 },
-    { 52, 33, 29, 21, 17, 25, 34, 58 },
-    { 44, 24, 12,  5,  9, 13, 30, 50 },
-    { 36, 16,  8,  0,  1,  6, 22, 42 },
-    { 40, 20,  4,  3,  2, 10, 18, 38 },
-    { 48, 28, 15, 11,  7, 14, 26, 46 },
-    { 56, 32, 27, 19, 23, 31, 35, 54 },
-    { 63, 55, 47, 39, 43, 51, 59, 62 },
-};
+#include "gl358_screens.h"
 
-/* GL358 level for an 8x8 matrix (0..64) from darkness 0..255 (sub_40db3c, Enhance off). */
-static int DitherLevel8(int dark, int contrast)
+/* GL358's ordered dither (Halftone = Dithering; Matrix 2..8, Pattern Dot / Bayer / Corner; defaults
+   8x8 Dot). Gl358Screen holds its tables; a dot burns when its cell's bit is set for the level.
+   Cell = ((x + 1) mod n, y mod n) in page dots, the +1 being GL358's driver frame: checked on the
+   8x8 Dot screen against two GL358 captures, assumed for the other sizes (same code path). */
+static BOOL DitherBurn(int n, int pattern, int lvl, LONG x, LONG y)
 {
-    int lvl = dark * 1000 / 3984;
+    return (BOOL)((Gl358Screen[n - 2][pattern][lvl] >> ((y % n) * n + (x + 1) % n)) & 1);
+}
+
+/* GL358 level (0..n*n) from darkness 0..255 (sub_40db3c, Enhance off): darkness * 1000 / D[n]
+   (D = 1000 * 255 / n*n, as GL358 rounds it), shifted by the Contrast setting. */
+static int DitherLevel(int n, int dark, int contrast)
+{
+    static const int D[9] = { 0, 0, 63750, 28333, 15937, 10200, 7083, 5204, 3984 };
+    int lvl = dark * 1000 / D[n];
 
     lvl += (contrast >= 0) ? (-8 - contrast) / 16 : (contrast + 8) / -16;
-    return lvl < 0 ? 0 : (lvl > 64 ? 64 : lvl);
+    return lvl < 0 ? 0 : (lvl > n * n ? n * n : lvl);
 }
 
 /* ------------------------------------------------------------------ settings */
@@ -172,7 +172,7 @@ static void LoadSettings(MSET *s)
     int i;
 
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
-    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->ParkX = 65994; s->ParkY = 5;
+    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->Matrix = 8; s->Pattern = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0;
     s->Pitch = 300;
@@ -214,6 +214,11 @@ static void LoadSettings(MSET *s)
     s->Contrast  = GetPrivateProfileIntW(L"Job", L"Contrast", s->Contrast, ini);
     IniStr(L"Job", L"Halftone", L"DITHER", buf, 32, ini);
     s->Dither = _wcsicmp(buf, L"THRESHOLD") != 0;
+    s->Matrix    = GetPrivateProfileIntW(L"Job", L"Matrix", s->Matrix, ini);
+    if (s->Matrix < 2 || s->Matrix > 8)
+        s->Matrix = 8;
+    IniStr(L"Job", L"Pattern", L"DOT", buf, 32, ini);
+    s->Pattern = !_wcsicmp(buf, L"BAYER") ? 1 : !_wcsicmp(buf, L"CORNER") ? 2 : 0;
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
     s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
@@ -768,7 +773,8 @@ static void ProcessBand(PMERCPDEV pm)
                 lum = (p[2] * 31 + p[1] * 59 + p[0] * 10) / 100;
                 if (depth == 1) {
                     BOOL burn = pm->S.Dither
-                        ? DotRank8[y & 7][(x + 1) & 7] < DitherLevel8(255 - lum, pm->S.Contrast)
+                        ? DitherBurn(pm->S.Matrix, pm->S.Pattern,
+                                     DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y)
                         : lum < pm->S.Threshold;
                     if (burn) {
                         pm->Line[i >> 3] |= (BYTE)(0x80 >> (i & 7));
