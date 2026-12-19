@@ -22,7 +22,21 @@ if not defined ARCH (
   echo Unsupported Windows architecture: %PROCESSOR_ARCHITECTURE%
   pause & exit /b 1
 )
-echo Installing the %ARCH% driver.
+echo Installing the %ARCH% driver from %~dp0
+set ADIR=x86
+if "%ARCH%"=="x64" set ADIR=amd64
+set MISSING=
+for %%f in (OpenGCCLaserTest.cer ogl_test.inf ogl_test.cat hpgl2pen.pcd hp75036.pcd %ADIR%\oglplot.dll %ADIR%\oglplui.dll) do if not exist "%~dp0%%f" (
+  echo   missing: %%f
+  set MISSING=1
+)
+if defined MISSING (
+  echo.
+  echo Files are missing next to this script. If you opened the zip and ran the script from
+  echo inside it, Windows only extracted the script. Close this window, right-click the zip,
+  echo choose "Extract All...", open the extracted folder, and run install-win7.cmd from there.
+  pause & exit /b 1
+)
 
 echo [1/3] Trusting the Open-GCCLaser test certificate...
 certutil -f -addstore Root OpenGCCLaserTest.cer >nul || goto :fail
