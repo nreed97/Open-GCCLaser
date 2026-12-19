@@ -426,6 +426,19 @@ static int NearestPen(PMERCPDEV pm, int r, int g, int b)
     return best;
 }
 
+/* Pen for a raster (fill) pixel. GL358 gives a fill to a pen only when its colour is exactly that
+   pen's colour; any other colour is engraved as grey with pen 1 (Win7 grey-step print: greys and
+   muted colours all came out on pen 1). Hairline vectors still use NearestPen. */
+static int RasterPen(PMERCPDEV pm, int r, int g, int b)
+{
+    int i;
+
+    for (i = 0; i < MERC_PEN_COUNT; i++)
+        if (pm->S.Pen[i].R == r && pm->S.Pen[i].G == g && pm->S.Pen[i].B == b)
+            return i;
+    return 0;
+}
+
 static BOOL IsWhiteBrush(BRUSHOBJ *pbo)
 {
     return pbo && pbo->iSolidColor == 0x00FFFFFF;      /* PAL_BGR surface: 0x00RRGGBB */
@@ -717,12 +730,14 @@ static void ProcessBand(PMERCPDEV pm)
                     continue;
                 if (c != lastc) {
                     lastc = c;
-                    lastpen = NearestPen(pm, p[2], p[1], p[0]);
+                    lastpen = RasterPen(pm, p[2], p[1], p[0]);
                 }
                 pen = lastpen;
                 if (!pm->S.Pen[pen].Raster)
                     continue;
-                lum = (p[2] * 30 + p[1] * 59 + p[0] * 11) / 100;
+                /* GL358's colour -> grey weights (fitted to its Win7 grey-step print: these
+                   reproduce all 25 squares; 31/60/9 and 32/59/9 would too) */
+                lum = (p[2] * 31 + p[1] * 59 + p[0] * 10) / 100;
                 if (depth == 1) {
                     BOOL burn = pm->S.Dither
                         ? DotRank8[y & 7][(x + 1) & 7] < DitherLevel8(255 - lum, pm->S.Contrast)

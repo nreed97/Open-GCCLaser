@@ -135,7 +135,8 @@ Relative moves continue from wherever the last raster row left the head. The dri
   - `NeedFillPattern` (0x40ddb8) looks up a table of (n²+1) levels × n² cells: burn = table[level][y mod n][x mod n]. The tables are nested (level k turns on k cells), so each is one rank matrix.
   - `sub_40db3c` maps the pixel value to a level; for 8×8 without Enhance it is value × 1000 / 3984, plus (−8 − contrast) / 16 (contrast ≥ 0) or (contrast + 8) / −16, clamped to 0..64.
   - Phase, from both Home captures at 500 DPI: cell column = (page x + 1) mod 8, row = page y mod 8 (page-anchored).
-  - Still unknown: the colour → value conversion (assumed 255 − luminance).
+  - Colour → value: 255 − (31 R + 59 G + 10 B) / 100, fitted to a 25-square grey-step print (greys 5–95 % and six muted colours); 31/60/9 and 32/59/9 fit equally well.
+  - B/W fills: a colour that isn't exactly a pen colour is engraved on pen 1.
 - Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
 - Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All-Raster / Vector-only / Optimized.
 - Vector ordering: nearest-neighbour sort (`VectorSortNearest`), plus clustering.

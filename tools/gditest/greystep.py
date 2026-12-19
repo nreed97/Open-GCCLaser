@@ -92,7 +92,7 @@ def find_squares(s, ink):
 
 def predicted(rgb):
     r, g, b = rgb
-    return min(64, (255 - (r * 30 + g * 59 + b * 11) // 100) * 1000 // 3984)
+    return min(64, (255 - (r * 31 + g * 59 + b * 10) // 100) * 1000 // 3984)
 
 
 def main():

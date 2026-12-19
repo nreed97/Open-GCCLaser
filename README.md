@@ -86,8 +86,11 @@ diameter. Still needed: captures with rotary on at two or three diameters, to pi
   - Checks: the screen and phase reproduce every dot of GL358's outline in the Windows 7 capture
     (64 of 64), and our 50 % grey test box prints at 48.6 % coverage (level 31 of 64) with every
     dot where the screen puts it.
-  - Not yet confirmed: how GL358 turns a colour into darkness. We use 255 − luminance
-    (30/59/11 weights); a grey-step print through both drivers will settle it.
+  - Colour → darkness, settled by a grey-step print from CorelDRAW through both drivers on
+    Windows 7 (`tests/phase3/win7-grey/`): darkness = 255 − (31 R + 59 G + 10 B) / 100 reproduces
+    all 25 of GL358's squares. (CorelDRAW sends 50 % grey as 127 to both drivers.)
+  - Fills whose colour isn't exactly a pen colour are engraved as grey with **pen 1**, as GL358
+    does (it put every grey and muted-colour square on pen 1; we had used the nearest pen).
   - `mercury.ini`: `Halftone=DITHER` (default) or `THRESHOLD`, and `Contrast`.
 - **Row direction rule found:** every row inside an object's bounds uses up a direction even when
   it's blank and skipped; rows outside every object don't (PMAG.prn versus the 5 × 1.5 captures).
