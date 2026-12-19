@@ -166,34 +166,55 @@ static BOOL FilePort(const wchar_t *port)
     return (wcslen(port) > 2 && port[1] == L':' && port[2] == L'\\');   /* C:\... */
 }
 
+/* Turn off "Enable advanced printing features" on GL358 (file) and check it stuck. */
+static int EnsureRawOnly(void)
+{
+    PRINTER_INFO_2W *cur = GetInfo2(GL_PRINTER);
+    PRINTER_DEFAULTSW pd = { NULL, NULL, PRINTER_ALL_ACCESS };
+    HANDLE h;
+    if (!cur) {
+        Say(L"Can't read \"%s\" (%lu).\n", GL_PRINTER, GetLastError());
+        return 1;
+    }
+    if (!(cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
+        if (!OpenPrinterW(GL_PRINTER, &h, &pd)) {
+            Say(L"Can't open \"%s\" for changes (%lu). Run as administrator.\n", GL_PRINTER, GetLastError());
+            return 1;
+        }
+        cur->Attributes |= PRINTER_ATTRIBUTE_RAW_ONLY;
+        cur->pSecurityDescriptor = NULL;
+        if (!SetPrinterW(h, 2, (LPBYTE)cur, 0))
+            Say(L"SetPrinter failed (%lu).\n", GetLastError());
+        ClosePrinter(h);
+        free(cur);
+        cur = GetInfo2(GL_PRINTER);
+    }
+    if (cur && (cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
+        Say(L"\"%s\" is ready: port %s, advanced printing features OFF (attributes 0x%lx).\n",
+            GL_PRINTER, cur->pPortName, cur->Attributes);
+        return 0;
+    }
+    Say(L"Couldn't turn off advanced printing features on \"%s\" (attributes 0x%lx).\n"
+        L"Do it by hand: printer Properties > Advanced > untick \"Enable advanced printing features\".\n",
+        GL_PRINTER, cur ? cur->Attributes : 0);
+    return 1;
+}
+
 static int Setup(const wchar_t *real)
 {
     PRINTER_INFO_2W *src = GetInfo2(real), pi;
     HANDLE h;
     if (!src) {
-        fwprintf(stderr, L"Can't find a printer called \"%s\" (%lu).\n", real, GetLastError());
+        Say(L"Can't find a printer called \"%s\" (%lu).\n", real, GetLastError());
         return 1;
     }
     wprintf(L"Using the driver of \"%s\": %s\n", real, src->pDriverName);
     if (!_wcsicmp(src->pDriverName, OGL_DRIVER)) {
-        fwprintf(stderr, L"That's our driver, not GL358's. Name GCC's printer instead.\n");
+        Say(L"That's our driver, not GL358's. Name GCC's printer instead.\n");
         return 1;
     }
     if (GetInfo2(GL_PRINTER)) {
-        PRINTER_INFO_2W *cur = GetInfo2(GL_PRINTER);
-        PRINTER_DEFAULTSW pd = { NULL, NULL, PRINTER_ALL_ACCESS };
-        if (cur && !(cur->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY) && OpenPrinterW(GL_PRINTER, &h, &pd)) {
-            cur->Attributes |= PRINTER_ATTRIBUTE_RAW_ONLY;
-            cur->pSecurityDescriptor = NULL;
-            if (SetPrinterW(h, 2, (LPBYTE)cur, 0))
-                wprintf(L"\"%s\": advanced printing features turned off (GL358 renders in testrun, not the spooler).\n", GL_PRINTER);
-            else
-                fwprintf(stderr, L"Couldn't change \"%s\" (%lu).\n", GL_PRINTER, GetLastError());
-            ClosePrinter(h);
-        } else {
-            wprintf(L"\"%s\" already exists and is set up. Nothing to do.\n", GL_PRINTER);
-        }
-        return 0;
+        return EnsureRawOnly();
     }
     memset(&pi, 0, sizeof(pi));
     pi.pPrinterName = GL_PRINTER;
@@ -204,12 +225,12 @@ static int Setup(const wchar_t *real)
     pi.pComment = L"Open-GCCLaser test runner: GL358 printing to files only";
     pi.Attributes = PRINTER_ATTRIBUTE_LOCAL | PRINTER_ATTRIBUTE_RAW_ONLY;   /* see OnCrash */
     if (!(h = AddPrinterW(NULL, 2, (LPBYTE)&pi))) {
-        fwprintf(stderr, L"AddPrinter failed (%lu).\n", GetLastError());
+        Say(L"AddPrinter failed (%lu).\n", GetLastError());
         return 1;
     }
     ClosePrinter(h);
     wprintf(L"Added \"%s\" on FILE:. The real printer was not changed.\n", GL_PRINTER);
-    return 0;
+    return EnsureRawOnly();
 }
 
 /* The printer's default settings with our page size; optionally GL358's dialog on top. */
@@ -466,19 +487,19 @@ static int FindIni(void)
     DRIVER_INFO_2W *di;
     wchar_t *slash;
     if (!OpenPrinterW(OGL_PRINTER, &h, NULL)) {
-        fwprintf(stderr, L"Our printer \"%s\" isn't installed (%lu).\n", OGL_PRINTER, GetLastError());
+        Say(L"Our printer \"%s\" isn't installed (%lu).\n", OGL_PRINTER, GetLastError());
         return 0;
     }
     GetPrinterDriverW(h, NULL, 2, NULL, 0, &need);
     di = (DRIVER_INFO_2W *)calloc(1, need ? need : 1);
     if (!di || !GetPrinterDriverW(h, NULL, 2, (LPBYTE)di, need, &need)) {
-        fwprintf(stderr, L"Can't read our printer's driver (%lu).\n", GetLastError());
+        Say(L"Can't read our printer's driver (%lu).\n", GetLastError());
         ClosePrinter(h);
         return 0;
     }
     ClosePrinter(h);
     if (_wcsicmp(di->pName, OGL_DRIVER)) {
-        fwprintf(stderr, L"\"%s\" uses driver \"%s\", not ours.\n", OGL_PRINTER, di->pName);
+        Say(L"\"%s\" uses driver \"%s\", not ours.\n", OGL_PRINTER, di->pName);
         return 0;
     }
     wcsncpy(gIni, di->pDriverPath, MAX_PATH - 1);
@@ -502,7 +523,7 @@ static int Run(int argc, wchar_t **argv)
     }
     for (i = first; i < argc; i++)
         if (!IsSelector(argv[i])) {
-            fwprintf(stderr, L"Unknown test \"%s\". Try: testrun list\n", argv[i]);
+            Say(L"Unknown test \"%s\". Try: testrun list\n", argv[i]);
             return 2;
         }
     for (i = first; i < argc; i++)
@@ -514,28 +535,28 @@ static int Run(int argc, wchar_t **argv)
 
     gl = GetInfo2(GL_PRINTER);
     if (!gl) {
-        fwprintf(stderr, L"No \"%s\" printer. Run:  testrun setup \"<name of GCC's printer>\"\n", GL_PRINTER);
+        Say(L"No \"%s\" printer. Run:  testrun setup \"<name of GCC's printer>\"\n", GL_PRINTER);
         return 1;
     }
     if (!FilePort(gl->pPortName)) {
-        fwprintf(stderr, L"\"%s\" is on port %s, not a file port. Refusing to print to it.\n",
+        Say(L"\"%s\" is on port %s, not a file port. Refusing to print to it.\n",
                  GL_PRINTER, gl->pPortName);
         return 1;
     }
     if (!FindIni()) {
-        fwprintf(stderr, L"Can't find our mercury.ini (looked for %s).\n", gIni);
+        Say(L"Can't find our mercury.ini (looked for %s).\n", gIni);
         return 1;
     }
     swprintf(gIniOrig, MAX_PATH, L"%s\\mercury.ini.orig", outdir);
     if (!CopyFileW(gIni, gIniOrig, FALSE)) {
-        fwprintf(stderr, L"Can't copy %s (%lu). Run as administrator.\n", gIni, GetLastError());
+        Say(L"Can't copy %s (%lu). Run as administrator.\n", gIni, GetLastError());
         return 1;
     }
     gIniSaved = TRUE;
     SetConsoleCtrlHandler(OnCtrl, TRUE);
     SetUnhandledExceptionFilter(OnCrash);
     if (!(gl->Attributes & PRINTER_ATTRIBUTE_RAW_ONLY)) {
-        fwprintf(stderr, L"\"%s\" still has advanced printing features on, so GL358 would render in the\n"
+        Say(L"\"%s\" still has advanced printing features on, so GL358 would render in the\n"
                          L"spooler and crash it. Run  testrun setup \"<GCC's printer>\"  again to turn them off.\n", GL_PRINTER);
         RestoreIni();
         return 1;
@@ -543,7 +564,7 @@ static int Run(int argc, wchar_t **argv)
     {   /* writable? */
         SetIni(NULL, 0);
         if (!WritePrivateProfileStringW(L"Job", L"Dpi", L"500", gIni)) {
-            fwprintf(stderr, L"Can't write %s (%lu). Run as administrator.\n", gIni, GetLastError());
+            Say(L"Can't write %s (%lu). Run as administrator.\n", gIni, GetLastError());
             return 1;
         }
         CopyFileW(gIniOrig, gIni, FALSE);
@@ -627,7 +648,7 @@ static int Run(int argc, wchar_t **argv)
     return failed ? 1 : 0;
 }
 
-int wmain(int argc, wchar_t **argv)
+static int Main(int argc, wchar_t **argv)
 {
     int i;
     if (argc >= 3 && !_wcsicmp(argv[1], L"setup"))
@@ -640,10 +661,23 @@ int wmain(int argc, wchar_t **argv)
                     Tests[i].flags & OGL_ONLY ? L"(ours only)" : Tests[i].gl358);
         return 0;
     }
-    fwprintf(stderr,
+    Say(
              L"usage:\n"
              L"  testrun setup \"<GCC's printer>\"        add \"GL358 (file)\" (GL358's driver on FILE:)\n"
              L"  testrun run [outdir] [codes|1|2|star|all]   e.g.  testrun run   or  testrun run star  or  testrun run 1a 2b\n"
              L"  testrun list\n");
     return 2;
+}
+
+/* The exe asks for admin rights, so from a normal prompt Windows runs it in a new window that would
+   close as soon as it ends. Keep that window open. */
+int wmain(int argc, wchar_t **argv)
+{
+    DWORD procs[2];
+    int r = Main(argc, argv);
+    if (GetConsoleProcessList(procs, 2) <= 1) {
+        wprintf(L"\nPress Enter to close this window.");
+        getwchar();
+    }
+    return r;
 }
