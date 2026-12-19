@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Open-GCCLaser grey-step test: same squares as `gditest ... grey`. Page 635 x 458 mm (the Mercury bed).
+     Open it in CorelDRAW with File > Open so the page size and positions are kept, keep the colours RGB,
+     and measure the prints with tools/gditest/greystep.py. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="635mm" height="458mm" viewBox="0 0 635 458">
+  <rect x="10" y="10" width="15" height="15" fill="#e5e5e5" stroke="none"/>
+  <rect x="30" y="10" width="15" height="15" fill="#cccccc" stroke="none"/>
+  <rect x="50" y="10" width="15" height="15" fill="#b2b2b2" stroke="none"/>
+  <rect x="70" y="10" width="15" height="15" fill="#999999" stroke="none"/>
+  <rect x="90" y="10" width="15" height="15" fill="#7f7f7f" stroke="none"/>
+  <rect x="110" y="10" width="15" height="15" fill="#666666" stroke="none"/>
+  <rect x="130" y="10" width="15" height="15" fill="#4c4c4c" stroke="none"/>
+  <rect x="150" y="10" width="15" height="15" fill="#333333" stroke="none"/>
+  <rect x="170" y="10" width="15" height="15" fill="#191919" stroke="none"/>
+  <rect x="10" y="30" width="15" height="15" fill="#f2f2f2" stroke="none"/>
+  <rect x="30" y="30" width="15" height="15" fill="#d9d9d9" stroke="none"/>
+  <rect x="50" y="30" width="15" height="15" fill="#bfbfbf" stroke="none"/>
+  <rect x="70" y="30" width="15" height="15" fill="#a6a6a6" stroke="none"/>
+  <rect x="90" y="30" width="15" height="15" fill="#8c8c8c" stroke="none"/>
+  <rect x="110" y="30" width="15" height="15" fill="#737373" stroke="none"/>
+  <rect x="130" y="30" width="15" height="15" fill="#595959" stroke="none"/>
+  <rect x="150" y="30" width="15" height="15" fill="#404040" stroke="none"/>
+  <rect x="170" y="30" width="15" height="15" fill="#262626" stroke="none"/>
+  <rect x="190" y="30" width="15" height="15" fill="#0d0d0d" stroke="none"/>
+  <rect x="10" y="50" width="15" height="15" fill="#c86432" stroke="none"/>
+  <rect x="30" y="50" width="15" height="15" fill="#3264c8" stroke="none"/>
+  <rect x="50" y="50" width="15" height="15" fill="#64c832" stroke="none"/>
+  <rect x="70" y="50" width="15" height="15" fill="#969632" stroke="none"/>
+  <rect x="90" y="50" width="15" height="15" fill="#329696" stroke="none"/>
+  <rect x="110" y="50" width="15" height="15" fill="#963296" stroke="none"/>
+</svg>

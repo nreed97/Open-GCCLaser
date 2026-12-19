@@ -106,6 +106,9 @@ diameter. Still needed: captures with rotary on at two or three diameters, to pi
   `python -I tools/gditest/greystep.py ours.prn gl358.prn` reads each square's dither level from
   both files. On Windows 11 every square comes out at the level our formula predicts; the same
   print through GL358 on Windows 7 will show whether GL358 converts colour to grey the same way.
+  GL358 can't be driven by gditest: on Windows 7 it crashes the spooler inside `msvcrt.dll`
+  (which only GL358's DLLs use) with every page setting tried. Print `tools/gditest/greystep.svg`
+  (the same squares on a 635 × 458 mm page) from CorelDRAW instead.
 - **Next:** test prints on Windows 11 and on the Windows 7 + CorelDRAW machine, compared byte by byte
   with the GCC driver's output for the same designs.
 
