@@ -72,6 +72,9 @@ Copy-Item (Join-Path $PSScriptRoot 'install-win7.cmd'), (Join-Path $PSScriptRoot
 $tools7 = Join-Path $pkg7 'tools'
 New-Item -ItemType Directory $tools7 | Out-Null
 Copy-Item (Join-Path $root 'build\x86\release\gditest.exe') $tools7
+# Comparison test runner (docs/TEST_PLAN.md): testrun setup / testrun run
+Copy-Item (Join-Path $root 'build\x86\release\testrun.exe') $tools7
+Copy-Item (Join-Path $root 'tools\testrun\README.md') (Join-Path $tools7 'testrun-README.txt')
 $zip = Join-Path $root 'build\OpenGCCLaser-test-driver-win7.zip'
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$pkg7\*" -DestinationPath $zip

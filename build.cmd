@@ -25,7 +25,7 @@ if not defined VSDIR (echo Visual Studio Build Tools not found & goto :fail)
 call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" >nul || goto :fail
 echo Building %ARCH% %CFG%
 
-for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest gditest) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
+for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest gditest testrun) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
 
 rem /MT: static CRT, so the spooler doesn't need the VC++ redistributable.
 set CFLAGS=/nologo /c /W3 /GS /Gy /guard:cf /Zi /MT /DSTRICT /DUNICODE /D_UNICODE /wd4005
@@ -70,6 +70,8 @@ cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\gditest\gditest.obj" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
+cl %CFLAGS% /Fo"%OBJ%\testrun\testrun.obj" /Fd"%OBJ%\testrun\vc.pdb" "%ROOT%tools\testrun\testrun.c" || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /MANIFEST:EMBED /MANIFESTUAC:"level='requireAdministrator'" /OUT:"%OUT%\testrun.exe" /PDB:"%OUT%\testrun.pdb" "%OBJ%\testrun\testrun.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
 
 echo.
 echo Built: %OUT%

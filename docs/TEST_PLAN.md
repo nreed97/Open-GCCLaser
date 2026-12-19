@@ -8,6 +8,11 @@ file names) as they're done.
 
 ## How to run a comparison
 
+**Quickest:** on the Windows 7 machine, run `tools\testrun.exe` from the driver zip. It draws every
+design itself, opens GL358's dialog with the one setting to change, prints both files per test as
+`<code>-gl358.prn` / `<code>-ogl.prn`, and edits and restores `mercury.ini` itself. See
+[tools/testrun/README.md](../tools/testrun/README.md). The manual steps below still work with CorelDRAW.
+
 1. Pick the design. Use `tools/gditest/greystep.svg` for halftone tests, or a small CorelDRAW design
    for the others. Use the **635 × 458 mm** page in both drivers.
    CorelDRAW 12 opens the SVGs at the right size but can put the design off the page. Either open the
