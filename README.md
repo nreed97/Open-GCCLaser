@@ -27,6 +27,9 @@ GL358's output byte for byte wherever it can be checked.
 
 Current test driver: **0.3.0.24**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
+> **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
+> `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
+
 ### Renderer features
 
 "Checked" says how a feature is known to match GL358: **capture** = our encoder rebuilds GL358's
