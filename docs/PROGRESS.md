@@ -317,7 +317,8 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
 - Three of the user's GL358 files (3.58 and 3.44) load and round-trip (`tools/mertest`); the only
   differences from GL358's own are settings we don't have. `uitest file X.MER` loads one through the
   history list in the real dialog, checks the Pen tab and the returned devmode, and Save To Default
-  writes GL358's rotary field (440 × π·d). The Save/Load file dialogs themselves weren't driven.
+  writes GL358's rotary field (440 × π·d). Save and Load through the file dialogs confirmed on the
+  laptop.
 
 ## Still open
 
