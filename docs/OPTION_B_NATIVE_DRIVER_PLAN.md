@@ -131,7 +131,7 @@ Each item is checked against the Phase 0 golden captures, byte for byte where th
 ### Phase 6 — Validation (≈1–2 weeks)
 - **Automated:** print the test-job matrix through the new driver to `FILE:`, then byte-diff against the golden captures and preview-diff with `gccview`.
 - **App matrix:** CorelDRAW (your version), Inkscape, Illustrator or Affinity, a PDF viewer, and a WPF/XPS-path app.
-- **Hardware:** a graduated run on the laser. Start with no tube fire (power 0) to verify motion and bounds, then low power on scrap, then real jobs.
+- **Hardware:** a graduated run on the laser: low power on scrap, then real jobs. **Not power 0:** the Mercury fires at what looks like full power when sent 0 % (found 2026-12-19); in our driver `Power=0` turns the pen off. Done 2026-12-19 at 10 % (TEST_PLAN §5).
 
 **Total: about 10–14 weeks of focused work.** Phases 0–1 are the cheapest and remove most of the risk, so they come first.
 
