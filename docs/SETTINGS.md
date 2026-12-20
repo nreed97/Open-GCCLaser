@@ -85,7 +85,7 @@ Only used with `Mode=STAMP`.
 | Key | Default | GL358 control | What it does |
 |---|---|---|---|
 | `Speed` | `500` (0.1 %, so 50.0 %), clamped 1..1000 | Pen Setting → Speed | Head speed. Pen 1's speed also sets the pulse frequencies and the runway for the whole job, as in GL358. |
-| `Power` | `50` (%), clamped 0..100 | Pen Setting → Power | Laser power. |
+| `Power` | `50` (%), clamped 0..100 | Pen Setting → Power | Laser power. **`0` turns the pen off** (nothing is sent with it): the Mercury fires at what looks like full power when sent 0 %, and GL358 sends 0 as is. |
 | `Raster` | `1` | Pen Setting → Raster | 0 = this pen's fills are left out. |
 | `Vector` | `1` | Pen Setting → Vector | 0 = this pen's hairline cuts are left out. |
 | `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch | The colour that selects the pen. |

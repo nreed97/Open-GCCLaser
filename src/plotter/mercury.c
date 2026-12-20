@@ -309,6 +309,12 @@ static void LoadSettings(MSET *s)
         if (s->Pen[i].Speed > 1000) s->Pen[i].Speed = 1000;
         if (s->Pen[i].Power < 0) s->Pen[i].Power = 0;
         if (s->Pen[i].Power > 100) s->Pen[i].Power = 100;
+        if (s->Pen[i].Power == 0) {
+            /* Safety: the Mercury fires at what looks like full power when a pen is sent at 0 %
+               (GL358 sends 0 as is). Here Power=0 means the pen is off: nothing is sent with it. */
+            s->Pen[i].Raster = 0;
+            s->Pen[i].Vector = 0;
+        }
     }
 }
 

@@ -198,6 +198,12 @@ has 3092). The rotary page itself (GL358_MERUI.dll 0x40dbf7: diameter × 3.1416,
 already the same. The 3g sub-dot difference stayed (design ~0.05 % larger on ours, left and top edges one dot
 out): accepted as a known cosmetic difference, rotary only.
 
+### First jobs on the laser (Dec 19, driver 0.3.0.24)
+
+`lasertest.pdf` printed to file through both drivers gave identical files, and the job ran on the laser at
+10 % from our driver and from GL358. Safety finding: the Mercury fires at what looks like full power when a
+pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pen off.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

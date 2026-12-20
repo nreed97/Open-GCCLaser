@@ -208,16 +208,17 @@ outline to Hairline.
 GL358's pens set to match `mercury.ini`. `fc /b` the two files: only the job name may differ. If anything
 else differs, stop and send both files.
 
-**C. Dry run, laser off.** In `mercury.ini` set `Power=0` for Pen1 and Pen2 (admin). Material out, lid
-closed, hand on the stop button. Print to "Open-GCCLaser Mercury (LPT1)". Check:
-- the head goes to the box's corner (about 20 mm in from the left of the field, 15 mm down), engraves the
-  box area in rows, traces the rectangle, then parks at the top right;
-- nothing hits a limit, and the machine shows no error.
+**C. ~~Dry run at Power 0~~ — don't.** Found 2026-12-19: the machine shows 0 but **fires at what looks like
+full power** when a pen is sent at 0 %, with GL358 and with our driver up to 0.3.0.23. From 0.3.0.24,
+`Power=0` turns the pen off and nothing is sent with it, so a power-0 job doesn't move the head either. Go
+straight to D at low power.
 
 **D. Low power on scrap.** Pen1 and Pen2 at `Power=10` (speed unchanged, 50 %). Scrap material, focused,
 air assist on by hand. Print to the LPT1 printer, then the same design from GL358 at the same settings
 next to it (move the design 40 mm right in both). The two should look the same: box fill, rectangle,
 position.
+
+**Result (2026-12-19, 0.3.0.23):** B identical; D ran at 10 % from both drivers.
 
 **E. Real settings.** Put your usual powers and speeds in `mercury.ini`, check one job as in B, then run it.
 Keep using B for any new mode (3D, stamp, rotary) the first time.
