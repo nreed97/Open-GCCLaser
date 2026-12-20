@@ -11,6 +11,8 @@
  *                                dialog > Properties, e.g. CorelDRAW)
  * The 32-bit build tests what a 32-bit program (CorelDRAW 12) gets on 64-bit Windows: the dialog
  * then runs in splwow64.exe, so app/check start the 64-bit uitest next to it ("drive") to work it.
+ *   uitest "<printer>" file X.MER  File Function: put X.MER in the history, double-click it (loads it),
+ *                                show the Pen tab's pens 1-2, Save To Default, OK; print the devmode
  *   uitest "<printer>" prefs     the same changes through Printing Preferences itself (printui.dll,
  *                                as from Settings > Printers), on the tabs only - the Advanced tab is
  *                                never opened - then OK; printui saves the default. Then run "check".
@@ -27,8 +29,9 @@
 #include "mercset.h"
 
 static const wchar_t *Printer;
-static int Mode;                            /* 0 set, 1 check, 2 restore, 3 prefs, 4 app */
+static int Mode;                            /* 0 set, 1 check, 2 restore, 3 prefs, 4 app, 5 file */
 static int Failures;
+static const wchar_t *MerFile;
 
 static int     Drive;                      /* this process works a dialog in another (splwow64) */
 static DWORD   SheetPid;
@@ -189,6 +192,41 @@ static void SetPen3Colour(HWND pg, HWND list)
     Sleep(500);
 }
 
+static BOOL CALLBACK FindMsgBox(HWND h, LPARAM lp)
+{
+    DWORD pid;
+    wchar_t cls[64];
+
+    GetWindowThreadProcessId(h, &pid);
+    if (pid == GetCurrentProcessId() && IsWindowVisible(h) && GetClassNameW(h, cls, 64) && !wcscmp(cls, L"#32770") &&
+        !FindWindowExW(h, NULL, L"SysTabControl32", NULL) && GetDlgItem(h, 0xFFFF)) {
+        *(HWND *)lp = h;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* Wait for a message box, print its text, press button id (IDOK/IDYES). */
+static void AnswerMsgBox(int id)
+{
+    HWND mb = NULL;
+    wchar_t text[1024];
+    int i;
+
+    for (i = 0; i < 50 && !mb; i++) {
+        Sleep(100);
+        EnumWindows(FindMsgBox, (LPARAM)&mb);
+    }
+    if (!mb) {
+        wprintf(L"  (no message box)\n");
+        return;
+    }
+    GetDlgItemTextW(mb, 0xFFFF, text, 1024);
+    wprintf(L"  message box: %s\n", text);
+    PostMessageW(mb, WM_COMMAND, id, 0);
+    Sleep(400);
+}
+
 static DWORD WINAPI Driver(LPVOID unused)
 {
     HWND sheet = NULL, pg, tab, list, tv;
@@ -232,6 +270,25 @@ static DWORD WINAPI Driver(LPVOID unused)
     }
     wprintf(L"\n");
 
+    if (Mode == 5) {
+        pg = Page(sheet, 0);                                    /* Option Setting: File Function */
+        SendDlgItemMessageW(pg, 3115, LB_SETCURSEL, 0, 0);
+        PostMessageW(pg, WM_COMMAND, MAKEWPARAM(3115, LBN_DBLCLK), (LPARAM)GetDlgItem(pg, 3115));
+        AnswerMsgBox(IDOK);                                     /* "not applied" list, if any */
+        GetDlgItemTextW(pg, 3103, buf, 64); wprintf(L"  DPI after load: %s\n", buf);
+        pg = Page(sheet, 1);
+        list = GetDlgItem(pg, 3200);
+        for (i = 0; i < 2; i++) {
+            wchar_t sp[64], pw[64], rp[64], co[64];
+            Row(list, i, 1, co); Row(list, i, 2, sp); Row(list, i, 3, pw); Row(list, i, 6, rp);
+            wprintf(L"  pen %d: colour %s speed %s power %s ramp %s\n", i + 1, co, sp, pw, rp);
+        }
+        pg = Page(sheet, 0);
+        PostMessageW(pg, WM_COMMAND, MAKEWPARAM(3113, BN_CLICKED), (LPARAM)GetDlgItem(pg, 3113));
+        AnswerMsgBox(IDOK);
+        PropSheet_PressButton(sheet, PSBTN_OK);
+        return 0;
+    }
     if (Mode == 0 || Mode == 3 || Mode == 4) {
         pg = Page(sheet, 0);                                    /* Option Setting */
         Combo(pg, 3103, 1);                                     /* DPI 250 */
@@ -328,7 +385,11 @@ int wmain(int argc, wchar_t **argv)
         if (RMem) VirtualFreeEx(RProc, RMem, 0, MEM_RELEASE);
         return Failures;
     }
-    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : !_wcsicmp(argv[2], L"prefs") ? 3 : !_wcsicmp(argv[2], L"app") ? 4 : 0;
+    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : !_wcsicmp(argv[2], L"prefs") ? 3 : !_wcsicmp(argv[2], L"app") ? 4 : !_wcsicmp(argv[2], L"file") ? 5 : 0;
+    if (Mode == 5) {
+        if (argc < 4) { fwprintf(stderr, L"file mode needs a .MER file\n"); return 2; }
+        MerFile = argv[3];
+    }
     if (!OpenPrinterW((LPWSTR)Printer, &h, &pd)) {
         wprintf(L"OpenPrinter failed %lu\n", GetLastError());
         return 1;
@@ -407,6 +468,15 @@ int wmain(int argc, wchar_t **argv)
         }
     }
 #endif
+    if (Mode == 5) {
+        wchar_t ini[MAX_PATH], full[MAX_PATH];
+        ExpandEnvironmentStringsW(L"%APPDATA%\\Open-GCCLaser", ini, MAX_PATH);
+        CreateDirectoryW(ini, NULL);
+        wcscat_s(ini, MAX_PATH, L"\\history.ini");
+        GetFullPathNameW(MerFile, MAX_PATH, full, NULL);
+        WritePrivateProfileStringW(L"HIS_LIST", NULL, NULL, ini);
+        WritePrivateProfileStringW(L"HIS_LIST", L"FILE1", full, ini);
+    }
     th = CreateThread(NULL, 0, Driver, NULL, 0, NULL);
     r = DocumentPropertiesW(NULL, h, (LPWSTR)Printer, out, in, DM_IN_BUFFER | DM_OUT_BUFFER | DM_IN_PROMPT);
     WaitForSingleObject(th, 10000);
@@ -414,6 +484,10 @@ int wmain(int argc, wchar_t **argv)
 done:
 #endif
     wprintf(L"dialog returned %ld (%s)\n", r, r == IDOK ? L"OK" : L"Cancel");
+    if (Mode == 5 && r == IDOK && (s = FindMerc(out)) != NULL)
+        wprintf(L"devmode: Dpi %d Rotary %d dia %d Contrast %d Pen1 speed %d power %d ramp %d Pen2 speed %d power %d\n",
+                s->Dpi, s->Rotary, s->RotaryDia, s->Contrast, s->Pen[0].Speed, s->Pen[0].Power, s->Pen[0].Ramp,
+                s->Pen[1].Speed, s->Pen[1].Power);
     if (Mode == 0 || Mode == 4) {
         if (r != IDOK || !(s = FindMerc(out))) {
             wprintf(L"no Mercury settings in the returned devmode\n");

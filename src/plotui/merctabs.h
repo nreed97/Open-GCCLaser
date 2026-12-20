@@ -22,6 +22,12 @@
 #define IDC_MIRROR          3106
 #define IDC_RUNWAY          3107
 #define IDC_SOURCE          3108
+#define IDC_FILE_SAVE       3110    /* File Function, as GL358's 1021..1027 */
+#define IDC_FILE_LOAD       3111
+#define IDC_FILE_ORIGINAL   3112
+#define IDC_FILE_SAVEDEF    3113
+#define IDC_FILE_DELETE     3114
+#define IDC_FILE_HISTORY    3115
 
 /* Pen Setting */
 #define IDC_PENLIST         3200

@@ -19,15 +19,36 @@ What the tabs show, and where:
 
 | Tab | Controls | Settings |
 |---|---|---|
-| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea` |
+| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea` |
 | Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: its job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
 | Advance Setting | Position Mode (Home, Relative, Center), Vector Function | `Position`, `VectorMode` |
 | Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Diffusion`, `Threshold` |
 | Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
 | Paper / Rotary | Rotary Fixture, Diameter and Offset (mm), 440 mm × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Page` |
 
+### File Function (settings files, .MER)
+
+As GL358's box on the Option Setting tab (0.3.0.35). The files are GL358's parameter files, so files
+saved by GL358 load here and files saved here load in GL358.
+
+- **Save** writes the current settings to a `.MER` file. **Load** reads one: the file's settings go
+  into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (Invert,
+  Manual Color Fill, Enhance, scaling, border, cluster, Position "Without Home", a rotary field width
+  other than 440 mm, …) are listed in a message and left out; everything else is applied.
+- **History Files** lists the last ten files saved or loaded; double-click one to load it.
+  **Delete** takes the selected file off the list (the file stays, as in GL358).
+- **Save To Default** saves the current settings as your default file; **Original** loads it, or the
+  driver's original settings when there is none.
+- The history and the default file are in `%APPDATA%\Open-GCCLaser` (GL358 kept its history in
+  System32).
+
+In the file: `CONTRAST` is the Raster tab's bar (−50 … +50) as GL358 stores it; `MARK_MODE` counts
+from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ramp box; lengths are
+0.001 mm. The threshold halftone and the rotary page switch, which GL358 doesn't have, go in an
+`[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
+
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (Manual Color Fill, Invert, file functions, scaling, border, cluster, enhanced
+setting behind them (Manual Color Fill, Invert, scaling, border, cluster, enhanced
 vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).

@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.34**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.35**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -84,6 +84,7 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
    [docs/SETTINGS.md](docs/SETTINGS.md), next to the matching GL358 control. `mercury.ini` in the
    driver folder is still used when "Settings from" says so. OK saves the laser settings as the
    printer's default even from a program's Print dialog, so they stick like GL358's (0.3.0.34).
+   **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 
@@ -194,6 +195,7 @@ known traps.
 | `tools/gditest/greystep.svg` | The grey-step design for printing from CorelDRAW. |
 | `build\x64\release\uitest.exe "<printer>" set\|prefs\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default (`prefs`: through Printing Preferences itself, tabs only), check they show after a reopen, put the old default back. |
 | `tools/lptdiag/lptdiag.c` → `lptdiag.exe [watch\|send FILE\|reset\|com [COMn]\|comsend COMn FILE]` | Test a USB-to-parallel cable (device ID, status lines, raw send with stall detection) or the serial port (handshake lines, send with a chosen flow control). See [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables-serial-port). |
+| `build\x64\release\mertest.exe X.MER [OUT.MER]` | Load a GL358 settings file, list what isn't applied, save it again and check it reads back the same. |
 | `tools/re/funcmap.py`, `xref.py`, `dialogs.py`, `screens.py` | Read GL358's DLLs: function map, cross-references, dialogs, dither tables. |
 
 ## Documentation

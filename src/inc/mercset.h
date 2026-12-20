@@ -73,4 +73,11 @@ extern const int  MercDefShoulder[16];           /* GL358 [SHOULDER] LEVEL_1..16
 void MercLoadSettings(MSET *s, HMODULE hMod);   /* defaults, then MERCURY.INI next to hMod */
 void MercClampSettings(MSET *s);                /* force every field into its valid range */
 
+/* GL358 parameter files (*.MER), mercfile.c. Read applies the file's settings over s and returns
+   how many of its settings couldn't be applied (listed in notes), or -1 no file, -2 not a MER file. */
+int  MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch);
+BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY);   /* field: 0.001 mm */
+int  MercContrastFromBar(int bar);              /* GL358 contrast bar -50..50 -> our -255..255 */
+int  MercContrastToBar(int c);
+
 #endif

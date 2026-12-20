@@ -16,6 +16,8 @@
 
 #include <commctrl.h>
 #include <commdlg.h>
+#include <shlobj.h>
+#include <strsafe.h>
 #include <stdlib.h>
 #include <wchar.h>
 #include "merctabs.h"
@@ -47,6 +49,8 @@ static PCWSTR       PenColour[MERC_PEN_COUNT] = {
 #define COUNTOF(a)  (sizeof(a) / sizeof((a)[0]))
 
 static void PageLoad(PMTAB t, HWND hDlg);
+static void HisFill(HWND hDlg);
+static void FileCommand(PMTAB t, HWND hDlg, int id, int code);
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -127,6 +131,7 @@ static void OptionInit(HWND hDlg)
     ComboFill(hDlg, IDC_SOURCE, Source, 2);
     SendDlgItemMessageW(hDlg, IDC_PPI_SPIN, UDM_SETRANGE32, 0, 1500);
     SendDlgItemMessageW(hDlg, IDC_PPI, EM_LIMITTEXT, 4, 0);
+    HisFill(hDlg);
 }
 
 static void OptionLoad(PMTAB t, HWND hDlg, const MSET *s)
@@ -177,6 +182,10 @@ static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
     case IDC_RUNWAY:
         s->UseRunway = IsOn(hDlg, IDC_RUNWAY);
         return code == BN_CLICKED;
+    case IDC_FILE_SAVE: case IDC_FILE_LOAD: case IDC_FILE_ORIGINAL:
+    case IDC_FILE_SAVEDEF: case IDC_FILE_DELETE: case IDC_FILE_HISTORY:
+        FileCommand(t, hDlg, id, code);     /* puts what it loads itself */
+        return FALSE;
     case IDC_SOURCE:
         if (code == CBN_SELCHANGE) {
             MercUISetSource(t->pPI, ComboSel(hDlg, IDC_SOURCE) == 1);
@@ -190,6 +199,260 @@ static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
     return FALSE;
 }
 
+
+
+/* ---------------------------------------------------------------- File Function (Option Setting) */
+
+/* GL358's File Function box: settings files (*.MER, GL358's format, mercfile.c), a history of the
+   last files, and a default file. GL358 kept the history in System32\<name>.HIS; ours, and the
+   default file, are in %APPDATA%\Open-GCCLaser, which the dialog can write as the user. */
+
+#define HIS_MAX 10
+
+static BOOL AppDir(PWSTR dir, size_t cch)
+{
+    PWSTR p = NULL;
+    BOOL ok;
+
+    if (FAILED(SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_CREATE, NULL, &p)))
+        return FALSE;
+    ok = SUCCEEDED(StringCchPrintfW(dir, cch, L"%s\\Open-GCCLaser", p));
+    CoTaskMemFree(p);
+    if (ok)
+        CreateDirectoryW(dir, NULL);
+    return ok;
+}
+
+static BOOL AppFile(PCWSTR name, PWSTR path, size_t cch)
+{
+    WCHAR dir[MAX_PATH];
+
+    return AppDir(dir, MAX_PATH) && SUCCEEDED(StringCchPrintfW(path, cch, L"%s\\%s", dir, name));
+}
+
+static int HisRead(WCHAR list[HIS_MAX][MAX_PATH])
+{
+    WCHAR ini[MAX_PATH], key[16];
+    int i, n = 0;
+
+    if (!AppFile(L"history.ini", ini, MAX_PATH))
+        return 0;
+    for (i = 0; i < HIS_MAX; i++) {
+        StringCchPrintfW(key, 16, L"FILE%d", i + 1);
+        if (GetPrivateProfileStringW(L"HIS_LIST", key, L"", list[n], MAX_PATH, ini) && list[n][0])
+            n++;
+    }
+    return n;
+}
+
+static void HisWrite(WCHAR list[HIS_MAX][MAX_PATH], int n)
+{
+    WCHAR ini[MAX_PATH], key[16];
+    int i;
+
+    if (!AppFile(L"history.ini", ini, MAX_PATH))
+        return;
+    WritePrivateProfileStringW(L"HIS_LIST", NULL, NULL, ini);
+    for (i = 0; i < n && i < HIS_MAX; i++) {
+        StringCchPrintfW(key, 16, L"FILE%d", i + 1);
+        WritePrivateProfileStringW(L"HIS_LIST", key, list[i], ini);
+    }
+}
+
+/* path to the top of the history (add = TRUE), or out of it */
+static void HisUpdate(PCWSTR path, BOOL add)
+{
+    WCHAR list[HIS_MAX][MAX_PATH], out[HIS_MAX][MAX_PATH];
+    int i, n = HisRead(list), m = 0;
+
+    if (add)
+        StringCchCopyW(out[m++], MAX_PATH, path);
+    for (i = 0; i < n && m < HIS_MAX; i++)
+        if (_wcsicmp(list[i], path))
+            StringCchCopyW(out[m++], MAX_PATH, list[i]);
+    HisWrite(out, m);
+}
+
+static void HisFill(HWND hDlg)
+{
+    WCHAR list[HIS_MAX][MAX_PATH];
+    int i, n = HisRead(list);
+    PCWSTR name;
+
+    SendDlgItemMessageW(hDlg, IDC_FILE_HISTORY, LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < n; i++) {
+        name = wcsrchr(list[i], L'\\');
+        SendDlgItemMessageW(hDlg, IDC_FILE_HISTORY, LB_ADDSTRING, 0, (LPARAM)(name ? name + 1 : list[i]));
+    }
+    EnableWindow(GetDlgItem(hDlg, IDC_FILE_DELETE), FALSE);
+}
+
+static BOOL HisSelected(HWND hDlg, PWSTR path)
+{
+    WCHAR list[HIS_MAX][MAX_PATH];
+    int n = HisRead(list), k = (int)SendDlgItemMessageW(hDlg, IDC_FILE_HISTORY, LB_GETCURSEL, 0, 0);
+
+    if (k < 0 || k >= n)
+        return FALSE;
+    StringCchCopyW(path, MAX_PATH, list[k]);
+    return TRUE;
+}
+
+/* Settings s go into the dialog, as if typed on the tabs (colours aren't tree items). */
+static void ApplySettings(PMTAB t, HWND hDlg, const MSET *s)
+{
+    int k;
+
+    MercUISetSource(t->pPI, FALSE);
+    MercUIPut(t->pPI, s);
+    for (k = 0; k < MERC_PEN_COUNT; k++)
+        MercUISetPenColour(t->pPI, k, s->Pen[k].R, s->Pen[k].G, s->Pen[k].B);
+    PageLoad(t, hDlg);
+}
+
+static void FileLoad(PMTAB t, HWND hDlg, PCWSTR path)
+{
+    WCHAR notes[3000], msg[3400];
+    MSET s;
+    int n;
+
+    MercUIGet(t->pPI, &s);                  /* the file's settings over the current ones */
+    n = MercFileRead(path, &s, notes, COUNTOF(notes));
+    if (n < 0) {
+        StringCchPrintfW(msg, COUNTOF(msg), n == -1 ? L"Can't find %s." : L"%s isn't a settings (.MER) file.", path);
+        MessageBoxW(hDlg, msg, L"Load", MB_OK | MB_ICONWARNING);
+        if (n == -1)
+            HisUpdate(path, FALSE);
+        HisFill(hDlg);
+        return;
+    }
+    ApplySettings(t, hDlg, &s);
+    HisUpdate(path, TRUE);
+    HisFill(hDlg);
+    if (n > 0) {
+        StringCchPrintfW(msg, COUNTOF(msg), L"Loaded %s.\r\n\r\nNot applied (this driver doesn't do these yet):\r\n%s",
+                         path, notes);
+        MessageBoxW(hDlg, msg, L"Load", MB_OK | MB_ICONINFORMATION);
+    }
+}
+
+static BOOL FileName(HWND hDlg, PWSTR path, BOOL save)
+{
+    OPENFILENAMEW ofn;
+    WCHAR list[HIS_MAX][MAX_PATH], dir[MAX_PATH], *p;
+
+    dir[0] = 0;
+    if (HisRead(list)) {                    /* start where the last file was */
+        StringCchCopyW(dir, MAX_PATH, list[0]);
+        if ((p = wcsrchr(dir, L'\\')) != NULL)
+            *p = 0;
+    }
+    if (!save)
+        path[0] = 0;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize     = sizeof(ofn);
+    ofn.hwndOwner       = hDlg;
+    ofn.lpstrFilter     = L"Parameter Files (*.MER)\0*.MER\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFile       = path;
+    ofn.nMaxFile        = MAX_PATH;
+    ofn.lpstrInitialDir = dir[0] ? dir : NULL;
+    ofn.lpstrDefExt     = L"MER";
+    if (save) {
+        ofn.lpstrTitle = L"Save File";
+        ofn.Flags      = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+        return GetSaveFileNameW(&ofn);
+    }
+    ofn.lpstrTitle = L"Open File";
+    ofn.Flags      = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+    return GetOpenFileNameW(&ofn);
+}
+
+/* The page for the file: the job's paper, or the bed. */
+static void FieldSize(PMTAB t, int *fx, int *fy)
+{
+    const DEVMODEW *dm = &(t->pPI->PlotDM.dm);
+
+    *fx = 635000;
+    *fy = 458000;
+    if ((dm->dmFields & DM_PAPERWIDTH) && (dm->dmFields & DM_PAPERLENGTH) && dm->dmPaperWidth > 0 && dm->dmPaperLength > 0) {
+        *fx = dm->dmPaperWidth * 100;       /* 0.1 mm -> 0.001 mm */
+        *fy = dm->dmPaperLength * 100;
+    }
+}
+
+static void FileCommand(PMTAB t, HWND hDlg, int id, int code)
+{
+    WCHAR path[MAX_PATH], msg[600];
+    MSET s;
+    int fx, fy;
+
+    switch (id) {
+    case IDC_FILE_SAVE:
+        if (code != BN_CLICKED)
+            return;
+        path[0] = 0;
+        if (!FileName(hDlg, path, TRUE))
+            return;
+        MercUIGet(t->pPI, &s);
+        FieldSize(t, &fx, &fy);
+        if (!MercFileWrite(path, &s, fx, fy)) {
+            StringCchPrintfW(msg, COUNTOF(msg), L"Can't write %s (error %lu).", path, GetLastError());
+            MessageBoxW(hDlg, msg, L"Save", MB_OK | MB_ICONWARNING);
+            return;
+        }
+        HisUpdate(path, TRUE);
+        HisFill(hDlg);
+        return;
+    case IDC_FILE_LOAD:
+        if (code == BN_CLICKED && FileName(hDlg, path, FALSE))
+            FileLoad(t, hDlg, path);
+        return;
+    case IDC_FILE_HISTORY:
+        if (code == LBN_SELCHANGE)
+            EnableWindow(GetDlgItem(hDlg, IDC_FILE_DELETE),
+                         SendDlgItemMessageW(hDlg, IDC_FILE_HISTORY, LB_GETCURSEL, 0, 0) >= 0);
+        else if (code == LBN_DBLCLK && HisSelected(hDlg, path))
+            FileLoad(t, hDlg, path);
+        return;
+    case IDC_FILE_DELETE:
+        /* as GL358: takes the file off the list; the file itself stays */
+        if (code == BN_CLICKED && HisSelected(hDlg, path)) {
+            HisUpdate(path, FALSE);
+            HisFill(hDlg);
+        }
+        return;
+    case IDC_FILE_SAVEDEF:
+        if (code != BN_CLICKED || !AppFile(L"Default.MER", path, MAX_PATH))
+            return;
+        MercUIGet(t->pPI, &s);
+        FieldSize(t, &fx, &fy);
+        if (MercFileWrite(path, &s, fx, fy))
+            MessageBoxW(hDlg, L"These settings are now the default: Original loads them.", L"Save To Default",
+                        MB_OK | MB_ICONINFORMATION);
+        else {
+            StringCchPrintfW(msg, COUNTOF(msg), L"Can't write %s (error %lu).", path, GetLastError());
+            MessageBoxW(hDlg, msg, L"Save To Default", MB_OK | MB_ICONWARNING);
+        }
+        return;
+    case IDC_FILE_ORIGINAL:
+        if (code != BN_CLICKED)
+            return;
+        if (AppFile(L"Default.MER", path, MAX_PATH) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
+            if (MessageBoxW(hDlg, L"Load the default settings (saved with Save To Default)?", L"Original",
+                            MB_YESNO | MB_ICONQUESTION) != IDYES)
+                return;
+            MercUIGet(t->pPI, &s);
+            MercFileRead(path, &s, NULL, 0);
+        } else {
+            if (MessageBoxW(hDlg, L"Load the driver's original settings?", L"Original",
+                            MB_YESNO | MB_ICONQUESTION) != IDYES)
+                return;
+            MercLoadSettings(&s, hPlotUIModule);
+        }
+        ApplySettings(t, hDlg, &s);
+        return;
+    }
+}
 
 /* ---------------------------------------------------------------- Pen Setting */
 

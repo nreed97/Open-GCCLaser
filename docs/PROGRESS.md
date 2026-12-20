@@ -306,6 +306,19 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
   in-process.
 - Confirmed on the laptop: settings changed in CorelDRAW 12's Properties stick.
 
+### Settings files (.MER), GL358's File Function (Dec 20, driver 0.3.0.35)
+
+- GL358's Option Setting tab saves and loads parameter files (`*.MER`, an ini). Their layout comes
+  from GL358_MERUI.dll's writer (0x412883) and reader (0x412131); GL358 stores the contrast bar
+  value (−50 … +50, clamped at 0x409bee) in the file, not the −255 … 255 setting.
+- `src/lib/mercfile.c` reads and writes them; the Option tab has Save, Load, Original, Save To
+  Default, Delete and History Files, as GL358. Unsupported settings in a file are listed when it
+  loads. History and the default file live in `%APPDATA%\Open-GCCLaser`.
+- Three of the user's GL358 files (3.58 and 3.44) load and round-trip (`tools/mertest`); the only
+  differences from GL358's own are settings we don't have. `uitest file X.MER` loads one through the
+  history list in the real dialog, checks the Pen tab and the returned devmode, and Save To Default
+  writes GL358's rotary field (440 × π·d). The Save/Load file dialogs themselves weren't driven.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

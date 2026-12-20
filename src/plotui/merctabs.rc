@@ -23,10 +23,16 @@ BEGIN
     LTEXT           "(0 = Auto)", -1, 106, 94, 44, 8
     AUTOCHECKBOX    "Mirror", IDC_MIRROR, 14, 116, 130, 10, WS_GROUP | WS_TABSTOP
     AUTOCHECKBOX    "Use Acceleration Area", IDC_RUNWAY, 14, 130, 130, 10
-    GROUPBOX        "Settings", -1, 158, 7, 145, 186
-    LTEXT           "Settings from :", -1, 165, 20, 132, 8
-    COMBOBOX        IDC_SOURCE, 165, 31, 132, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_GROUP
-    LTEXT           "These tabs and the Advanced tab change the same settings.\n\nThe Advanced tab also has the paper size, the threshold level, the machine origin and the shoulder curve as numbers.\n\nOK saves the settings as this printer's default, also from a program's Print dialog, and every job uses them.", -1, 165, 52, 132, 110
+    GROUPBOX        "File Function", -1, 158, 7, 145, 186
+    PUSHBUTTON      "Save", IDC_FILE_SAVE, 165, 19, 132, 14, WS_GROUP | WS_TABSTOP
+    PUSHBUTTON      "Load", IDC_FILE_LOAD, 165, 35, 132, 14, WS_TABSTOP
+    PUSHBUTTON      "Original", IDC_FILE_ORIGINAL, 165, 51, 132, 14, WS_TABSTOP
+    PUSHBUTTON      "Save To Default", IDC_FILE_SAVEDEF, 165, 67, 132, 14, WS_TABSTOP
+    PUSHBUTTON      "Delete", IDC_FILE_DELETE, 165, 83, 132, 14, WS_TABSTOP
+    LTEXT           "History Files :", -1, 165, 102, 132, 8
+    LISTBOX         IDC_FILE_HISTORY, 165, 112, 132, 44, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    LTEXT           "Settings from :", -1, 165, 161, 132, 8
+    COMBOBOX        IDC_SOURCE, 165, 171, 132, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_GROUP
 END
 
 IDD_MERC_PEN DIALOGEX 0, 0, 310, 200
