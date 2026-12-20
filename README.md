@@ -92,6 +92,7 @@ need a USB-to-parallel cable, and not every cable can drive the Mercury.
 | Cable | Chip | Result |
 |---|---|---|
 | UGREEN 10 ft USB to Parallel CN36 IEEE1284 | Prolific PL2305 (`VID_067B&PID_2305`) | **Does not work.** Windows 11 sees it (port `USB002`, "No Printer Attached"), but every job stops after 256 bytes and the laser never reacts. |
+| USB-to-serial adapter + null modem cable, to the Mercury's **serial** port | Prolific PL2303, "USB-Serial Controller D" (`VID_067B&PID_2303`) | **Works** (57600 8N1, RTS/CTS); CorelDRAW jobs run through the print queue. |
 
 No working USB-to-parallel cable is confirmed yet (the serial port below does work); we know of someone who got the Mercury going over USB, so one
 exists. We'll list its model here once we have it.
@@ -118,7 +119,7 @@ Transmission"), through a null modem cable; a laptop needs a USB-to-serial adapt
 menu sets the speed (9600, 19200, 38400 or 57600 baud; factory 57600) and 8 bits with no or even
 parity (factory: no parity).
 
-**Confirmed working (2026-12-20):** Windows 11 laptop → USB-to-serial adapter → null modem cable →
+**Confirmed working (2026-12-20):** Windows 11 laptop → USB-to-serial adapter (Prolific PL2303, `VID_067B&PID_2303`) → null modem cable →
 the Mercury's serial port, at **57600 baud, 8 bits, no parity, RTS/CTS flow control** (the installer's
 default, `57600,n,8,1,p`). The laser drives CTS and DSR (both drop when it is switched off) and took
 a whole job from `lptdiag comsend`. A CorelDRAW print through "Open-GCCLaser Mercury (laser)" on
