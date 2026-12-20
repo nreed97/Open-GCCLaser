@@ -62,7 +62,8 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
      `install.cmd` (it asks for administrator rights). It adds "Open-GCCLaser Mercury (file)" (asks
      for a file name when you print) and, if you pick a port from its list, "Open-GCCLaser Mercury
      (laser)". A USB-to-parallel cable shows up as `USB001` (`USB002`, …) once Windows has set it up
-     as a USB printer port. Running it again updates the driver and keeps the printers. Undo with
+     as a USB printer port (not every cable works: see
+     [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables)). Running it again updates the driver and keeps the printers. Undo with
      `uninstall.cmd`.
    - **Developer machine:** `install\make-package.ps1`, then `install\install-test.ps1` as
      administrator, adds printers that write files under `build\x64\` (undo: `install\uninstall-test.ps1`).
@@ -82,6 +83,37 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
    driver folder is still used when "Settings from" says so.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
+
+## Connecting the laser (USB-to-parallel cables)
+
+The Mercury only has a parallel (Centronics CN36) port. A PC with a real LPT port works. Most laptops
+need a USB-to-parallel cable, and not every cable can drive the Mercury.
+
+| Cable | Chip | Result |
+|---|---|---|
+| UGREEN 10 ft USB to Parallel CN36 IEEE1284 | Prolific PL2305 (`VID_067B&PID_2305`) | **Does not work.** Windows 11 sees it (port `USB002`, "No Printer Attached"), but every job stops after 256 bytes and the laser never reacts. |
+
+No working cable is confirmed yet; we know of someone who got the Mercury going over USB, so one
+exists. We'll list its model here once we have it.
+
+The driver itself is fine on Windows 11: the laptop's print-to-file output is byte for byte the same
+as GL358's. The failure is the cable's handshake with the laser, not the job data.
+
+**Testing a cable** with `tools\lptdiag.exe` (in the Windows 10/11 zip). Laser on, at its ready
+screen, scrap loaded, low power:
+
+1. `lptdiag` lists the USB printer cables, the device ID (the Mercury sends none, which is normal)
+   and the status lines (Paper Empty, Select, Fault).
+2. `lptdiag watch 30` prints status changes while you switch the laser off and on; this shows the
+   cable reads the laser's lines.
+3. `lptdiag send C:\path\job.prn [n]` writes a job file straight to cable `n`, bypassing the print
+   queue. "Sent all N bytes" with the panel reacting means the cable works; "STALLED: the cable took
+   256 of N bytes" means it doesn't (the PL2305 above).
+4. `lptdiag reset [n]` soft-resets the cable.
+
+If a cable works, point "Open-GCCLaser Mercury (laser)" at its port (Printer properties > Ports).
+If none does, a network print server with a parallel port or a desktop with a PCIe parallel card
+are the fallbacks (untested).
 
 ## What we know about the protocol
 
@@ -133,6 +165,7 @@ known traps.
 | `tools/gditest/greystep.py OURS.prn [GL358.prn]` | Measure the dither level of each square of a grey-step print. |
 | `tools/gditest/greystep.svg` | The grey-step design for printing from CorelDRAW. |
 | `build\x64\release\uitest.exe "<printer>" set\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default, check they show after a reopen, put the old default back. |
+| `tools/lptdiag/lptdiag.c` → `lptdiag.exe [watch\|send FILE\|reset]` | Test a USB-to-parallel cable: device ID, status lines, raw send with stall detection. See [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables). |
 | `tools/re/funcmap.py`, `xref.py`, `dialogs.py`, `screens.py` | Read GL358's DLLs: function map, cross-references, dialogs, dither tables. |
 
 ## Documentation
