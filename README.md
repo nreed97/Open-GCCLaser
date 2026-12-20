@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.31**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.32**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.

@@ -7,6 +7,10 @@
  *                                default goes to uitest-saved.dm
  *   uitest "<printer>" check     open the dialog with the default devmode and print what the tabs show
  *   uitest "<printer>" restore   put uitest-saved.dm back as the user's default
+ *   uitest "<printer>" app       as set, but the Advanced tab is never opened (a program's print
+ *                                dialog > Properties, e.g. CorelDRAW)
+ * The 32-bit build tests what a 32-bit program (CorelDRAW 12) gets on 64-bit Windows: the dialog
+ * then runs in splwow64.exe, so app/check start the 64-bit uitest next to it ("drive") to work it.
  *   uitest "<printer>" prefs     the same changes through Printing Preferences itself (printui.dll,
  *                                as from Settings > Printers), on the tabs only - the Advanced tab is
  *                                never opened - then OK; printui saves the default. Then run "check".
@@ -23,17 +27,26 @@
 #include "mercset.h"
 
 static const wchar_t *Printer;
-static int Mode;                            /* 0 set, 1 check, 2 restore, 3 prefs */
+static int Mode;                            /* 0 set, 1 check, 2 restore, 3 prefs, 4 app */
 static int Failures;
+
+static int     Drive;                      /* this process works a dialog in another (splwow64) */
+static DWORD   SheetPid;
+static HANDLE  RProc;                       /* that process, and a buffer in it for list/tab calls */
+static BYTE   *RMem;
 
 static BOOL CALLBACK FindSheet(HWND h, LPARAM lp)
 {
     DWORD pid;
-    wchar_t cls[64];
+    wchar_t cls[64], title[256];
 
     GetWindowThreadProcessId(h, &pid);
-    if (pid == GetCurrentProcessId() && IsWindowVisible(h) && GetClassNameW(h, cls, 64) &&
+    title[0] = 0;
+    GetWindowTextW(h, title, 256);
+    if ((Drive ? !wcsncmp(title, Printer, wcslen(Printer)) : pid == GetCurrentProcessId()) &&
+        IsWindowVisible(h) && GetClassNameW(h, cls, 64) &&
         !wcscmp(cls, L"#32770") && FindWindowExW(h, NULL, L"SysTabControl32", NULL)) {
+        SheetPid = pid;
         *(HWND *)lp = h;
         return FALSE;
     }
@@ -75,15 +88,50 @@ static void Track(HWND page, int id, int v)
     SendMessageW(page, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, v), (LPARAM)t);
 }
 
+/* Messages that carry a pointer, sent to a control in another process: the struct goes through a
+   buffer in that process (both 64-bit here; Drive is only used by the 64-bit build). */
+static LRESULT RSend(HWND h, UINT msg, WPARAM wp, void *st, size_t cb, wchar_t *text, int cch, void **pText)
+{
+    LRESULT r;
+    SIZE_T n;
+
+    if (!Drive) {
+        if (pText) *pText = text;
+        return SendMessageW(h, msg, wp, (LPARAM)st);
+    }
+    if (pText) *pText = RMem + 1024;
+    WriteProcessMemory(RProc, RMem, st, cb, &n);
+    r = SendMessageW(h, msg, wp, (LPARAM)RMem);
+    if (text) {
+        ReadProcessMemory(RProc, RMem + 1024, text, cch * sizeof(wchar_t), &n);
+        text[cch - 1] = 0;
+    }
+    return r;
+}
+
+static void SetState(HWND list, int k, UINT state, UINT mask)
+{
+    LVITEMW it = { 0 };
+    it.state = state; it.stateMask = mask;
+    RSend(list, LVM_SETITEMSTATE, (WPARAM)k, &it, sizeof(it), NULL, 0, NULL);
+}
+
 static void SelectPen(HWND list, int k)
 {
-    ListView_SetItemState(list, -1, 0, LVIS_SELECTED);
-    ListView_SetItemState(list, k, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    SetState(list, -1, 0, LVIS_SELECTED);
+    SetState(list, k, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
 }
 
 static void Row(HWND list, int k, int col, wchar_t *buf)
 {
-    ListView_GetItemText(list, k, col, buf, 64);
+    LVITEMW it = { 0 };
+    void *pt;
+
+    it.iSubItem = col; it.cchTextMax = 64;
+    if (!Drive) { it.pszText = buf; SendMessageW(list, LVM_GETITEMTEXTW, (WPARAM)k, (LPARAM)&it); return; }
+    RSend(list, LVM_GETITEMTEXTW, (WPARAM)k, &it, 0, NULL, 0, &pt);
+    it.pszText = (LPWSTR)pt;
+    RSend(list, LVM_GETITEMTEXTW, (WPARAM)k, &it, sizeof(it), buf, 64, NULL);
 }
 
 /* Dump tree lines that contain s (the Advanced tab). */
@@ -109,7 +157,7 @@ static BOOL CALLBACK FindColour(HWND h, LPARAM lp)
     DWORD pid;
 
     GetWindowThreadProcessId(h, &pid);
-    if (pid == GetCurrentProcessId() && IsWindowVisible(h) && GetDlgItem(h, 706) && GetDlgItem(h, 708)) {
+    if (pid == (Drive ? SheetPid : GetCurrentProcessId()) && IsWindowVisible(h) && GetDlgItem(h, 706) && GetDlgItem(h, 708)) {
         *(HWND *)lp = h;
         return FALSE;
     }
@@ -159,17 +207,32 @@ static DWORD WINAPI Driver(LPVOID unused)
         return 0;
     }
     Sleep(500);
+    if (Drive) {
+        RProc = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, SheetPid);
+        RMem = RProc ? (BYTE *)VirtualAllocEx(RProc, NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) : NULL;
+        if (!RMem) {
+            wprintf(L"can't reach the dialog's process %lu (error %lu)\n", SheetPid, GetLastError());
+            Failures++;
+            return 0;
+        }
+        wprintf(L"dialog is in process %lu\n", SheetPid);
+    }
     tab = PropSheet_GetTabControl(sheet);
     wprintf(L"tabs:");
     for (i = 0; i < TabCtrl_GetItemCount(tab); i++) {
+        void *pt;
         ZeroMemory(&ti, sizeof(ti));
         ti.mask = TCIF_TEXT; ti.pszText = buf; ti.cchTextMax = 64;
-        TabCtrl_GetItem(tab, i, &ti);
+        if (Drive) {
+            RSend(tab, TCM_GETITEMW, i, &ti, 0, NULL, 0, &pt);
+            ti.pszText = (LPWSTR)pt;
+        }
+        RSend(tab, TCM_GETITEMW, i, &ti, sizeof(ti), Drive ? buf : NULL, 64, NULL);
         wprintf(L" [%s]", buf);
     }
     wprintf(L"\n");
 
-    if (Mode == 0 || Mode == 3) {
+    if (Mode == 0 || Mode == 3 || Mode == 4) {
         pg = Page(sheet, 0);                                    /* Option Setting */
         Combo(pg, 3103, 1);                                     /* DPI 250 */
         if (IsDlgButtonChecked(pg, 3106) != BST_CHECKED) {      /* Mirror on */
@@ -185,7 +248,7 @@ static DWORD WINAPI Driver(LPVOID unused)
         Track(pg, 3203, 0);
         GetDlgItemTextW(pg, 3204, buf, 64); Expect(L"power label at 0", buf, L"0 = OFF");
         SelectPen(list, 0);                                     /* pens 1-2: Ramp off */
-        ListView_SetItemState(list, 1, LVIS_SELECTED, LVIS_SELECTED);
+        SetState(list, 1, LVIS_SELECTED, LVIS_SELECTED);
         Expect(L"Ramp box for pens 1-2", IsDlgButtonChecked(pg, 3207) == BST_CHECKED ? L"on" : L"not on", L"on");
         Click(pg, 3207);
         Row(list, 0, 6, buf); Expect(L"pen 1 ramp in list", buf, L"-");
@@ -196,7 +259,7 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
-        pg = Mode == 3 ? NULL : Page(sheet, 6);                 /* Advanced (tree); not in prefs */
+        pg = Mode >= 3 ? NULL : Page(sheet, 6);                 /* Advanced (tree); not in prefs */
         if (!pg)
             wprintf(L"  (Advanced tab not opened)\n");
         else if ((tv = FindWindowExW(pg, NULL, L"SysTreeView32", NULL)) != NULL) {
@@ -254,11 +317,18 @@ int wmain(int argc, wchar_t **argv)
     MSET *s;
 
     if (argc < 3) {
-        fwprintf(stderr, L"usage: uitest \"<printer>\" set|check|restore|prefs\n");
+        fwprintf(stderr, L"usage: uitest \"<printer>\" set|app|prefs|check|restore\n");
         return 2;
     }
     Printer = argv[1];
-    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : !_wcsicmp(argv[2], L"prefs") ? 3 : 0;
+    if (argc >= 4 && !_wcsicmp(argv[2], L"drive")) {     /* 64-bit helper for the 32-bit build */
+        Drive = 1;
+        Mode = !_wcsicmp(argv[3], L"check") ? 1 : 4;
+        Driver(NULL);
+        if (RMem) VirtualFreeEx(RProc, RMem, 0, MEM_RELEASE);
+        return Failures;
+    }
+    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : !_wcsicmp(argv[2], L"prefs") ? 3 : !_wcsicmp(argv[2], L"app") ? 4 : 0;
     if (!OpenPrinterW((LPWSTR)Printer, &h, &pd)) {
         wprintf(L"OpenPrinter failed %lu\n", GetLastError());
         return 1;
@@ -278,7 +348,7 @@ int wmain(int argc, wchar_t **argv)
         return !r;
     }
     DocumentPropertiesW(NULL, h, (LPWSTR)Printer, in, NULL, DM_OUT_BUFFER);
-    if (Mode == 0 && (f = _wfopen(L"uitest-saved.dm", L"wb")) != NULL) {
+    if ((Mode == 0 || Mode == 4) && (f = _wfopen(L"uitest-saved.dm", L"wb")) != NULL) {
         fwrite(in, 1, n, f);
         fclose(f);
     }
@@ -307,11 +377,44 @@ int wmain(int argc, wchar_t **argv)
             wprintf(L"prefs closed with OK; now run: uitest \"%s\" check\n", Printer);
         return Failures != 0;
     }
+#ifndef _WIN64
+    {
+        BOOL wow = FALSE;
+        IsWow64Process(GetCurrentProcess(), &wow);
+        if (wow && (Mode == 1 || Mode == 4)) {
+            /* the dialog will be in splwow64: the 64-bit uitest beside build\x86 works it */
+            wchar_t exe[MAX_PATH], cmd[1024], *e;
+            STARTUPINFOW si = { sizeof(si) };
+            PROCESS_INFORMATION pi;
+            DWORD code = 1;
+
+            GetModuleFileNameW(NULL, exe, MAX_PATH);
+            if ((e = wcsstr(exe, L"\\x86\\")) != NULL)
+                memcpy(e, L"\\x64\\", 5 * sizeof(wchar_t));
+            swprintf(cmd, 1024, L"\"%s\" \"%s\" drive %s", exe, Printer, Mode == 1 ? L"check" : L"app");
+            wprintf(L"32-bit caller: the dialog runs in splwow64; driving it with %s\n", exe);
+            fflush(stdout);
+            if (!CreateProcessW(exe, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {   /* shares our console/pipe */
+                wprintf(L"can't start the 64-bit uitest (error %lu)\n", GetLastError());
+                return 1;
+            }
+            r = DocumentPropertiesW(NULL, h, (LPWSTR)Printer, out, in, DM_IN_BUFFER | DM_OUT_BUFFER | DM_IN_PROMPT);
+            WaitForSingleObject(pi.hProcess, 30000);
+            GetExitCodeProcess(pi.hProcess, &code);
+            Failures += (int)code;
+            CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+            goto done;
+        }
+    }
+#endif
     th = CreateThread(NULL, 0, Driver, NULL, 0, NULL);
     r = DocumentPropertiesW(NULL, h, (LPWSTR)Printer, out, in, DM_IN_BUFFER | DM_OUT_BUFFER | DM_IN_PROMPT);
     WaitForSingleObject(th, 10000);
+#ifndef _WIN64
+done:
+#endif
     wprintf(L"dialog returned %ld (%s)\n", r, r == IDOK ? L"OK" : L"Cancel");
-    if (Mode == 0) {
+    if (Mode == 0 || Mode == 4) {
         if (r != IDOK || !(s = FindMerc(out))) {
             wprintf(L"no Mercury settings in the returned devmode\n");
             return 1;

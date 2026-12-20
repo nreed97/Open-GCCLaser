@@ -13,6 +13,8 @@
 #pragma hdrstop
 
 #include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
 #include "mercui.h"
 
 extern HMODULE  hPlotUIModule;
@@ -563,4 +565,57 @@ VOID MercUISave(PPRINTERINFO pPI)
     m->Magic = MERCDM_MAGIC;
     m->Size  = sizeof(MSET);
     m->S     = s;
+}
+
+
+/* Opt-in trace of the dialog's life, for programs whose settings don't stick: writes only if
+   %TEMP%\ogl-ui.log exists (the dialog runs as the user, often in splwow64 for 32-bit programs). */
+VOID MercUITrace(const char *fmt, ...)
+{
+    char buf[600];
+    WCHAR path[MAX_PATH], exe[MAX_PATH], *b;
+    va_list ap;
+    HANDLE h;
+    DWORD n;
+    int len;
+
+    if (!GetTempPathW(MAX_PATH - 16, path))
+        return;
+    wcscat_s(path, MAX_PATH, L"ogl-ui.log");
+    h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    exe[0] = 0;
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    b = wcsrchr(exe, L'\\');
+    len = _snprintf_s(buf, sizeof(buf), _TRUNCATE, "[%lu %ls %lu] ", GetCurrentProcessId(), b ? b + 1 : exe, GetTickCount());
+    if (len < 0) len = 0;
+    va_start(ap, fmt);
+    _vsnprintf_s(buf + len, sizeof(buf) - len - 2, _TRUNCATE, fmt, ap);
+    va_end(ap);
+    strcat_s(buf, sizeof(buf), "\r\n");
+    WriteFile(h, buf, (DWORD)strlen(buf), &n, NULL);
+    CloseHandle(h);
+}
+
+/* "merc=ok pen1 34%/12.3" for a devmode, for the trace */
+const char *MercUIDmInfo(const VOID *pv, char *buf, size_t cb)
+{
+    const DEVMODEW *dm = (const DEVMODEW *)pv;
+    const MERCDM *m;
+    size_t off = offsetof(PLOTDEVMODE, merc) - sizeof(DEVMODEW);
+
+    if (!dm)
+        return "null";
+    if (dm->dmDriverExtra < off + sizeof(MERCDM)) {
+        _snprintf_s(buf, cb, _TRUNCATE, "size %u extra %u (no room for merc)", dm->dmSize, dm->dmDriverExtra);
+        return buf;
+    }
+    m = (const MERCDM *)((const BYTE *)dm + dm->dmSize + off);
+    if (m->Magic != MERCDM_MAGIC || m->Size != sizeof(MSET))
+        _snprintf_s(buf, cb, _TRUNCATE, "size %u extra %u merc=none(ini)", dm->dmSize, dm->dmDriverExtra);
+    else
+        _snprintf_s(buf, cb, _TRUNCATE, "size %u extra %u merc=ok pen1 power %d speed %d", dm->dmSize, dm->dmDriverExtra,
+                    m->S.Pen[0].Power, m->S.Pen[0].Speed);
+    return buf;
 }

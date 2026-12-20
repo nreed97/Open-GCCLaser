@@ -828,6 +828,8 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, FALSE);
             return TRUE;
         case PSN_APPLY:
+            MercUITrace("tab %d PSN_APPLY: permission %d pPlotDMOut %s", t->Page,
+                        (t->pPI->Flags & PIF_UPDATE_PERMISSION) != 0, t->pPI->pPlotDMOut ? "yes" : "NULL");
             /* Save here, as DPCallBack's APPLYNOW does: the Advanced (tree) page only applies once
                it has been opened, and only its result used to reach the caller. */
             if ((t->pPI->Flags & PIF_UPDATE_PERMISSION) && t->pPI->pPlotDMOut) {
@@ -841,9 +843,15 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
                    Result through the PROPSHEETUI_INFO pointer from INIT, which doesn't last, so
                    changes only stuck once the tree had applied. */
                 t->pPI->MercApplied = TRUE;
-                if (t->pPI->pfnCPS && t->pPI->hCPSUI)
-                    t->pPI->pfnCPS(t->pPI->hCPS, CPSFUNC_SET_RESULT,
-                                   (LPARAM)t->pPI->hCPSUI, (LPARAM)CPSUI_OK);
+                {
+                    char b1[96];
+                    LONG_PTR r = -99;
+                    if (t->pPI->pfnCPS && t->pPI->hCPSUI)
+                        r = t->pPI->pfnCPS(t->pPI->hCPS, CPSFUNC_SET_RESULT,
+                                           (LPARAM)t->pPI->hCPSUI, (LPARAM)CPSUI_OK);
+                    MercUITrace("tab PSN_APPLY: SET_RESULT returned %ld, out: %s", (long)r,
+                                MercUIDmInfo(t->pPI->pPlotDMOut, b1, sizeof(b1)));
+                }
             }
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, PSNRET_NOERROR);
             return TRUE;

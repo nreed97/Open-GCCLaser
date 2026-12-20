@@ -514,6 +514,10 @@ Revision History:
             // Save the result and also set the result to the caller.
             //
 
+            MercUITrace("SET_RESULT: ours %d result %ld MercApplied %d",
+                        pPI->hCPSUI == ((PSETRESULT_INFO)lParam)->hSetResult,
+                        (long)((PSETRESULT_INFO)lParam)->Result, pPI->MercApplied);
+
             if (pPI->hCPSUI == ((PSETRESULT_INFO)lParam)->hSetResult) {
 
                 //
@@ -533,6 +537,8 @@ Revision History:
             break;
 
         case PROPSHEETUI_REASON_DESTROY:
+
+            MercUITrace("DESTROY: Result %ld", (long)pPSUIInfo->Result);
 
             UnMapPrinter(pPI);
             pPSUIInfo->UserData = 0;

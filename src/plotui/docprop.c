@@ -620,6 +620,10 @@ Revision History:
 
             pCPSUICBParam->Result = CPSUI_OK;
             Action                = CPSUICB_ACTION_ITEMS_APPLIED;
+            {
+                char b1[96];
+                MercUITrace("tree APPLYNOW: out: %s", MercUIDmInfo(pPI->pPlotDMOut, b1, sizeof(b1)));
+            }
         }
     }
 
@@ -839,6 +843,12 @@ Revision History:
             // directly from the spooler and lParam is the pDPHdr
             //
 
+            {
+                char b1[96];
+                MercUITrace("DocProps (no UI) fMode 0x%lx in: %s", pDPHdr->fMode,
+                            MercUIDmInfo(pDPHdr->pdmIn, b1, sizeof(b1)));
+            }
+
             if ((pDPHdr->fMode == 0) || (pDPHdr->pdmOut == NULL)) {
 
                 Result = (pDPHdr->cbOut = sizeof(PLOTDEVMODE));
@@ -860,6 +870,10 @@ Revision History:
                     ConvertDevmodeOut((PDEVMODE)&(pPI->PlotDM),
                                       (PDEVMODE)pDPHdr->pdmIn,
                                       (PDEVMODE)pDPHdr->pdmOut);
+                    {
+                        char b1[96];
+                        MercUITrace("DocProps (no UI) out: %s", MercUIDmInfo(pDPHdr->pdmOut, b1, sizeof(b1)));
+                    }
 
                     Result = 1;
                     UnMapPrinter(pPI);
@@ -918,6 +932,13 @@ Revision History:
         //
         // The return value either IDOK or IDCANCEL
         //
+
+        {
+            char b1[96];
+            MercUITrace("DocProps dialog: fMode 0x%lx pdmOut %s permission %d in: %s", pDPHdr->fMode,
+                        pDPHdr->pdmOut ? "yes" : "NULL", (pPI->Flags & PIF_UPDATE_PERMISSION) != 0,
+                        MercUIDmInfo(pDPHdr->pdmIn, b1, sizeof(b1)));
+        }
 
         pPI->pCPSUI->Flags       = 0;
         pPI->pCPSUI->pfnCallBack = DPCallBack;
