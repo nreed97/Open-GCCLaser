@@ -20,6 +20,7 @@
 #include "merctabs.h"
 
 extern HMODULE  hPlotUIModule;
+VOID SaveDPOptItems(PPRINTERINFO pPI);                      /* docprop.c */
 
 DLGPAGE MercTreePage = {
     sizeof(DLGPAGE), 0, NULL, (LPTSTR)L"Advanced", IDI_CPSUI_EMPTY, { DP_STD_TREEVIEWPAGE }
@@ -732,7 +733,34 @@ static void PitchSpin(PMTAB t, HWND hDlg, LPNMUPDOWN ud)
     t->Loading--;
 }
 
+static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam);
+
+/* Any message that changes a setting lights the sheet's Apply button. */
 static INT_PTR CALLBACK MercTabProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    PMTAB t = (PMTAB)GetWindowLongPtr(hDlg, DWLP_USER);
+    UINT code = (msg == WM_NOTIFY && lParam) ? ((LPNMHDR)lParam)->code : 0;
+    BOOL watch = t && !t->Loading &&
+                 (msg == WM_COMMAND || msg == WM_HSCROLL ||
+                  code == UDN_DELTAPOS || code == NM_CLICK || code == NM_DBLCLK);
+    MSET before, after;
+    INT_PTR r;
+
+    if (watch) {
+        ZeroMemory(&before, sizeof(before));
+        MercUIGet(t->pPI, &before);
+    }
+    r = MercTabProcInner(hDlg, msg, wParam, lParam);
+    if (watch && (PMTAB)GetWindowLongPtr(hDlg, DWLP_USER) == t) {
+        ZeroMemory(&after, sizeof(after));
+        MercUIGet(t->pPI, &after);
+        if (memcmp(&before, &after, sizeof(MSET)))
+            PropSheet_Changed(GetParent(hDlg), hDlg);
+    }
+    return r;
+}
+
+static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     PMTAB t = (PMTAB)GetWindowLongPtr(hDlg, DWLP_USER);
     LPNMHDR nm;
@@ -799,10 +827,16 @@ static INT_PTR CALLBACK MercTabProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, FALSE);
             return TRUE;
         case PSN_APPLY:
-            /* CPSUI saves (DPCallBack APPLYNOW), even if the Advanced tab was never opened */
-            if (t->pPI->hCPSUI)
-                t->pfnComPropSheet(t->hComPropSheet, CPSFUNC_DO_APPLY_CPSUI, (LPARAM)t->pPI->hCPSUI,
-                                   ((LPPSHNOTIFY)lParam)->lParam ? APPLYCPSUI_OK_CANCEL_BUTTON : 0);
+            /* Save here, as DPCallBack's APPLYNOW does: the Advanced (tree) page only applies once
+               it has been opened, and only its result used to reach the caller. */
+            if ((t->pPI->Flags & PIF_UPDATE_PERMISSION) && t->pPI->pPlotDMOut) {
+                SaveDPOptItems(t->pPI);
+                ConvertDevmodeOut((PDEVMODE)&(t->pPI->PlotDM),
+                                  (PDEVMODE)t->pPI->pPlotDMIn,
+                                  (PDEVMODE)t->pPI->pPlotDMOut);
+                if (t->pPI->pPSUIInfo)
+                    t->pPI->pPSUIInfo->Result = CPSUI_OK;
+            }
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, PSNRET_NOERROR);
             return TRUE;
         case LVN_ITEMCHANGED:
@@ -854,6 +888,7 @@ VOID MercUIAddPages(PPRINTERINFO pPI, PPROPSHEETUI_INFO pPSUIInfo)
     UINT i;
 
     InitCommonControlsEx(&icc);
+    pPI->pPSUIInfo = pPSUIInfo;
     for (i = 0; i < COUNTOF(Pages); i++) {
         ZeroMemory(&psp, sizeof(psp));
         psp.dwSize      = sizeof(psp);

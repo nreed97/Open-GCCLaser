@@ -80,6 +80,7 @@ typedef struct _PRINTERINFO {
     PCOMPROPSHEETUI pCPSUI;         // pointer to COMPROPSHEETUI
     PPLOTDEVMODE    pPlotDMIn;      // input devmode
     PPLOTDEVMODE    pPlotDMOut;     // output devmode
+    PPROPSHEETUI_INFO pPSUIInfo;    // Open-GCCLaser: for the Mercury tabs' OK/Apply
     DWORD           dw64Align;      // QWORD alignment.
     DWORD           ExtraData;      // starting of extra data
     } PRINTERINFO, *PPRINTERINFO;

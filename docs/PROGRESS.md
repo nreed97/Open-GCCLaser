@@ -256,6 +256,13 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
   new colour is by code (the render DLL already matched colours from the devmode block); no print was
   made with that colour.
 
+### Tabs save on OK/Apply (Dec 19, driver 0.3.0.29)
+
+Reported on the Windows 11 laptop: a change on a tab (pen power) didn't stick and Apply stayed grey. The
+tabs never told the sheet a value changed, and on OK they left saving to the Advanced tree page, which
+only applies once it has been opened (and only its result reached the caller). Now a changed value
+lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
