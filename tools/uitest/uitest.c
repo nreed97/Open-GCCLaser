@@ -9,7 +9,8 @@
  *   uitest "<printer>" restore   put uitest-saved.dm back as the user's default
  *
  * Values set: Option: DPI 250, Mirror on. Pen: pen 1 speed 12.3 %, power 37 %. Raster: contrast +10
- * (setting 51). Pen 2 power 0 (shows OFF). Pens 1-2 Ramp off (a print gives RS65532).
+ * (setting 51). Pen 2 power 0 (shows OFF). Pens 1-2 Ramp off (a print gives RS65532). Pen 3 colour
+ * R10 G20 B30 through the Color... button.
  */
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -100,6 +101,43 @@ static void TreeLines(HWND tv, HTREEITEM it, const wchar_t *s, int *n)
     }
 }
 
+static BOOL CALLBACK FindColour(HWND h, LPARAM lp)
+{
+    DWORD pid;
+
+    GetWindowThreadProcessId(h, &pid);
+    if (pid == GetCurrentProcessId() && IsWindowVisible(h) && GetDlgItem(h, 706) && GetDlgItem(h, 708)) {
+        *(HWND *)lp = h;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/* Pen 3 -> R10 G20 B30 with the Color... button and the colour dialog's Red/Green/Blue boxes. */
+static void SetPen3Colour(HWND pg, HWND list)
+{
+    HWND cd = NULL;
+    int i;
+
+    SelectPen(list, 2);
+    PostMessageW(pg, WM_COMMAND, MAKEWPARAM(3210, BN_CLICKED), (LPARAM)GetDlgItem(pg, 3210));
+    for (i = 0; i < 50 && !cd; i++) {
+        Sleep(100);
+        EnumWindows(FindColour, (LPARAM)&cd);
+    }
+    if (!cd) {
+        wprintf(L"  no colour dialog\n");
+        Failures++;
+        return;
+    }
+    SetDlgItemInt(cd, 706, 10, FALSE);
+    SetDlgItemInt(cd, 707, 20, FALSE);
+    SetDlgItemInt(cd, 708, 30, FALSE);
+    Sleep(200);
+    PostMessageW(cd, WM_COMMAND, IDOK, 0);
+    Sleep(500);
+}
+
 static DWORD WINAPI Driver(LPVOID unused)
 {
     HWND sheet = NULL, pg, tab, list, tv;
@@ -149,6 +187,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         Click(pg, 3207);
         Row(list, 0, 6, buf); Expect(L"pen 1 ramp in list", buf, L"-");
         Row(list, 2, 6, buf); Expect(L"pen 3 ramp in list", buf, L"Yes");
+        SetPen3Colour(pg, list);
+        Row(list, 2, 1, buf); Expect(L"pen 3 colour in list", buf, L"R10 G20 B30");
         Row(list, 0, 3, buf); Expect(L"pen 1 power in list", buf, L"37 %");
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
         pg = Page(sheet, 3);                                    /* Raster Setting */
@@ -160,6 +200,7 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Contrast", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Power", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Ramp", &n);
+            n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Pen 3", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
         pg = Page(sheet, 1);                                    /* back to Pen: still there? */
@@ -176,6 +217,7 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 3, buf); Expect(L"pen 2 power", buf, L"0 (OFF)");
         Row(list, 1, 6, buf); Expect(L"pen 2 ramp", buf, L"-");
         Row(list, 2, 6, buf); Expect(L"pen 3 ramp", buf, L"Yes");
+        Row(list, 2, 1, buf); Expect(L"pen 3 colour", buf, L"R10 G20 B30");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
         PropSheet_PressButton(sheet, PSBTN_CANCEL);
@@ -247,6 +289,9 @@ int wmain(int argc, wchar_t **argv)
         wprintf(L"devmode: Dpi %d Mirror %d Contrast %d Pen1 speed %d power %d Pen2 power %d Ramp %d%d%d\n",
                 s->Dpi, s->Mirror, s->Contrast, s->Pen[0].Speed, s->Pen[0].Power, s->Pen[1].Power,
                 s->Pen[0].Ramp, s->Pen[1].Ramp, s->Pen[2].Ramp);
+        wprintf(L"devmode: Pen3 colour R%u G%u B%u\n", s->Pen[2].R, s->Pen[2].G, s->Pen[2].B);
+        if (s->Pen[2].R != 10 || s->Pen[2].G != 20 || s->Pen[2].B != 30)
+            Failures++;
         if (s->Dpi != 250 || !s->Mirror || s->Contrast != 51 || s->Pen[0].Speed != 123 ||
             s->Pen[0].Power != 37 || s->Pen[1].Power != 0 || s->Pen[0].Ramp || s->Pen[1].Ramp || !s->Pen[2].Ramp)
             Failures++;

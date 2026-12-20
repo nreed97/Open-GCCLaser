@@ -14,6 +14,7 @@
 #pragma hdrstop
 
 #include <commctrl.h>
+#include <commdlg.h>
 #include <stdlib.h>
 #include <wchar.h>
 #include "merctabs.h"
@@ -42,6 +43,8 @@ static PCWSTR       PenColour[MERC_PEN_COUNT] = {
 };
 
 #define COUNTOF(a)  (sizeof(a) / sizeof((a)[0]))
+
+static void PageLoad(PMTAB t, HWND hDlg);
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -325,6 +328,39 @@ static void PenSet(HWND hDlg, MSET *s, int f, int v)
         }
         PenRowText(hList, k, p);
     }
+}
+
+/* Pick a new colour for the focused (else first selected) pen. The colour is what selects the pen in
+   a job, so a colour another pen already has is refused. */
+static void PenPickColour(PMTAB t, HWND hDlg)
+{
+    static COLORREF Custom[16];
+    HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
+    CHOOSECOLORW cc;
+    WCHAR msg[96];
+    MSET s;
+    int k, i;
+
+    if ((k = ListView_GetNextItem(hList, -1, LVNI_FOCUSED | LVNI_SELECTED)) < 0 &&
+        (k = ListView_GetNextItem(hList, -1, LVNI_SELECTED)) < 0)
+        return;
+    MercUIGet(t->pPI, &s);
+    ZeroMemory(&cc, sizeof(cc));
+    cc.lStructSize  = sizeof(cc);
+    cc.hwndOwner    = hDlg;
+    cc.rgbResult    = RGB(s.Pen[k].R, s.Pen[k].G, s.Pen[k].B);
+    cc.lpCustColors = Custom;
+    cc.Flags        = CC_RGBINIT | CC_FULLOPEN | CC_ANYCOLOR;
+    if (!ChooseColorW(&cc))
+        return;
+    for (i = 0; i < MERC_PEN_COUNT; i++)
+        if (i != k && RGB(s.Pen[i].R, s.Pen[i].G, s.Pen[i].B) == cc.rgbResult) {
+            StringCchPrintfW(msg, COUNTOF(msg), L"Pen %d already has this colour. Each pen needs its own colour.", i + 1);
+            MessageBoxW(hDlg, msg, L"Pen Setting", MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
+    MercUISetPenColour(t->pPI, k, GetRValue(cc.rgbResult), GetGValue(cc.rgbResult), GetBValue(cc.rgbResult));
+    PageLoad(t, hDlg);
 }
 
 /* Colour swatch in the Color column. */
@@ -633,6 +669,10 @@ static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
     case IDD_MERC_STAMP:   put = StampChange(hDlg, id, code, &s); break;
     case IDD_MERC_PAPER:   put = PaperChange(hDlg, id, code, &s); break;
     case IDD_MERC_PEN:
+        if (code == BN_CLICKED && id == IDC_PEN_COLOR) {
+            PenPickColour(t, hDlg);
+            return;
+        }
         if (code == BN_CLICKED && (id == IDC_PEN_RASTER || id == IDC_PEN_VECTOR || id == IDC_PEN_RAMP)) {
             /* a mixed or clear box turns on, an on box turns off */
             int on = IsDlgButtonChecked(hDlg, id) != BST_CHECKED;
@@ -773,6 +813,16 @@ static INT_PTR CALLBACK MercTabProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
                 PenShowSel(hDlg, &s);
                 t->Loading--;
             }
+            break;
+        case NM_DBLCLK:
+            if (nm->idFrom == IDC_PENLIST && ((LPNMITEMACTIVATE)lParam)->iItem >= 0 &&
+                ((LPNMITEMACTIVATE)lParam)->iSubItem != 1)
+                PenPickColour(t, hDlg);     /* (the swatch already opened it on the first click) */
+            break;
+        case NM_CLICK:
+            if (nm->idFrom == IDC_PENLIST && ((LPNMITEMACTIVATE)lParam)->iItem >= 0 &&
+                ((LPNMITEMACTIVATE)lParam)->iSubItem == 1)
+                PenPickColour(t, hDlg);     /* a click on the swatch */
             break;
         case NM_CUSTOMDRAW:
             if (nm->idFrom == IDC_PENLIST) {

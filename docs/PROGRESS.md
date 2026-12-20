@@ -244,6 +244,18 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
 - Checked on Windows 11 with `tools/uitest`: Ramp off for pens 1–2 on the Pen tab shows in the list and
   the tree, survives a reopen, and a print-to-file job gives `RS65532;` (the restored default gives `RS65535;`).
 
+### Custom pen colours (Dec 19, driver 0.3.0.28)
+
+- The Pen tab edits each pen's colour (`MPEN.R/G/B`): **Color...**, a double-click on a row, or a click on
+  the swatch opens ChooseColor for that pen. Colours aren't tree items, so the change goes into the
+  working devmode's block (built from `mercury.ini` first if it had none) and switches Settings from to
+  "These settings"; the tree's pen header is renamed to match. A colour another pen already has is
+  refused. Invert and Manual Color Fill stay out (job format not captured).
+- Checked with `tools/uitest`: pen 3 set to R10 G20 B30 through the colour dialog shows in the list and
+  the tree header, comes back in the devmode, and survives a reopen. That a job then picks pen 3 by the
+  new colour is by code (the render DLL already matched colours from the devmode block); no print was
+  made with that colour.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

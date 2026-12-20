@@ -21,11 +21,11 @@ GL358's output byte for byte wherever it can be checked.
 | 1 | Stock MSPLOT on 64-bit (and 32-bit) Windows | **Done** |
 | 2 | Map GL358's functions onto the MSPLOT source | **Done**: [docs/function_map.md](docs/function_map.md) |
 | 3 | Renderer: Mercury output | **Mostly done**: see below |
-| 4 | Property pages: pen table and job options like GL358's dialogs | **Done**: GL358-style tabs plus the settings tree as "Advanced" (0.3.0.26; per-pen Ramp 0.3.0.27) |
+| 4 | Property pages: pen table and job options like GL358's dialogs | **Done**: GL358-style tabs plus the settings tree as "Advanced" (0.3.0.26; per-pen Ramp 0.3.0.27; pen colours 0.3.0.28) |
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.27**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.28**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -74,7 +74,7 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
    scripts only touch `Open-GCCLaser…` printers and drivers, never GCC's own.
 2. **Set the job up** in the printer's **Printing Preferences** (or **Properties** in the program's
    print dialog). The tabs follow GL358's dialogs: Option Setting, Pen Setting (16-pen list with
-   Speed, Power, Raster, Vector, Ramp; power 0 shows as OFF), Advance Setting, Raster Setting, Stamp
+   Speed, Power, Raster, Vector, Ramp, and each pen's colour; power 0 shows as OFF), Advance Setting, Raster Setting, Stamp
    Parameter, Paper / Rotary. The **Advanced** tab has every setting in one tree; both change the
    same values. Set **Settings from** (Option Setting or the tree) to "These settings" (changing any
    value does that). Every setting is described in

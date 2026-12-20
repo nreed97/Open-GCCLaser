@@ -13,6 +13,7 @@ VOID MercUIPut(PPRINTERINFO pPI, const MSET *s);           /* s -> the tree's it
 BOOL MercUISourceIsIni(PPRINTERINFO pPI);
 VOID MercUISetSource(PPRINTERINFO pPI, BOOL fromIni);
 LONG MercUIDiffusionSel(PPRINTERINFO pPI);
+VOID MercUISetPenColour(PPRINTERINFO pPI, int k, BYTE r, BYTE g, BYTE b);
 
 /* merctabs.c: the GL358-style tabs */
 VOID MercUIAddPages(PPRINTERINFO pPI, PPROPSHEETUI_INFO pPSUIInfo);

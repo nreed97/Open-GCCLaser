@@ -49,6 +49,7 @@ typedef struct _MUIITEM {
     OPTTYPE     ot;
     OPTPARAM    op[MUI_MAXPARAM];
     WCHAR       Name[64];
+    int         Pen;                        /* pen headers: 1..16 */
 } MUIITEM, *PMUIITEM;
 
 static PCWSTR NoYes[]      = { L"No", L"Yes", NULL };
@@ -300,6 +301,15 @@ static BOOL FillItem(POPTITEM pOI, const MSPEC *sp, int id, PCWSTR name, LONG se
 }
 
 
+static VOID PenHdrName(PWSTR name, size_t cch, UINT k, const MPEN *p)
+{
+    if (p->R == MercDefPenRGB[k][0] && p->G == MercDefPenRGB[k][1] && p->B == MercDefPenRGB[k][2])
+        StringCchPrintfW(name, cch, L"Pen %u (%s)", k + 1, PenColour[k]);
+    else
+        StringCchPrintfW(name, cch, L"Pen %u (R%u G%u B%u)", k + 1, p->R, p->G, p->B);
+}
+
+
 UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
 {
     static const MSPEC PenHdr   = { 2, K_HDR,  1, ID_NONE, NULL, NULL,  0, 0,    NULL };
@@ -334,11 +344,11 @@ UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
         const MPEN *p = &s.Pen[k];
         int id = ID_PEN + k * PF_COUNT;
 
-        if (p->R == MercDefPenRGB[k][0] && p->G == MercDefPenRGB[k][1] && p->B == MercDefPenRGB[k][2])
-            StringCchPrintfW(name, CCHOF(name), L"Pen %u (%s)", k + 1, PenColour[k]);
-        else
-            StringCchPrintfW(name, CCHOF(name), L"Pen %u (R%u G%u B%u)", k + 1, p->R, p->G, p->B);
-        FillItem(pOI++, &PenHdr, ID_NONE, name, 0);
+        PenHdrName(name, CCHOF(name), k, p);
+        FillItem(pOI, &PenHdr, ID_NONE, name, 0);
+        if (MuiOf(pOI))
+            MuiOf(pOI)->Pen = k + 1;
+        pOI++;
         FillItem(pOI++, &PenSpeed, id + PF_SPEED,  L"Speed",                   p->Speed);
         FillItem(pOI++, &PenPower, id + PF_POWER,  L"Power (0 = pen off)",     p->Power);
         FillItem(pOI++, &PenOnOff, id + PF_RASTER, L"Raster (engrave fills)",  p->Raster);
@@ -453,6 +463,8 @@ static VOID ItemsToSettings(PPRINTERINFO pPI, MSET *s)
     UINT n;
 
     CurrentSettings(pPI, s, &fromIni);      /* keeps what the tree doesn't show (pen colours, park point) */
+    if (!fromIni && MercUISourceIsIni(pPI))
+        MercLoadSettings(s, hPlotUIModule); /* switched to mercury.ini in this dialog: its colours too */
     pOI = FindId(pPI, ID_HALFTONE);
     halftone = pOI ? pOI->Sel : 0;
     for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
@@ -503,6 +515,34 @@ VOID MercUIPut(PPRINTERINFO pPI, const MSET *s)
         pSrc->Sel    = 0;                   /* an edited value means "these settings" */
         pSrc->Flags |= OPTIF_CHANGED;
     }
+}
+
+
+/* The Pen tab changed pen k's colour. Colours aren't tree items, so they go straight into the working
+   devmode's block (made from MERCURY.INI first if it has none); Cancel throws the working copy away. */
+VOID MercUISetPenColour(PPRINTERINFO pPI, int k, BYTE r, BYTE g, BYTE b)
+{
+    MERCDM *m = &(pPI->PlotDM.merc);
+    POPTITEM pOI;
+    PMUIITEM p;
+    UINT n;
+
+    if (k < 0 || k >= MERC_PEN_COUNT)
+        return;
+    if (m->Magic != MERCDM_MAGIC || m->Size != sizeof(MSET)) {
+        MercLoadSettings(&m->S, hPlotUIModule);
+        m->Magic = MERCDM_MAGIC;
+        m->Size  = sizeof(MSET);
+    }
+    m->S.Pen[k].R = r;
+    m->S.Pen[k].G = g;
+    m->S.Pen[k].B = b;
+    MercUISetSource(pPI, FALSE);            /* a colour of its own means "these settings" */
+    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+        if ((p = MuiOf(pOI)) && p->Pen == k + 1) {
+            PenHdrName(p->Name, CCHOF(p->Name), (UINT)k, &m->S.Pen[k]);
+            pOI->Flags |= OPTIF_CHANGED;
+        }
 }
 
 

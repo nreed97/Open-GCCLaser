@@ -34,6 +34,7 @@
 #define IDC_PEN_RAMP        3207    /* GL358's Blow control, labelled Ramp for the Mercury */
 #define IDC_PEN_AF          3208
 #define IDC_PEN_NOTE        3209
+#define IDC_PEN_COLOR       3210
 
 /* Advance Setting */
 #define IDC_POS_HOME        3300

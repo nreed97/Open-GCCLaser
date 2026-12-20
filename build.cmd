@@ -57,7 +57,7 @@ cl %CFLAGS% %INCS% /I"%SRC%\plotui" /DUMODE /Fo"%OBJ%\plotui\\" /Fd"%OBJ%\plotui
 rc /nologo /i "%SRC%\plotui" /fo "%OBJ%\plotui\plotui.res" "%SRC%\plotui\plotui.rc" || goto :fail
 link %LFLAGS% /DLL /DEF:"%SRC%\plotui\plotui.def" /OUT:"%OUT%\oglplui.dll" /PDB:"%OUT%\oglplui.pdb" ^
   "%OBJ%\plotui\*.obj" "%OBJ%\plotui\plotui.res" "%OBJ%\plotlib_um.lib" ^
-  advapi32.lib user32.lib kernel32.lib winspool.lib shell32.lib gdi32.lib compstui.lib comctl32.lib || goto :fail
+  advapi32.lib user32.lib kernel32.lib winspool.lib shell32.lib gdi32.lib compstui.lib comctl32.lib comdlg32.lib || goto :fail
 
 echo [5/5] plotgpc.exe (PCD compiler)
 cl %CFLAGS% %INCS% /DUMODE /Fo"%OBJ%\plotgpc\\" /Fd"%OBJ%\plotgpc\vc.pdb" "%SRC%\plotgpc\plotgpc.c" || goto :fail

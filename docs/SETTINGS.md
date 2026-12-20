@@ -35,8 +35,11 @@ From 0.3.0.27 each pen also has **Ramp**. That makes the saved settings block bi
 Preferences saved by 0.3.0.25 or 0.3.0.26 are no longer recognised: the driver falls back to
 `mercury.ini` (Settings from: mercury.ini) until you set the job up and press OK again.
 
-Settings not in the tree stay `mercury.ini`-only: the pen colours (`R`, `G`, `B`) and the park point
-(`HomeParkX`, `HomeParkY`). In the tree, lengths use the units shown next to each value: rotary
+The pen colours (`R`, `G`, `B`) aren't tree items, but from 0.3.0.28 the Pen tab changes them:
+**Color...**, a double-click on a pen, or a click on its colour swatch opens the colour picker for that
+pen. The tree's pen headers show a changed colour ("Pen 3 (R10 G20 B30)"). Each pen needs its own
+colour (it's what picks the pen), so a colour another pen has is refused. The park point
+(`HomeParkX`, `HomeParkY`) stays `mercury.ini`-only. In the tree, lengths use the units shown next to each value: rotary
 Diameter and Offset in 0.01 mm, Pitch and OFFSET in µm, Speed in 0.1 %.
 
 ## `mercury.ini`
@@ -129,7 +132,7 @@ Only used with `Mode=STAMP`.
 | `Raster` | `1` | Pen Setting → Raster | 0 = this pen's fills are left out. |
 | `Vector` | `1` | Pen Setting → Vector | 0 = this pen's hairline cuts are left out. |
 | `Ramp` | `1` | Pen Setting → Ramp (GL358's Blow control, labelled Ramp on the Mercury) | Bit *i* of the job's `RS` mask is pen *i*+1's Ramp (all on: `RS65535`). Checked by capture: pens 1–2 off gives `RS65532`. |
-| `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch | The colour that selects the pen. |
+| `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch (Color... on our Pen tab) | The colour that selects the pen. |
 
 Fills whose colour isn't exactly one of the 16 pen colours are engraved as grey with **pen 1**, as GL358
 does. Hairlines go to the nearest pen colour. Per-pen PPI and Auto Focus aren't sent yet.

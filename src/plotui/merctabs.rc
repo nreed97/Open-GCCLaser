@@ -41,7 +41,8 @@ BEGIN
     LTEXT           "Power :", -1, 9, 157, 28, 8
     CONTROL         "", IDC_PEN_POWER, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 37, 154, 160, 14
     LTEXT           "", IDC_PEN_POWER_VAL, 199, 157, 46, 8
-    LTEXT           "Power 0 turns the pen off: the laser does not fire for that colour.", IDC_PEN_NOTE, 9, 175, 236, 16
+    LTEXT           "Power 0 turns the pen off: the laser does not fire for that colour.", IDC_PEN_NOTE, 9, 175, 186, 16
+    PUSHBUTTON      "Color...", IDC_PEN_COLOR, 199, 172, 46, 14, WS_TABSTOP
     CONTROL         "Raster", IDC_PEN_RASTER, "Button", BS_3STATE | WS_TABSTOP, 250, 137, 53, 10
     CONTROL         "Vector", IDC_PEN_VECTOR, "Button", BS_3STATE | WS_TABSTOP, 250, 149, 53, 10
     CONTROL         "Ramp", IDC_PEN_RAMP, "Button", BS_3STATE | WS_TABSTOP, 250, 161, 53, 10
