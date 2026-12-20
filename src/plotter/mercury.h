@@ -33,6 +33,7 @@ PPDEV MercPdev(SURFOBJ *pso);               /* the PDEV if pso is a Mercury surf
 BOOL  MercCreate(PPDEV pPDev);              /* allocate state, load settings */
 void  MercDestroy(PPDEV pPDev);
 LONG  MercDpi(PPDEV pPDev);
+void  MercRotaryForm(PPDEV pPDev);          /* rotary: page 440 mm x pi * diameter */
 void  MercPatchCaps(PPDEV pPDev, GDIINFO *pGdi, DEVINFO *pDev);
 void  MercSetDocName(PPDEV pPDev, PCWSTR pwDocName);
 void  MercResetPDEV(PPDEV pOld, PPDEV pNew);

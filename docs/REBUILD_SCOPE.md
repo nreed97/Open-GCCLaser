@@ -116,8 +116,8 @@ Relative moves continue from wherever the last raster row left the head. The dri
 - The job origin (0,0) is the head's position when the job starts (Home: the machine origin). The start move goes to the first row's left edge.
 - After the start move the driver sends `SP<pen>;PR1,0;` and counts the 1-dot nudge. **Vector-only jobs don't send it but still count it**, so their coordinates are one dot right of what the stream alone implies.
 - The first row starts wherever the head is (so in 8-bit jobs row 0 is burned one dot right and the next move corrects it with `PR-1,1`); every later row is preceded by `PR<to its start>,<dy>`.
-- Rows span the object bounds plus exactly one runway on the left and at least one on the right, rounded up to whole bytes.
-- 1-bit rows: the object part is always a multiple of 32 dots wide (every 1-bit capture, and the Win7 side-by-side). The left edge sits on the object's left edge; padding goes on the right. Sometimes GL358 adds one more 32-dot block than rounding needs (Win7 compare: 4388-dot object, 4448-dot row). Not yet predictable; it only adds blank travel. 8-bit rows do not follow this rule.
+- **Direction** (0x410fe0): each row starts at whichever end is nearer the head (ties: left to right), so the first row always runs left to right. Fits every row of every capture, including PMAG's one repeated direction.
+- **Row extent** (row writer 0x410e84): after halftoning, GL358 keeps the bytes from the first to the last one holding a dot, on a byte grid that starts at the drawn area's left edge (1-bit: 8 dots a byte; 8-bit: one dot a byte). It adds one runway on each side, then pads the right end until the whole row (runways included) is a multiple of 8 bytes. That padding is what looked like an occasional "extra 32-dot block". Fits every row of all 25 GL358 captures; our driver's 1a and 1d replays are byte-identical to GL358's.
 
 ### Job end
 `[PU;]PR<x>,<y>;PG;` (`PU;` only after vectors). The final move applies the [POSITION] end rule:
@@ -144,7 +144,6 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
 - The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
 - `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures (PPI, Blow, Auto Focus), or a constant.
 - Why 750 became `PI700`.
-- When GL358 adds an extra 32-dot block to a 1-bit row.
 - Stamp shoulder: width and level rule fitted (see the raster section). Still unchecked: a non-default Adjusting-bar curve, and pitches where P isn't near 3 or 10 dots.
 - Color-Fill mode, invert, Without Home, Bottom Up, and Home with other end modes.
 
@@ -155,11 +154,11 @@ Implementation status of each rule: [PROGRESS.md](PROGRESS.md) and the README's 
   - `NeedFillPattern` (0x40ddb8) looks up a table of (n²+1) levels × n² cells: burn = table[level][y mod n][x mod n] (one dword, 0 or 1, per cell). Level k turns on k cells, but not always the same cells as level k − 1 (see the table list below), so the driver keeps every level.
   - `sub_40db3c` maps the pixel value to a level; for 8×8 without Enhance it is value × 1000 / 3984, plus (−8 − contrast) / 16 (contrast ≥ 0) or (contrast + 8) / −16, clamped to 0..64.
   - Tables (sizes 2–8; patterns 0 Dot, 1 Bayer, 2 Corner; NeedFillPattern's jump table at 0x40e0a5): 2: 0x416204/0x4162a4/0x416254, 3: 0x4162f4/0x4165c4/0x41645c, 4: 0x41672c/0x416fac/0x416b6c, 5: 0x4173ec/0x41883c/0x417e14, 6: 0x419264/0x41bc04/0x41a734, 7: 0x41d0d4/0x421d64/0x41f71c, 8: 0x4243ac/0x42c5ac/0x4284ac. Pattern 3 (halved level; tables 0x4306ac/0x4308ec/0x43139c for 4/6/8) isn't offered by the UI. Size 10 (0x43349c) runs past the end of .data, and the UI offers 2–8 only. Most tables are nested; 6×6 and 8×8 Bayer and 7×7 Dot are not, so the driver keeps every level (one 64-bit mask each).
-  - Error diffusion (band rasteriser 0x40b06c, `+0x1c20` = 1, kind `+0x1c28`): v = pixel darkness − `+0x1c1c` (Contrast), clamped 0..255. Kernels 0x40e0cf Floyd (2 rows, /16: 7 right; 3 5 1 below), 0x40e2af Stucki (3 rows, /42: 8 4; 2 4 8 4 2; 1 2 4 2 1), 0x40e7f0 Jarvis (3 rows, /48: 7 5; 3 5 7 5 3; 1 3 5 3 1). Error buffer = signed bytes, row y mod K; at x = 0 the row furthest ahead is zeroed; burn when cell + v ≥ 127, then e −= 255; each weight truncated with idiv and added with byte wrap; neighbours off the row's ends dropped.
+  - Error diffusion (band rasteriser 0x40b06c, `+0x1c20` = 1, kind `+0x1c28`): one pass over the drawn area's rectangle (`+0x1d94..+0x1da0`), every row from top to bottom, blank rows included (so error is never reset), x counted from the rectangle's left edge, and error dropped at its edges. v = pixel darkness − `+0x1c1c` (Contrast), clamped 0..255. Kernels 0x40e0cf Floyd (2 rows, /16: 7 right; 3 5 1 below), 0x40e2af Stucki (3 rows, /42: 8 4; 2 4 8 4 2; 1 2 4 2 1), 0x40e7f0 Jarvis (3 rows, /48: 7 5; 3 5 7 5 3; 1 3 5 3 1). Error buffer = signed bytes, row y mod K; at x = 0 the row furthest ahead is zeroed; burn when cell + v ≥ 127, then e −= 255; each weight truncated with idiv and added with byte wrap; neighbours off the row's ends dropped.
   - Enhance (`+0x1c2c`): sub_40db3c then gives level = (256·v + 127) / 256 (0..255 for 8×8), and NeedFillPattern's second branch spreads levels above n² over an extra table; not implemented.
   - Level divisor D per size (sub_40db3c, Enhance off): 2: 63750, 3: 28333, 4: 15937, 5: 10200, 6: 7083, 7: 5204, 8: 3984 (≈ 255000 / n²); level = value × 1000 / D, clamped to n².
   - Phase, from both Home captures at 500 DPI: cell column = (page x + 1) mod 8, row = page y mod 8 (page-anchored).
-  - Colour → value: 255 − (31 R + 59 G + 10 B) / 100, fitted to a 25-square grey-step print (greys 5–95 % and six muted colours); 31/60/9 and 32/59/9 fit equally well.
+  - Colour → value: 255 − (31 R + 59 G + 10 B + 50) / 100, rounded. Fitted to a 25-square grey-step print (greys 5–95 % and six muted colours); the Floyd print of the same design pins the rounding (its blue square, 94.5, must be 95). With that, our error diffusion reproduces GL358's 1a print dot for dot.
   - B/W fills: a colour that isn't exactly a pen colour is engraved on pen 1.
 - Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
 - Pen mapping: 16 RGB colours → power/speed/PPI/raster/vector/air. Hairline strokes are output as vectors, everything else as raster. Vector handling modes: Normal / All Raster / Vector Sorting / Optimization Sorting.

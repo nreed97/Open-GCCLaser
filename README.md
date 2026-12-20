@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.12**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.13**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ### Renderer features
 
@@ -36,18 +36,18 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Feature | Status | Checked |
 |---|---|---|
 | Job header, pens, pulse frequencies, acceleration runway, RLE rows both ways, head moves, cuts, job end | Done | capture (16 files) |
-| Home / Relative / Center start, mirror, Home X offset (25 mm), 32-dot row width | Done | capture + print |
+| Home / Relative / Center start, mirror, Home X offset (25 mm) | Done | capture + print |
+| Row cutting (first to last burned byte, 8-byte rows), row direction (nearer end) | Done | every row of 25 captures; 1a/1d replays byte-identical |
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |
-| B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | code |
-| B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | code |
+| B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | 7×7 Dot: byte-identical replay; others: code |
+| B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
 | 3D mode (grey → power level) | Done | capture (encoder); driver print not compared yet |
 | Stamp mode with the shoulder ramp | Done | capture (4 files, encoder); driver print not compared yet |
-| Rotary fixture (Y scale, offset, no park move) | Done; page size set by hand | capture (3 files, encoder) |
+| Rotary fixture (Y scale, offset, no park move, 440 mm × π·d page) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
 | Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture; others: code |
 | Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up | Not done | — |
 | Geometric thin lines as cuts; raster on several pens in one job | Not done | — |
-| GL358's occasional extra 32-dot block on 1-bit rows (blank travel only) | Not predictable yet | — |
 
 The **rotary fixture is required** in the finished driver. Its job format is done; Phase 4 will set the
 rotary page size (440 mm × π × diameter) automatically.
@@ -91,7 +91,7 @@ real captures in `tests/golden/`. The full spec, with GL358's addresses, is
 - **Home X offset:** in Home jobs every X is page X + 25 mm.
 - **Rotary:** `SC0,<dpi>,0,<diameter_um × dpi / 88973>`; the machine scales Y.
 - **Not in the stream:** air assist (manual on this machine).
-- **Still unknown:** the `RS` mask, the occasional extra 32-dot block, why PPI 750 was sent as 700, a
+- **Still unknown:** the `RS` mask, why PPI 750 was sent as 700, the stamp shoulder at 500 DPI, a
   custom shoulder curve, and Manual Color Fill. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) §4.
 
 ## Building

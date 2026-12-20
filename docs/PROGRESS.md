@@ -68,7 +68,8 @@ and the ink size matched. Differences found:
 - GL358 adds **25 mm to X in Home mode**, which also explains its park point. Fixed: the start point
   and every row's left edge now match.
 - GL358 pads **1-bit rows to a multiple of 32 dots**. Fixed, though GL358 sometimes adds one more
-  32-dot block (blank travel only, not yet predictable).
+  32-dot block (blank travel only, not yet predictable). *Superseded Dec 19: rows are cut to their
+  burned bytes and padded to 8-byte rows; see below.*
 - GL358 **dithers** CorelDRAW's black outline (2 of every 8 dots dropped), because its CMYK black
   isn't pure RGB black. Ours burned it solid, which led to the dithering work below.
 
@@ -121,8 +122,31 @@ These follow GL358's code exactly but have no capture or print behind them yet. 
   level, since three tables aren't nested) with its level divisor for each size. 10×10 exists in the
   DLL but runs past its data section, and the UI doesn't offer it.
 - **Error diffusion:** Floyd, Stucki and Jarvis with GL358's signed-byte error rows and truncation.
-  A simulation gives coverage that follows the grey level. Known difference: error doesn't carry
-  across rows that have nothing on them.
+  (Since 0.3.0.13 the pass covers the whole drawn area, as GL358's does; see below.)
+
+### Row cutting, error diffusion and rotary page, matched to GL358 (Dec 19, driver 0.3.0.13)
+
+The first CorelDRAW comparison on Windows 7 (★ tests, [TEST_PLAN.md](TEST_PLAN.md)) found 2a, 2b and
+3g already identical. Its other differences came down to three rules, now read from GL358's code
+and checked against its prints:
+
+- **Rows** are cut to the bytes from the first to the last one with a dot (on a byte grid from the
+  drawn area's left edge), plus a runway each side, padded so the whole row is a multiple of 8 bytes.
+  Each row starts at the end nearer the head. This replaces the "32-dot rows" rule and explains the
+  "extra 32-dot block". It fits every row of all 25 GL358 captures.
+- **Error diffusion** runs once per page over the whole drawn area, blank rows included, with x counted
+  from the area's left edge (the driver now stores darkness while banding and diffuses at the end of
+  the page). Colour → grey is now rounded.
+- **Rotary:** with `[Rotary] Enable=1` the driver reports GL358's rotary page (440 mm × π × diameter)
+  whatever paper the application asked for.
+
+Check: replaying the exact pixels CorelDRAW gave GL358 for 1a (Floyd) and 1d (7×7 Dot) into the new
+driver gives files **byte-identical** to GL358's. The rotary page was checked on Windows 11
+(8661 × 3091 dots at 500 DPI).
+
+Still different: in every CorelDRAW print our job sits 1 dot right of GL358's (CorelDRAW places the
+page differently on the two devices; `testrun caps` collects the page geometry to find out why), and
+the stamp shoulder at 500 DPI.
 
 ## Still open
 
@@ -130,6 +154,6 @@ These follow GL358's code exactly but have no capture or print behind them yet. 
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- The occasional extra 32-dot block, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- The 1-dot X offset in CorelDRAW prints, the stamp shoulder at 500 DPI, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
-- Phase 4 property pages (including the rotary page size), Phase 5 installer, Phase 6 laser tests.
+- Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.

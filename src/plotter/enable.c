@@ -1744,6 +1744,7 @@ Revision History:
     }
     if (pPDev->pMerc) {
         pPDev->lCurResolution = MercDpi(pPDev);         // job DPI from MERCURY.INI
+        MercRotaryForm(pPDev);                          // rotary page size, as GL358's UI sets it
     }
 
     PLOTDBG(DBG_GDICAPS, ("CURRENT Resolution = %ld", pPDev->lCurResolution));

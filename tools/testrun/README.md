@@ -53,9 +53,15 @@ Send back the whole output folder (the `.prn` files and `testrun.log`).
   nothing is sent to a port.
 - `mercury.ini` is put back when testrun finishes, on Ctrl+C and when its window is closed. A copy is
   kept as `mercury.ini.orig` in the output folder; copy it back by hand if anything goes wrong.
-- The "GL358 (file)" printer that earlier versions' `testrun setup` made isn't needed any more. You
-  can delete it.
+- The "GL358 (file)" printer that earlier versions' `testrun setup` made is only used by `testrun caps`
+  (which prints nothing). Keep it for that; nothing else uses it.
 
 If the spooler does crash, clear the queue before starting it again (admin PowerShell):
 `Stop-Service Spooler`, `Remove-Item C:\Windows\System32\spool\PRINTERS\* -Force`,
 `Start-Service Spooler`.
+
+## `testrun caps`: page geometry
+
+Prints the page size, printable area and offsets that "GL358 (file)" and our printer report, for the
+bed and the rotary page, and saves them in `testrun-caps.txt`. It only opens device contexts: nothing
+is printed or spooled, and GCC's real printer isn't opened.

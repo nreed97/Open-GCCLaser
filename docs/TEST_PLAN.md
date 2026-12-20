@@ -47,13 +47,19 @@ and vectors, after aligning the two jobs.
 | Test | Result |
 |---|---|
 | 2a `vec-normal`, 2b `vec-optimized` | **Same dots, vectors, pens and path order** (2b: 2, 5, 3, 2). |
-| 3g `rotary50` | **Same rows, vectors and `SC0,500,0,280`.** Only the start differs: GL358 switches the paper to 440 × 157 mm when Rotary is on, our driver keeps the 635 × 458 bed, so CorelDRAW places the page differently. |
+| 3g `rotary50` | **Same rows, vectors and `SC0,500,0,280`.** Only the start differs: GL358 switches the paper to 440 × 157 mm when Rotary is on, our driver kept the 635 × 458 bed, so CorelDRAW placed the page differently. **0.3.0.13** reports the rotary page; reprint to confirm. |
 | 3a `3d` | GL358's job had pen 1 **Speed** 80 instead of Power 80. Its levels are exactly ours × 50/80, so the level and power rule holds. Its runway (276 bytes at speed 80) matches the runway formula at a second speed. |
-| 1d `matrix7-dot` | Same dot count. 383,590 dots differ as printed, 7,218 after shifting ours 1 dot left: the screen is tied to the bed, and our job sits 1 dot right (next row). |
-| 1a `floyd` | Same dot count within 0.03 %. 1 % of dots differ, starting at shape edges (row 36, the right edge of a square) and spreading. |
+| 1d `matrix7-dot` | Same dot count. 383,590 dots differ as printed, 7,218 after shifting ours 1 dot left: the screen is tied to the bed, and our job sits 1 dot right (next row). **0.3.0.13:** CorelDRAW's 1d pixels replayed into our driver give a file byte-identical to GL358's. |
+| 1a `floyd` | Same dot count within 0.03 %. 1 % of dots differ, starting at shape edges (row 36, the right edge of a square) and spreading. **Fixed in 0.3.0.13** (GL358 diffuses the whole drawn area in one pass; colour → grey rounds): the replay of CorelDRAW's 1a pixels is byte-identical to GL358's file. |
 | 3b `stamp` 0.3 mm | The shoulder steps differ: GL358 19/39/59/79 %, ours 26/39/59/73 %. Our rule was fitted at 250 dpi and still reproduces those captures; it doesn't hold at 500 dpi. Needs 3c (1.0 mm at 500 dpi) to refit. |
-| every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. |
-| every raster test but 2a/3g | GL358 trims **each row** to its own first and last burned dot (window byte-aligned, width a multiple of 32 dots, plus runway). Ours uses one window per row from the drawn objects' bounding box, so our rows are longer (more travel, same burn). |
+| every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. 2a's two files differ only in the start (`PA410` vs `PA411`): CorelDRAW draws the page 1 dot further left on GL358's device. Open: run `testrun caps` to compare the two devices' page geometry. |
+| every raster test but 2a/3g | GL358 cuts **each row** to its burned bytes. **Fixed in 0.3.0.13**: first to last burned byte on a grid from the drawn area's left edge, runway each side, whole row a multiple of 8 bytes, each row from the end nearer the head. Fits every row of all 25 GL358 captures. |
+
+### Next prints (driver 0.3.0.13)
+
+1. `testrun caps` on the Windows 7 machine: send `testrun-caps.txt` (page geometry of both drivers, for the 1-dot offset).
+2. Reprint 1a, 1d, 3b and 3g (`testrun corel 1a 1d 3b 3g`): our files should now match GL358's except the 1-dot offset, and 3b's shoulder levels.
+3. 3c (stamp, pitch 1.0 mm): a second 500 DPI point to refit the shoulder rule.
 
 ## 0. Install 0.3.0.12 and check nothing regressed
 
@@ -115,8 +121,8 @@ directions.
 
 Each needs only a GL358 print, with the one setting changed.
 
-- [ ] **Extra 32-dot block.** Print `widths.svg` (boxes 10.0, 10.1, 10.2, 10.5, 12.8, 13.0 and 16.0 mm
-  wide) in one job, to find when GL358 adds one more 32-dot block to 1-bit rows.
+- [x] **Extra 32-dot block.** Solved without a print (Dec 19): it's the padding that makes every row a
+  multiple of 8 bytes. `widths.svg` (4a) is still a useful check.
 - [ ] **Other DPIs in Home mode.** The same box at 250 and 1000 DPI, Home: is the X offset still 25 mm
   and the park point still 660 mm?
 - [ ] **PPI 750.** Set PPI 750 and check whether the file says `PI700` again (and what other values

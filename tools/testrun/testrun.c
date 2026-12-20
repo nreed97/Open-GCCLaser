@@ -6,6 +6,8 @@
  *                                                sets our mercury.ini, says what to set in GL358 and
  *                                                what to name the files, and waits while you print
  *   testrun list                                 show the tests
+ *   testrun caps                                 page geometry of GL358 (file) and our printer
+ *                                                (device contexts only: no job is printed)
  *
  * GL358 is never driven by testrun: it crashes the Windows 7 spooler when anything but CorelDRAW prints
  * through it (even with advanced printing features off), so its side is always printed from CorelDRAW.
@@ -568,6 +570,40 @@ static int Corel(int argc, wchar_t **argv)
     return 0;
 }
 
+/* Page geometry as each driver reports it, for the bed and the rotary page. Only creates device
+   contexts (the driver's DrvEnablePDEV runs in this process); nothing is printed or spooled. The
+   real GCC printer is never opened: only "GL358 (file)", which setup put on FILE:. */
+static int Caps(void)
+{
+    static const wchar_t *Names[] = { L"GL358 (file)", OGL_PRINTER };
+    static const struct { const wchar_t *n; int i; } C[] = {
+        { L"HORZRES", HORZRES }, { L"VERTRES", VERTRES }, { L"PHYSICALWIDTH", PHYSICALWIDTH },
+        { L"PHYSICALHEIGHT", PHYSICALHEIGHT }, { L"PHYSICALOFFSETX", PHYSICALOFFSETX },
+        { L"PHYSICALOFFSETY", PHYSICALOFFSETY }, { L"LOGPIXELSX", LOGPIXELSX }, { L"LOGPIXELSY", LOGPIXELSY },
+        { L"HORZSIZE", HORZSIZE }, { L"VERTSIZE", VERTSIZE },
+    };
+    int i, p, k;
+    gLog = _wfopen(L"testrun-caps.txt", L"w, ccs=UTF-8");
+    for (i = 0; i < 2; i++)
+        for (p = 0; p < 2; p++) {
+            DEVMODEW *dm = Devmode(Names[i], p ? P_ROTARY50 : P_BED);
+            HDC dc = dm ? CreateDCW(L"WINSPOOL", Names[i], NULL, dm) : NULL;
+            Say(L"\n%s, %s page:\n", Names[i], p ? L"rotary 440 x 157.1 mm" : L"bed 635 x 458 mm");
+            if (!dc) {
+                Say(L"  can't open it (%lu)\n", GetLastError());
+            } else {
+                for (k = 0; k < (int)(sizeof(C) / sizeof(C[0])); k++)
+                    Say(L"  %-16s %d\n", C[k].n, GetDeviceCaps(dc, C[k].i));
+                Say(L"  paper in DEVMODE: %d x %d (0.1 mm), size code %d\n", dm->dmPaperWidth, dm->dmPaperLength, dm->dmPaperSize);
+                DeleteDC(dc);
+            }
+            free(dm);
+        }
+    Say(L"\nSaved in testrun-caps.txt\n");
+    fclose(gLog);
+    return 0;
+}
+
 static int Main(int argc, wchar_t **argv)
 {
     int i;
@@ -575,9 +611,11 @@ static int Main(int argc, wchar_t **argv)
         return Run(argc, argv);
     if (argc >= 2 && !_wcsicmp(argv[1], L"corel"))
         return Corel(argc, argv);
+    if (argc >= 2 && !_wcsicmp(argv[1], L"caps"))
+        return Caps();
     if (argc >= 2 && !_wcsicmp(argv[1], L"setup")) {
         Say(L"setup isn't needed any more: GL358 is printed from CorelDRAW (testrun corel).\n"
-            L"You can delete the \"GL358 (file)\" printer it made.\n");
+            L"Keep the \"GL358 (file)\" printer it made: testrun caps reads it (and prints nothing).\n");
         return 0;
     }
     if (argc >= 2 && !_wcsicmp(argv[1], L"list")) {
@@ -591,6 +629,7 @@ static int Main(int argc, wchar_t **argv)
              L"  testrun corel [outdir] [codes|1|2|star|all]   step through the tests in CorelDRAW (both drivers)\n"
              L"  testrun run [outdir] [codes|1|2|star|all]     print our side automatically\n"
              L"  testrun list\n"
+             L"  testrun caps                                  page geometry of GL358 (file) and ours\n"
              L"  e.g.  testrun corel star    or  testrun corel 1a 2b\n");
     return 2;
 }

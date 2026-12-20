@@ -65,7 +65,6 @@ typedef struct _MROW {
     LONG    Y, L;           /* page dots; L = first object dot (before mirroring) */
     LONG    Px;             /* object width in dots */
     ULONG   Bytes;          /* unpacked object bytes */
-    int     Dir;            /* +1 / -1 */
     ULONG   Clen;
     BYTE   *Rle;            /* merc_rle() of the object bytes */
 } MROW;
@@ -82,9 +81,9 @@ typedef struct _MERCPDEV {
     BYTE   *Line;           /* row scratch */
     ULONG   LineSize;
     signed char *Ed;        /* error-diffusion rows (3 x EdW), GL358's signed-byte error buffer */
-    LONG    EdW, EdY;       /* row width, last diffused row */
+    LONG    EdW;            /* error-diffusion row width (the drawn area's) */
+    LONG    UL, UT, UR, UB; /* the page's drawn area (union of the raster objects), r/b exclusive */
     BOOL    PageDone;
-    int     Dir;            /* direction of the next row that lies inside an object */
 } MERCPDEV, *PMERCPDEV;
 
 #define MERC(pPDev) ((PMERCPDEV)(pPDev)->pMerc)
@@ -201,27 +200,6 @@ static BOOL ErrDiffuse(PMERCPDEV pm, LONG x, LONG y, int v)
         }
     }
     return (BOOL)burn;
-}
-
-/* Start error-diffusion row y: like GL358, clear the row furthest ahead; rows skipped since the last
-   one (no objects on them) reset all rows, which drops whatever error was still travelling. */
-static BOOL ErrDiffuseRow(PMERCPDEV pm, LONG y)
-{
-    int K = (pm->S.Diffusion == 1) ? 2 : 3;
-
-    if (!pm->Ed || pm->EdW != pm->PageW) {
-        if (pm->Ed) LocalFree(pm->Ed);
-        pm->EdW = pm->PageW;
-        if (!(pm->Ed = (signed char *)LocalAlloc(LMEM_FIXED, 3 * (SIZE_T)pm->EdW)))
-            return FALSE;
-        pm->EdY = -2;
-    }
-    if (y == pm->EdY + 1)
-        ZeroMemory(pm->Ed + ((y + K - 1) % K) * pm->EdW, pm->EdW);
-    else
-        ZeroMemory(pm->Ed, 3 * (SIZE_T)pm->EdW);
-    pm->EdY = y;
-    return TRUE;
 }
 
 /* ------------------------------------------------------------------ settings */
@@ -405,6 +383,32 @@ void MercDestroy(PPDEV pPDev)
 LONG MercDpi(PPDEV pPDev)
 {
     return MERC(pPDev) ? MERC(pPDev)->S.Dpi : 0;
+}
+
+/* Rotary Fixture on: GL358's UI (0x40db62) switches the page to DEFAULT_X (440 mm) wide and
+   round(diameter x 3.1416) long, so a design centred on the page is centred on the circumference.
+   Do the same to the form, whatever paper the application asked for, so the application lays the
+   page out on that size. Units: 0.001 mm. */
+void MercRotaryForm(PPDEV pPDev)
+{
+    PMERCPDEV pm = MERC(pPDev);
+    LONG cx = 440000, cy;
+
+    if (!pm || !pm->S.Rotary)
+        return;
+    cy = (LONG)(((LONGLONG)pm->S.RotaryDia * 31416 + 5000) / 10000);
+    pPDev->CurForm.Size.cx = pPDev->CurPaper.Size.cx = cx;
+    pPDev->CurForm.Size.cy = pPDev->CurPaper.Size.cy = cy;
+    pPDev->CurForm.ImageArea.left = pPDev->CurForm.ImageArea.top = 0;
+    pPDev->CurForm.ImageArea.right = cx;
+    pPDev->CurForm.ImageArea.bottom = cy;
+    pPDev->CurPaper.ImageArea = pPDev->CurForm.ImageArea;
+    pPDev->PlotDM.dm.dmFields |= DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
+    pPDev->PlotDM.dm.dmPaperSize = DMPAPER_USER;
+    pPDev->PlotDM.dm.dmPaperWidth = SPLTODM(cx);
+    pPDev->PlotDM.dm.dmPaperLength = SPLTODM(cy);
+    pPDev->PlotDM.dm.dmOrientation = DMORIENT_PORTRAIT;
+    MercTrace("MercRotaryForm: %ld x %ld um", cx, cy);
 }
 
 void MercPatchCaps(PPDEV pPDev, GDIINFO *pGdi, DEVINFO *pDev)
@@ -768,7 +772,7 @@ BOOL MercTextOut(SURFOBJ *pso, STROBJ *pstro, FONTOBJ *pfo, CLIPOBJ *pco, RECTL 
 
 /* ------------------------------------------------------------------ bands -> rows */
 
-static BOOL StoreRow(PMERCPDEV pm, LONG y, LONG l, LONG px, int dir, const BYTE *obj, ULONG n)
+static BOOL StoreRow(PMERCPDEV pm, LONG y, LONG l, LONG px, const BYTE *obj, ULONG n)
 {
     MROW *r;
     BYTE *rle;
@@ -786,7 +790,6 @@ static BOOL StoreRow(PMERCPDEV pm, LONG y, LONG l, LONG px, int dir, const BYTE 
     r->Y = y;
     r->L = l;
     r->Px = px;
-    r->Dir = dir;
     r->Bytes = n;
     r->Rle = rle;
     r->Clen = merc_rle(obj, n, rle);
@@ -799,6 +802,8 @@ static void ProcessBand(PMERCPDEV pm)
     LONG rows = pm->PageH - pm->BandTop, r, x, y, L, R, Rink;
     ULONG k, n, need;
     int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8;
+    BOOL ed = (depth == 1 && pm->S.Diffusion);              /* store darkness; diffused per page */
+    int sd = ed ? 8 : depth;                                /* bits per stored dot */
     int pw1 = pm->S.Pen[0].Power;
     int lastc = -1, lastpen = 0;
 
@@ -820,10 +825,14 @@ static void ProcessBand(PMERCPDEV pm)
         if (R > pm->PageW) R = pm->PageW;
         if (L >= R)
             continue;
+        if (L < pm->UL) pm->UL = L;
+        if (R > pm->UR) pm->UR = R;
+        if (y < pm->UT) pm->UT = y;
+        if (y + 1 > pm->UB) pm->UB = y + 1;
         Rink = R;                                           /* last pixel column + 1 to read */
-        if (depth == 1)                                     /* GL358 1-bit rows: width a multiple of 32 */
-            R = L + ((R - L + 31) & ~31);
-        n = (depth == 1) ? (ULONG)((R - L + 7) / 8) : (ULONG)(R - L);
+        if (sd == 1)                                        /* whole bytes; trimmed again on output */
+            R = L + ((R - L + 7) & ~7);
+        n = (sd == 1) ? (ULONG)((R - L + 7) / 8) : (ULONG)(R - L);
         need = n + 8;
         if (need > pm->LineSize) {
             if (pm->Line) LocalFree(pm->Line);
@@ -833,8 +842,6 @@ static void ProcessBand(PMERCPDEV pm)
             pm->LineSize = need;
         }
         ZeroMemory(pm->Line, n);
-        if (depth == 1 && pm->S.Diffusion && !ErrDiffuseRow(pm, y))
-            break;
         {
             const BYTE *px = (const BYTE *)pso->pvScan0 + (LONG_PTR)r * pso->lDelta;
             for (x = L; x < Rink; x++) {
@@ -842,29 +849,24 @@ static void ProcessBand(PMERCPDEV pm)
                 int c = p[0] | p[1] << 8 | p[2] << 16, pen, lum, lvl;
                 ULONG i = (ULONG)(x - L);
 
-                if (c == 0xFFFFFF) {
-                    if (depth == 1 && pm->S.Diffusion)
-                        ErrDiffuse(pm, x, y, 0);            /* white still carries error on */
-                    continue;
-                }
+                if (c == 0xFFFFFF)
+                    continue;                               /* darkness 0 (still carries error on) */
                 if (c != lastc) {
                     lastc = c;
                     lastpen = RasterPen(pm, p[2], p[1], p[0]);
                 }
                 pen = lastpen;
-                if (!pm->S.Pen[pen].Raster) {
-                    if (depth == 1 && pm->S.Diffusion)
-                        ErrDiffuse(pm, x, y, 0);
+                if (!pm->S.Pen[pen].Raster)
                     continue;
-                }
                 /* GL358's colour -> grey weights (fitted to its Win7 grey-step print: these
                    reproduce all 25 squares; 31/60/9 and 32/59/9 would too) */
-                lum = (p[2] * 31 + p[1] * 59 + p[0] * 10) / 100;
-                if (depth == 1) {
+                lum = (p[2] * 31 + p[1] * 59 + p[0] * 10 + 50) / 100;   /* rounded: 1a's blue */
+                if (ed) {
                     int dv = 255 - lum - pm->S.Contrast;
-                    BOOL burn = pm->S.Diffusion
-                        ? ErrDiffuse(pm, x, y, dv < 0 ? 0 : (dv > 255 ? 255 : dv))
-                        : pm->S.Dither
+                    pm->Line[i] = (BYTE)(dv < 0 ? 0 : (dv > 255 ? 255 : dv));
+                    pm->PenHits[pen]++;
+                } else if (depth == 1) {
+                    BOOL burn = pm->S.Dither
                         ? DitherBurn(pm->S.Matrix, pm->S.Pattern,
                                      DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y)
                         : lum < pm->S.Threshold;
@@ -889,7 +891,7 @@ static void ProcessBand(PMERCPDEV pm)
             }
         }
         if (pm->S.Mirror) {                                 /* flip the row about the page */
-            if (depth == 8) {
+            if (sd == 8) {
                 for (k = 0; k < n / 2; k++) {
                     BYTE t = pm->Line[k]; pm->Line[k] = pm->Line[n - 1 - k]; pm->Line[n - 1 - k] = t;
                 }
@@ -909,10 +911,7 @@ static void ProcessBand(PMERCPDEV pm)
             L = pm->PageW - R;
             R = pm->PageW - x;
         }
-        /* Every row inside an object uses up a direction, even when it is blank and skipped
-           (PMAG.prn); rows outside every object do not (the 5x1.5 captures). */
-        StoreRow(pm, y, L, R - L, pm->Dir, pm->Line, n);
-        pm->Dir = -pm->Dir;
+        StoreRow(pm, y, L, R - L, pm->Line, n);
     }
     EngUnlockSurface(pso);
 }
@@ -1071,16 +1070,173 @@ static void SortNearest(MVEC *v, ULONG n, int hx, int hy)
     }
 }
 
+/* Error diffusion, as GL358 does it (0x40b06c): one pass over the page's whole drawn area, every row
+   from its top to its bottom (blank rows too, so error is never reset between rows), x counted from
+   the area's left edge and error stopping at its edges. The bands stored darkness (one byte per dot);
+   this replaces those rows with 1-bit rows spanning the area. Checked dot for dot against GL358's 1a
+   (Floyd) print of greystep. */
+static BOOL ErrDiffusePage(PMERCPDEV pm)
+{
+    LONG Ul = pm->UL, Ur = pm->UR, W, y, x;
+    ULONG i = 0, nOld = pm->nRow, nb, maxb = 0;
+    MROW *old = pm->Row;
+    BYTE *dark = NULL, *bits = NULL, *tmp = NULL;
+    int K = (pm->S.Diffusion == 1) ? 2 : 3;
+    BOOL ok = FALSE;
+
+    if (pm->S.Mirror) {                                 /* rows are already in the mirrored frame */
+        Ul = pm->PageW - pm->UR;
+        Ur = pm->PageW - pm->UL;
+    }
+    W = Ur - Ul;
+    if (W <= 0 || !nOld)
+        return TRUE;
+    nb = (ULONG)((W + 7) / 8);
+    for (i = 0; i < nOld; i++)
+        if (old[i].Bytes > maxb)
+            maxb = old[i].Bytes;
+    if (pm->Ed)
+        LocalFree(pm->Ed);
+    pm->EdW = W;
+    pm->Ed = (signed char *)LocalAlloc(LPTR, (SIZE_T)K * W);
+    dark = (BYTE *)LocalAlloc(LMEM_FIXED, W);
+    bits = (BYTE *)LocalAlloc(LMEM_FIXED, nb);
+    tmp = (BYTE *)LocalAlloc(LMEM_FIXED, maxb ? maxb : 1);
+    if (!pm->Ed || !dark || !bits || !tmp)
+        goto out;
+    pm->Row = NULL;
+    pm->nRow = pm->cRow = 0;
+    for (i = 0, y = pm->UT; y < pm->UB; y++) {
+        ZeroMemory(dark, W);
+        while (i < nOld && old[i].Y < y)
+            i++;
+        if (i < nOld && old[i].Y == y) {
+            LONG o = old[i].L - Ul, a;
+            Unrle(old[i].Rle, tmp);
+            for (a = 0; a < (LONG)old[i].Bytes; a++)
+                if (o + a >= 0 && o + a < W)
+                    dark[o + a] = tmp[a];
+        }
+        ZeroMemory(pm->Ed + ((y + K - 1) % K) * W, W);   /* the row furthest ahead starts clean */
+        ZeroMemory(bits, nb);
+        for (x = 0; x < W; x++)
+            if (ErrDiffuse(pm, x, y, dark[x]))
+                bits[x >> 3] |= (BYTE)(0x80 >> (x & 7));
+        if (!StoreRow(pm, y, Ul, W, bits, nb))
+            goto out;
+    }
+    ok = TRUE;
+out:
+    if (pm->Row != old) {
+        for (i = 0; i < nOld; i++)
+            if (old[i].Rle)
+                LocalFree(old[i].Rle);
+        LocalFree(old);
+    }
+    if (dark) LocalFree(dark);
+    if (bits) LocalFree(bits);
+    if (tmp) LocalFree(tmp);
+    return ok;
+}
+
+/* One output row, cut the way GL358's row writer cuts it (0x410e84). */
+typedef struct _OROW {
+    LONG    Y, Left;        /* page dots; Left = first object dot */
+    ULONG   N;              /* object bytes, padded so the whole row is a multiple of 8 bytes */
+    int     Dir;
+    BYTE   *D;
+} OROW;
+
+/* GL358 keeps only the bytes from the first to the last one with a dot in them, on a byte grid that
+   starts at the drawn area's left edge (1-bit: 8 dots a byte; 8-bit: one dot), adds a runway each side
+   and pads the right end until the whole row is a multiple of 8 bytes. Each row then starts at the end
+   nearer the head (ties: left to right), so the first row always runs left to right. Checked on every
+   row of every GL358 capture we have. */
+static OROW *BuildRows(PMERCPDEV pm, int depth, LONG padb, ULONG *pn, LONG *headx)
+{
+    LONG A = pm->S.Mirror ? pm->PageW - pm->UR : pm->UL, head = 0, padpx = padb * 8 / depth;
+    ULONG i, n = 0, maxb = 0;
+    OROW *o;
+    BYTE *buf;
+
+    *pn = 0;
+    for (i = 0; i < pm->nRow; i++)
+        if (pm->Row[i].Bytes > maxb)
+            maxb = pm->Row[i].Bytes;
+    if (!pm->nRow || !(o = (OROW *)LocalAlloc(LPTR, pm->nRow * sizeof(OROW))))
+        return NULL;
+    if (!(buf = (BYTE *)LocalAlloc(LMEM_FIXED, maxb))) {
+        LocalFree(o);
+        return NULL;
+    }
+    for (i = 0; i < pm->nRow; i++) {
+        MROW *r = &pm->Row[i];
+        LONG fx = -1, lx = -1, s, e, X, left, right;
+        ULONG a, nb, extra;
+
+        Unrle(r->Rle, buf);
+        if (depth == 1) {
+            for (a = 0; a < r->Bytes * 8; a++)
+                if (buf[a >> 3] & (0x80 >> (a & 7))) {
+                    if (fx < 0) fx = r->L + (LONG)a;
+                    lx = r->L + (LONG)a;
+                }
+            if (fx < 0)
+                continue;
+            s = A + (((fx - A) >> 3) << 3);
+            e = A + ((((lx - A) >> 3) + 1) << 3);
+            nb = (ULONG)((e - s) / 8);
+        } else {
+            for (a = 0; a < r->Bytes; a++)
+                if (buf[a]) {
+                    if (fx < 0) fx = r->L + (LONG)a;
+                    lx = r->L + (LONG)a;
+                }
+            if (fx < 0)
+                continue;
+            s = fx;
+            e = lx + 1;
+            nb = (ULONG)(e - s);
+        }
+        extra = (8 - (nb + 2 * (ULONG)padb) % 8) % 8;
+        if (!(o[n].D = (BYTE *)LocalAlloc(LPTR, nb + extra)))
+            break;
+        if (depth == 1) {
+            for (X = fx; X <= lx; X++) {
+                LONG b = X - r->L;
+                if (buf[b >> 3] & (0x80 >> (b & 7)))
+                    o[n].D[(X - s) >> 3] |= (BYTE)(0x80 >> ((X - s) & 7));
+            }
+        } else {
+            CopyMemory(o[n].D, buf + (s - r->L), nb);
+        }
+        o[n].Y = r->Y;
+        o[n].Left = s;
+        o[n].N = nb + extra;
+        left = s - padpx;
+        right = left + (LONG)((o[n].N + 2 * (ULONG)padb) * 8 / depth);
+        if (!n)
+            head = left;
+        o[n].Dir = (labs(head - left) <= labs(head - right)) ? 1 : -1;
+        head = (o[n].Dir > 0) ? right : left;
+        n++;
+    }
+    LocalFree(buf);
+    *pn = n;
+    *headx = head;
+    return o;
+}
+
 static void EncodePage(PPDEV pPDev)
 {
     PMERCPDEV pm = MERC(pPDev);
     MERC_MACHINE m;
     MERC_JOB j;
     MERC_WRITER w;
-    LONG dx = 0, dy = 0, padpx, minx, maxx, miny, maxy;
-    ULONG i, k, maxb = 0;
+    LONG dx = 0, dy = 0, padpx, padb, minx, maxx, miny, maxy, headx = 0;
+    ULONG i, k, nOut = 0;
     int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8, best = 0;
-    BYTE *buf;
+    OROW *out = NULL;
 
     if (!pm->nRow && !pm->nVec)
         return;                                         /* nothing to burn: send nothing */
@@ -1103,7 +1259,17 @@ static void EncodePage(PPDEV pPDev)
     j.ScaleY = pm->S.Rotary ? merc_rotary_scale(pm->S.RotaryDia, j.Dpi) : 0;
     j.ParkX = (int)(((LONGLONG)pm->S.ParkX * pm->S.Dpi + 1270) / 2540);
     j.ParkY = (int)(((LONGLONG)pm->S.ParkY * pm->S.Dpi + 1270) / 2540);
-    padpx = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) * 8 / depth : 0;
+    padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
+    padpx = padb * 8 / depth;
+
+    if (depth == 1 && pm->S.Diffusion && !ErrDiffusePage(pm))
+        PLOTERR(("Mercury: out of memory for error diffusion"));
+    if (depth == 8 && pm->S.Mode == MERC_MODE_STAMP)
+        StampShoulder(pm);
+    if (pm->nRow && !(out = BuildRows(pm, depth, padb, &nOut, &headx)))
+        PLOTERR(("Mercury: out of memory for the rows"));
+    if (!nOut && !pm->nVec)
+        return;                                         /* nothing burns after all */
 
     /* mirror vectors the same way as rows: x -> PageW - 1 - x */
     if (pm->S.Mirror)
@@ -1122,12 +1288,9 @@ static void EncodePage(PPDEV pPDev)
         else if (pm->S.VectorMode == MERC_VEC_OPTIMIZED) {
             /* start where the raster block leaves the head (page dots; page origin if no raster) */
             int hx = 0, hy = 0;
-            if (pm->nRow) {
-                MROW *lr = &pm->Row[pm->nRow - 1];
-                LONG padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
-                LONG px = (LONG)((lr->Bytes + 2 * padb) * 8 / depth);
-                hx = lr->Dir > 0 ? lr->L - padpx + px : lr->L - padpx;
-                hy = lr->Y;
+            if (nOut) {
+                hx = (int)headx;
+                hy = (int)out[nOut - 1].Y;
             }
             SortNearest(pm->Vec, pm->nVec, hx, hy);
         } else
@@ -1160,35 +1323,19 @@ static void EncodePage(PPDEV pPDev)
         dy = -((miny + maxy) / 2);
     }
 
-    if (depth == 8 && pm->S.Mode == MERC_MODE_STAMP)
-        StampShoulder(pm);
-
-    if (pm->nRow) {
-        j.StartX = pm->Row[0].L + dx - padpx - 1;       /* PR1,0 then lands on the first row */
-        if (pm->Row[0].Dir < 0) {                       /* first row runs right to left: start at its right end */
-            LONG padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
-            j.StartX += (LONG)((pm->Row[0].Bytes + 2 * padb) * 8 / depth);
-        }
-        j.StartY = pm->Row[0].Y + dy;
+    if (nOut) {
+        j.StartX = out[0].Left + dx - padpx - 1;        /* PR1,0 then lands on the first row */
+        j.StartY = out[0].Y + dy;
     } else {
         j.StartX = pm->Vec[0].XY[0] + dx - 1;
         j.StartY = pm->Vec[0].XY[1] + dy;
         j.VectorPen0 = pm->Vec[0].Pen;
     }
 
-    for (i = 0; i < pm->nRow; i++)
-        if (pm->Row[i].Bytes > maxb)
-            maxb = pm->Row[i].Bytes;
-    buf = maxb ? (BYTE *)LocalAlloc(LMEM_FIXED, maxb) : NULL;
-    if (maxb && !buf)
-        return;
-
     merc_init(&w, &m, &j, SinkOut, pPDev);
-    merc_begin(&w, pm->nRow > 0);
-    for (i = 0; i < pm->nRow && w.Ok; i++) {
-        Unrle(pm->Row[i].Rle, buf);
-        merc_row(&w, pm->Row[i].Y + dy, pm->Row[i].L + dx - padpx, pm->Row[i].Dir, buf, pm->Row[i].Bytes);
-    }
+    merc_begin(&w, nOut > 0);
+    for (i = 0; i < nOut && w.Ok; i++)
+        merc_row(&w, out[i].Y + dy, out[i].Left + dx - padpx, out[i].Dir, out[i].D, out[i].N);
     merc_end_raster(&w);
     for (i = 0; i < pm->nVec && w.Ok; i++) {
         MVEC *v = &pm->Vec[i];
@@ -1201,8 +1348,10 @@ static void EncodePage(PPDEV pPDev)
     merc_finish(&w);
     MercTrace("EncodePage: %lu rows, %lu vectors, ok %d, buffered %ld", pm->nRow, pm->nVec, w.Ok, (LONG)pPDev->cbBufferBytes);
     merc_free(&w);
-    if (buf)
-        LocalFree(buf);
+    for (i = 0; i < nOut; i++)
+        LocalFree(out[i].D);
+    if (out)
+        LocalFree(out);
     if (!w.Ok)
         PLOTERR(("Mercury: writing the job failed"));
 }
@@ -1216,9 +1365,9 @@ BOOL MercStartPage(PPDEV pPDev)
     MercTrace("MercStartPage");
     FreePage(pm);
     pm->BandTop = 0;
-    pm->EdY = -2;
     pm->PageDone = FALSE;
-    pm->Dir = 1;
+    pm->UL = pm->UT = 0x7fffffff;
+    pm->UR = pm->UB = -0x7fffffff;
     return TRUE;
 }
 
