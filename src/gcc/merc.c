@@ -249,9 +249,9 @@ static long find_row(const MERC_LROW *r, long n, long i, long y)
 
 int merc_stamp_shoulder(MERC_LROW *rows, long nrows, int pitch_um, int dpi, int full, const int curve[16])
 {
-    long long pk = (long long)pitch_um * dpi * 1000 / 25400;         /* pitch in 0.001 dots */
-    long n = (long)(pk / 1000) - 1, c, i, x, dy, d, k;
-    int lvl[256], j, best, ok = 0;
+    long P = (long)((long long)pitch_um * dpi / 25400);              /* pitch in whole dots (GL358 0x40c7f9) */
+    long n = P - 1, c, i, x, dy, d, k;
+    int lvl[256], ok = 0;
     unsigned char **h;
 
     if (n < 1 || nrows < 1)
@@ -262,13 +262,8 @@ int merc_stamp_shoulder(MERC_LROW *rows, long nrows, int pitch_um, int dpi, int 
     if (n > 254)
         n = 254;
     c = n + 1;
-    for (k = 1; k <= n; k++) {
-        long long f = ((long long)k * 1000 + 600) * 100;              /* (k + 0.6) * 100, scaled by 1000 */
-        for (best = 0, j = 0; j < 16; j++)
-            if ((long long)curve[j] * pk <= f && curve[j] > best)
-                best = curve[j];
-        lvl[k] = full * best / 100;
-    }
+    for (k = 1; k <= n; k++)                            /* GL358 0x40f189: curve[d * 14 / P + 1] */
+        lvl[k] = full * curve[k * 14 / P + 1] / 100;
     if (!(h = (unsigned char **)calloc(nrows, sizeof(*h))))
         return 0;
     for (i = 0; i < nrows; i++) {                       /* 1-D distance to the nearest unburned dot */

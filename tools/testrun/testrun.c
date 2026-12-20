@@ -142,6 +142,11 @@ static DEVMODEW *Devmode(const wchar_t *printer, PAGE page)
     }
     if (DocumentPropertiesW(NULL, h, (LPWSTR)printer, dm, NULL, DM_OUT_BUFFER) != IDOK)
         goto fail;
+    if ((int)page < 0) {                                /* the printer's saved settings, unchanged */
+        free(out);
+        ClosePrinter(h);
+        return dm;
+    }
     dm->dmPaperSize = DMPAPER_USER;
     dm->dmPaperWidth = page == P_ROTARY50 ? 4400 : 6350;          /* 0.1 mm */
     dm->dmPaperLength = page == P_ROTARY50 ? 1571 : 4580;
@@ -585,10 +590,12 @@ static int Caps(void)
     int i, p, k;
     gLog = _wfopen(L"testrun-caps.txt", L"w, ccs=UTF-8");
     for (i = 0; i < 2; i++)
-        for (p = 0; p < 2; p++) {
-            DEVMODEW *dm = Devmode(Names[i], p ? P_ROTARY50 : P_BED);
+        for (p = 0; p < 3; p++) {
+            /* p = 2: the printer's own saved settings (Printing Preferences), e.g. GL358's Rotary box */
+            DEVMODEW *dm = p < 2 ? Devmode(Names[i], p ? P_ROTARY50 : P_BED) : Devmode(Names[i], (PAGE)-1);
             HDC dc = dm ? CreateDCW(L"WINSPOOL", Names[i], NULL, dm) : NULL;
-            Say(L"\n%s, %s page:\n", Names[i], p ? L"rotary 440 x 157.1 mm" : L"bed 635 x 458 mm");
+            Say(L"\n%s, %s:\n", Names[i], p == 2 ? L"its saved Printing Preferences" :
+                p ? L"rotary 440 x 157.1 mm page" : L"bed 635 x 458 mm page");
             if (!dc) {
                 Say(L"  can't open it (%lu)\n", GetLastError());
             } else {

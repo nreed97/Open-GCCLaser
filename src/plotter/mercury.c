@@ -593,10 +593,22 @@ static void AddPathObj(PPDEV pPDev, PATHOBJ *ppo, CLIPOBJ *pco, LONG grow)
     RECTL r;
 
     PATHOBJ_vGetBounds(ppo, &rf);
-    r.left   = (rf.xLeft >> 4) - grow;
-    r.top    = (rf.yTop >> 4) - grow;
-    r.right  = ((rf.xRight + 15) >> 4) + 1 + grow;
-    r.bottom = ((rf.yBottom + 15) >> 4) + 1 + grow;
+    if (!grow) {
+        /* A fill covers the pixels whose centres lie in [left, right) x [top, bottom) (GDI's fill
+           rule; pixel centres are on whole device coordinates). GDI reports right and bottom one FIX
+           unit past the edge (a polygon to x = 335 gives xRight = 5361), hence the 14. The drawn
+           area's right edge decides where error diffusion drops its error, so it must not be wider
+           than GL358's: one extra column changed 927 dots in CorelDRAW's 1a print. */
+        r.left   = (rf.xLeft + 15) >> 4;
+        r.top    = (rf.yTop + 15) >> 4;
+        r.right  = (rf.xRight + 14) >> 4;
+        r.bottom = (rf.yBottom + 14) >> 4;
+    } else {                                            /* strokes: their width, plus a dot */
+        r.left   = (rf.xLeft >> 4) - grow;
+        r.top    = (rf.yTop >> 4) - grow;
+        r.right  = ((rf.xRight + 15) >> 4) + 1 + grow;
+        r.bottom = ((rf.yBottom + 15) >> 4) + 1 + grow;
+    }
     AddObj(pPDev, &r, pco);
 }
 
@@ -1083,6 +1095,8 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
     BYTE *dark = NULL, *bits = NULL, *tmp = NULL;
     int K = (pm->S.Diffusion == 1) ? 2 : 3;
     BOOL ok = FALSE;
+
+    MercTrace("ErrDiffusePage: area %ld,%ld - %ld,%ld", pm->UL, pm->UT, pm->UR, pm->UB);
 
     if (pm->S.Mirror) {                                 /* rows are already in the mirrored frame */
         Ul = pm->PageW - pm->UR;
