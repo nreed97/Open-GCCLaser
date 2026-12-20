@@ -82,6 +82,8 @@ Compress-Archive -Path "$pkg7\*" -DestinationPath $zip
 $pkg10 = Join-Path $root 'build\package-win10'
 if (Test-Path $pkg10) { Remove-Item $pkg10 -Recurse -Force }
 Copy-Item $pkg $pkg10 -Recurse
+New-Item -ItemType Directory (Join-Path $pkg10 'tools') | Out-Null
+Copy-Item (Join-Path $root 'build\x64\release\lptdiag.exe') (Join-Path $pkg10 'tools')
 Copy-Item (Join-Path $PSScriptRoot 'install.cmd'), (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'uninstall.cmd'), (Join-Path $PSScriptRoot 'uninstall.ps1') $pkg10
 $zip10 = Join-Path $root 'build\OpenGCCLaser-test-driver-win10-11.zip'
 if (Test-Path $zip10) { Remove-Item $zip10 }
