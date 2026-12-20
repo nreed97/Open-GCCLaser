@@ -68,8 +68,8 @@ link %LFLAGS% /OUT:"%OUT%\plotgpc.exe" /PDB:"%OUT%\plotgpc.pdb" "%OBJ%\plotgpc\*
 echo [6/6] merctest.exe (encoder replay test)
 cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC%\gcc\merc.c" "%ROOT%tools\merctest\merctest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
-cl %CFLAGS% /Fo"%OBJ%\gditest\gditest.obj" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" || goto :fail
-link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
+cl %CFLAGS% /I"%SRC%\inc" /Fo"%OBJ%\gditest\\" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" "%SRC%\lib\mercset.c" || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\*.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
 cl %CFLAGS% /I"%SRC%\inc" /Fo"%OBJ%\mertest\\" /Fd"%OBJ%\mertest\vc.pdb" "%SRC%\lib\mercfile.c" "%SRC%\lib\mercset.c" "%ROOT%tools\mertest\mertest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\mertest.exe" /PDB:"%OUT%\mertest.pdb" "%OBJ%\mertest\*.obj" kernel32.lib || goto :fail
 cl %CFLAGS% /I"%SRC%\inc" /Fo"%OBJ%\uitest\uitest.obj" /Fd"%OBJ%\uitest\vc.pdb" "%ROOT%tools\uitest\uitest.c" || goto :fail

@@ -9,6 +9,7 @@ The spec holds only what a driver knows before writing: settings, the start poin
 Everything else (runway padding, RLE, row reversal, head moves, frequencies, the end move)
 is computed by encode(), so a byte-exact match validates those rules.
 """
+import re
 import os
 import sys
 
@@ -34,6 +35,7 @@ class Spec:
         self.rows = []            # (y, left, dir, objbytes) with objbytes left-to-right
         self.vectors = []         # (pen, [(x, y), ...]) absolute dots
         self.vector_pen0 = None   # pen selected before ESC%E in vector-only jobs
+        self.nopark = False       # Home "Without Home": no park move at the end
         self.scale_y = None       # rotary: SC Y value (diameter_um * dpi // 88973); Home jobs then skip the park move
 
 
@@ -91,20 +93,22 @@ def encode(s):
         w(b"PU;" + move + b"%d,%d;SP%d;" % (sx, sy, pen0) + ESC + b"%E;")
     cur_pen = None
     for pen, pts in s.vectors:
+        pr = False
         if pen != cur_pen:
-            w(b"SP%d;" % pen + (b"PR;" if cur_pen is None else b""))
+            pr = cur_pen is None
+            w(b"SP%d;" % pen + (b"PR;" if pr else b""))
             cur_pen = pen
         x0, y0 = pts[0]
-        if (x0, y0) != (hx, hy):
-            w(b"PU%d,%d;" % (x0 - hx, y0 - hy))
+        if (x0, y0) != (hx, hy):            # PR; before every pen-up move (once after the first SP)
+            w((b"" if pr else b"PR;") + b"PU%d,%d;" % (x0 - hx, y0 - hy))
         hx, hy = x0, y0
         for x, y in pts[1:]:
             w(b"PD%d,%d;" % (x - hx, y - hy))
             hx, hy = x, y
     if s.vectors:
         w(b"PU;")
-    if s.home and s.scale_y:
-        pass                          # rotary: no park move
+    if s.home and (s.scale_y or s.nopark):
+        pass                          # rotary, Without Home: no park move
     elif s.home:
         w(b"PR%d,%d;" % (s.park[0] - hx, s.park[1] - hy))
     else:
@@ -151,7 +155,9 @@ def extract(data):
     # gccview tracks the head as sent; the driver's frame is one dot right in vector-only jobs
     dx = 0 if job.rows else 1
     s.vectors = [(pen, [(x + dx, y) for x, y in pts]) for pen, pts in job.vectors]
-    if s.home and not s.scale_y:
+    if s.home and not s.scale_y and not re.search(rb"PR-?\d+,-?\d+;PG;\s*$", data):
+        s.nopark = True
+    if s.home and not s.scale_y and not s.nopark:
         # park point = head position before the last PR + that PR
         s.park = (0, 0)
         tmp = Spec()
@@ -177,6 +183,8 @@ def dump_spec(s, out):
     p("start %s %d %d\n" % ("home" if s.home else "rel", *s.start))
     if s.scale_y:
         p("scaley %d\n" % s.scale_y)
+    if s.nopark:
+        p("nopark\n")
     if s.home and s.park:
         p("park %d %d\n" % s.park)
     p("depth %d\nrasterpen %d\n" % (s.depth, s.raster_pen))

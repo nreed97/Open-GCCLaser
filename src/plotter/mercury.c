@@ -110,6 +110,32 @@ static int DitherLevel(int n, int dark, int contrast)
     return lvl < 0 ? 0 : (lvl > n * n ? n * n : lvl);
 }
 
+/* Enhance (Raster Setting), from GL358's code: sub_40db3c gives a fine level
+   L = (D[n] * darkness + 127) / 256 + the contrast shift, clamped to 0..min(D[n], 255), and
+   NeedFillPattern (0x40ddb8, second branch) turns it into a screen level with an m x m Bayer screen
+   between levels: level = L / m^2, plus 1 where the Bayer cell for L mod m^2 is set (always once
+   L >= n^2 m^2). Checked dot for dot on six bars of GL358's greystep print with Enhance on. */
+static BOOL EnhanceBurn(int n, int pattern, int dark, int contrast, BOOL invert, LONG x, LONG y)
+{
+    static const int D[9] = { 0, 0, 256, 225, 256, 225, 144, 196, 256 };
+    static const int M[9] = { 0, 0, 8, 5, 4, 3, 2, 2, 2 };
+    int m = M[n], mx = D[n] > 255 ? 255 : D[n], L, lvl;
+
+    L = (D[n] * dark + 127) / 256 + ((contrast >= 0) ? (-8 - contrast) / 16 : (contrast + 8) / -16);
+    L = L < 0 ? 0 : (L > mx ? mx : L);
+    if (invert)
+        L = mx - L;                                     /* not checked against GL358 */
+    if (L <= 0)
+        lvl = 0;
+    else {
+        BOOL e = (BOOL)((Gl358Screen[m - 2][1][L % (m * m)] >> ((y % m) * m + x % m)) & 1);
+        lvl = L / (m * m) + ((e || L >= n * n * m * m) ? 1 : 0);
+    }
+    if (lvl > n * n)
+        lvl = n * n;
+    return DitherBurn(n, pattern, lvl, x, y);
+}
+
 /* GL358's error diffusion (Halftone = Error Diffusion; 0x40e0cf Floyd, 0x40e2af Stucki, 0x40e7f0
    Jarvis). v = darkness - Contrast (0..255). Errors live in signed bytes, K rows (2 Floyd, 3 others)
    indexed by y mod K; a dot burns when error + v >= 127, and then 255 is taken off. Weights are each
@@ -256,20 +282,22 @@ LONG MercDpi(PPDEV pPDev)
     return MERC(pPDev) ? MERC(pPDev)->S.Dpi : 0;
 }
 
-/* Rotary Fixture on: GL358's UI (0x40db62) switches the page to DEFAULT_X (440 mm) wide and
+/* Rotary Fixture on: GL358's UI (0x40db62) switches the page to DEFAULT_X (440 mm, or the field width
+   set on the Paper / Rotary tab) wide and
    round(diameter x 3.1416) long, so a design centred on the page is centred on the circumference.
    Do the same to the form, whatever paper the application asked for, so the application lays the
    page out on that size. Units: 0.001 mm. */
 void MercRotaryForm(PPDEV pPDev)
 {
     PMERCPDEV pm = MERC(pPDev);
-    LONG cx = 440000, cy;
+    LONG cx, cy;
 
     /* GL358's job page in rotary mode is 440 mm x pi*d: with the bed instead (0.3.0.19), CorelDRAW
        stretched its 440 x 157 mm page onto the bed. (testrun caps can't show this: it doesn't tick
        GL358's Rotary box.) [Rotary] Page=0 reports the bed. */
     if (!pm || !pm->S.Rotary || !pm->S.RotaryPage)
         return;
+    cx = pm->S.RotaryWidth;                             /* GL358 FIELD_X, 440 mm unless changed */
     cy = (LONG)(((LONGLONG)pm->S.RotaryDia * 31416 + 5000) / 10000);
     pPDev->CurForm.Size.cx = pPDev->CurPaper.Size.cx = cx;
     pPDev->CurForm.Size.cy = pPDev->CurPaper.Size.cy = cy;
@@ -688,7 +716,7 @@ static void ProcessBand(PMERCPDEV pm)
     LONG rows = pm->PageH - pm->BandTop, r, x, y, L, R, Rink;
     ULONG k, n, need;
     int depth = (pm->S.Mode == MERC_MODE_BW) ? 1 : 8;
-    BOOL ed = (depth == 1 && pm->S.Diffusion);              /* store darkness; diffused per page */
+    BOOL ed = (depth == 1 && (pm->S.Diffusion || pm->S.Invert));   /* store darkness; halftoned per page */
     int sd = ed ? 8 : depth;                                /* bits per stored dot */
     int pw1 = pm->S.Pen[0].Power;
     int lastc = -1, lastpen = 0;
@@ -747,15 +775,18 @@ static void ProcessBand(PMERCPDEV pm)
                 /* GL358's colour -> grey weights (fitted to its Win7 grey-step print: these
                    reproduce all 25 squares; 31/60/9 and 32/59/9 would too) */
                 lum = (p[2] * 31 + p[1] * 59 + p[0] * 10 + 50) / 100;   /* rounded: 1a's blue */
-                if (ed) {
+                if (ed && pm->S.Invert) {
+                    pm->Line[i] = (BYTE)(255 - lum);        /* raw darkness: inverted in HalftonePage */
+                    pm->PenHits[pen]++;
+                } else if (ed) {
                     int dv = 255 - lum - pm->S.Contrast;
                     pm->Line[i] = (BYTE)(dv < 0 ? 0 : (dv > 255 ? 255 : dv));
                     pm->PenHits[pen]++;
                 } else if (depth == 1) {
-                    BOOL burn = pm->S.Dither
-                        ? DitherBurn(pm->S.Matrix, pm->S.Pattern,
-                                     DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y)
-                        : lum < pm->S.Threshold;
+                    BOOL burn = !pm->S.Dither ? lum < pm->S.Threshold
+                        : pm->S.Enhance ? EnhanceBurn(pm->S.Matrix, pm->S.Pattern, 255 - lum, pm->S.Contrast, FALSE, x, y)
+                        : DitherBurn(pm->S.Matrix, pm->S.Pattern,
+                                     DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y);
                     if (burn) {
                         pm->Line[i >> 3] |= (BYTE)(0x80 >> (i & 7));
                         pm->PenHits[pen]++;
@@ -960,7 +991,7 @@ static void SortNearest(MVEC *v, ULONG n, int hx, int hy)
    from its top to its bottom (blank rows too, so error is never reset between rows), x counted from
    the area's left edge and error stopping at its edges. The bands stored darkness (one byte per dot);
    this replaces those rows with 1-bit rows spanning the area. Checked dot for dot against GL358's 1a
-   (Floyd) print of greystep. */
+   (Floyd) print of greystep. Invert (any halftone) uses the same pass: the area's blank dots burn. */
 static BOOL ErrDiffusePage(PMERCPDEV pm)
 {
     LONG Ul = pm->UL, Ur = pm->UR, W, y, x;
@@ -1007,9 +1038,28 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
         }
         ZeroMemory(pm->Ed + ((y + K - 1) % K) * W, W);   /* the row furthest ahead starts clean */
         ZeroMemory(bits, nb);
-        for (x = 0; x < W; x++)
-            if (ErrDiffuse(pm, x, y, dark[x]))
+        for (x = 0; x < W; x++) {
+            BOOL burn;
+            int v = dark[x];
+
+            if (!pm->S.Invert)
+                burn = ErrDiffuse(pm, x, y, v);
+            else if (!v)                                /* Invert: blank (and white) dots burn */
+                burn = TRUE;
+            else if (pm->S.Diffusion) {                 /* not checked against GL358 */
+                int dv = v - pm->S.Contrast;
+                dv = dv < 0 ? 0 : dv > 255 ? 255 : dv;
+                burn = ErrDiffuse(pm, x, y, 255 - dv);
+            } else if (pm->S.Dither && pm->S.Enhance)
+                burn = EnhanceBurn(pm->S.Matrix, pm->S.Pattern, v, pm->S.Contrast, TRUE, Ul + x, y);
+            else if (pm->S.Dither)                      /* GL358: level n^2 - the usual level (invert.prn) */
+                burn = DitherBurn(pm->S.Matrix, pm->S.Pattern,
+                                  pm->S.Matrix * pm->S.Matrix - DitherLevel(pm->S.Matrix, v, pm->S.Contrast), Ul + x, y);
+            else
+                burn = 255 - v >= pm->S.Threshold;
+            if (burn)
                 bits[x >> 3] |= (BYTE)(0x80 >> (x & 7));
+        }
         if (!StoreRow(pm, y, Ul, W, bits, nb))
             goto out;
     }
@@ -1043,7 +1093,7 @@ typedef struct _OROW {
 static OROW *BuildRows(PMERCPDEV pm, int depth, LONG padb, ULONG *pn, LONG *headx)
 {
     LONG A = pm->S.Mirror ? pm->PageW - pm->UR : pm->UL, head = 0, padpx = padb * 8 / depth;
-    ULONG i, n = 0, maxb = 0;
+    ULONG i, k, n = 0, maxb = 0;
     OROW *o;
     BYTE *buf;
 
@@ -1057,8 +1107,8 @@ static OROW *BuildRows(PMERCPDEV pm, int depth, LONG padb, ULONG *pn, LONG *head
         LocalFree(o);
         return NULL;
     }
-    for (i = 0; i < pm->nRow; i++) {
-        MROW *r = &pm->Row[i];
+    for (k = 0; k < pm->nRow; k++) {                /* Bottom Up: the bottom row first (GL358 capture) */
+        MROW *r = &pm->Row[pm->S.BottomUp ? pm->nRow - 1 - k : k];
         LONG fx = -1, lx = -1, s, e, X, left, right;
         ULONG a, nb, extra;
 
@@ -1141,7 +1191,8 @@ static void EncodePage(PPDEV pPDev)
     }
     j.Ppi = pm->S.Ppi;
     j.Dpi = pm->S.Dpi;
-    j.Home = (pm->S.Position == MERC_POS_HOME);
+    j.Home = (pm->S.Position == MERC_POS_HOME || pm->S.Position == MERC_POS_NOHOME);
+    j.NoPark = (pm->S.Position == MERC_POS_NOHOME);
     j.Depth = depth;
     j.RasterPen = best + 1;
     j.UseRunway = pm->S.UseRunway;
@@ -1151,7 +1202,7 @@ static void EncodePage(PPDEV pPDev)
     padb = pm->S.UseRunway ? merc_runway_bytes(&m, j.Pens[0].Speed, j.Dpi, depth) : 0;
     padpx = padb * 8 / depth;
 
-    if (depth == 1 && pm->S.Diffusion && !ErrDiffusePage(pm))
+    if (depth == 1 && (pm->S.Diffusion || pm->S.Invert) && !ErrDiffusePage(pm))
         PLOTERR(("Mercury: out of memory for error diffusion"));
     if (depth == 8 && pm->S.Mode == MERC_MODE_STAMP)
         StampShoulder(pm);
@@ -1189,7 +1240,7 @@ static void EncodePage(PPDEV pPDev)
     /* Home: GL358 adds LEN_MAX mm + OFFSET um to every X (0x40cb31 / 0x40cb8d, used at 0x4110ea),
        each converted to dots and truncated: 472 + 19 = 491 at 500 DPI (position.pdf). With the
        rotary fixture, its Offset replaces OFFSET but LEN_MAX stays (CorelDRAW 3g: 472). */
-    if (pm->S.Position == MERC_POS_HOME)
+    if (j.Home)
         dx = (LONG)((LONGLONG)pm->S.LenMax * pm->S.Dpi * 10 / 254) +
              (LONG)((LONGLONG)(pm->S.Rotary ? pm->S.RotaryOff : pm->S.MachOff) * pm->S.Dpi / 25400);
 

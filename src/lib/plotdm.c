@@ -1366,7 +1366,8 @@ Revision History:
     // check if they have correct EXTDEVMODE stuff
     //
 
-    if ((PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE) &&
+    if (((PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE) ||
+         (PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE_V1)) &&
         (PlotDMIn.PrivID == PLOTDM_PRIV_ID)             &&
         (PlotDMIn.PrivVer == PLOTDM_PRIV_VER)) {
 
@@ -1380,8 +1381,9 @@ Revision History:
         pPlotDMTo->merc = PlotDMIn.merc;
 
         if ((pPlotDMTo->merc.Magic == MERCDM_MAGIC) &&
-            (pPlotDMTo->merc.Size == sizeof(MSET))) {
+            (MercUpgradeSettings(&(pPlotDMTo->merc.S), pPlotDMTo->merc.Size))) {
 
+            pPlotDMTo->merc.Size = sizeof(MSET);
             MercClampSettings(&(pPlotDMTo->merc.S));
 
         } else {

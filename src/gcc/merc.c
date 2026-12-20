@@ -222,15 +222,18 @@ int merc_end_raster(MERC_WRITER *w)
 int merc_path(MERC_WRITER *w, int pen, const int *xy, unsigned long npts)
 {
     unsigned long i;
+    int pr = 0;
 
     if (!npts)
         return w->Ok;
+    /* GL358: PR; after the section's first SP and before every pen-up move (vectest, Dec 20) */
     if (pen != w->CurPen) {
         putf(w, w->CurPen ? "SP%d;" : "SP%d;PR;", pen);
+        pr = !w->CurPen;
         w->CurPen = pen;
     }
     if (xy[0] != w->HeadX || xy[1] != w->HeadY)
-        putf(w, "PU%d,%d;", xy[0] - w->HeadX, xy[1] - w->HeadY);
+        putf(w, pr ? "PU%d,%d;" : "PR;PU%d,%d;", xy[0] - w->HeadX, xy[1] - w->HeadY);
     w->HeadX = xy[0];
     w->HeadY = xy[1];
     for (i = 1; i < npts; i++) {
@@ -321,7 +324,7 @@ int merc_finish(MERC_WRITER *w)
 {
     if (w->Paths)
         put(w, "PU;", 3);
-    if (w->J.Home && w->J.ScaleY)                   /* rotary: no park move (rotary captures) */
+    if (w->J.Home && (w->J.ScaleY || w->J.NoPark))  /* rotary, Without Home: no park move (captures) */
         put(w, "PG;", 3);
     else if (w->J.Home)
         putf(w, "PR%d,%d;PG;", w->J.ParkX - w->HeadX, w->J.ParkY - w->HeadY);

@@ -320,6 +320,32 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
   writes GL358's rotary field (440 × π·d). Save and Load through the file dialogs confirmed on the
   laptop.
 
+### Invert, Enhance, Bottom Up, Without Home, rotary field width (Dec 20, driver 0.3.0.36)
+
+From the user's GL358 prints of greystep, vectest and rotary50 (CorelDRAW on Windows 7; not in the
+repo) and GL358_MER.dll:
+
+- **Without Home:** Home without the park move at the end (`PR…;` before `PG`). Byte-identical replay.
+- **Bottom Up:** the same rows sent bottom row first. Byte-identical replay.
+- **Invert:** over the page's drawn area, each dot's dither level is n² − the usual level, and blank
+  dots burn solid. Matches GL358's invert print dot for dot on six grey bars (8×8 Dot). With error
+  diffusion or Enhance it is our guess.
+- **Enhance:** sub_40db3c (0x40db3c) gives a fine level L = (D·darkness + 127) / 256 (D = n²m², at most
+  256), and NeedFillPattern (0x40ddb8) uses an m × m Bayer screen between levels (m = 2 for 6×6–8×8):
+  level = L / m² + 1 where that Bayer cell is set. Matches GL358's Enhance print dot for dot on six bars.
+  The prints were made with a GL358 contrast that shifts the level by +1; the code handles that.
+- **Several cut paths:** GL358 sends `PR;` after the vector section's first `SP` and before every pen-up
+  move (vectest print). We sent it only once, so designs with several cuts differed; fixed, and every
+  golden capture still matches.
+- **Rotary field width** (GL358's `FIELD_X`): the rotary page is width × π·d; the job header doesn't
+  change (`SC` depends on the diameter only).
+- **PPI** is a single job setting in GL358 (not per pen) and already matched.
+- **Manual Color Fill:** fills go solid on separate pens (pens 3, 5, 7 for the user's black, red and
+  green squares) in one raster block with `SP` between them. How GL358 picks the pen isn't known yet.
+- New settings: `Invert`, `Enhance`, `BottomUp`, `Position=NOHOME`, `[Rotary] Width`; on the tabs, in the
+  tree and in .MER files. A devmode saved by 0.3.0.35 or earlier is upgraded (new fields at defaults).
+- `gditest` takes `invert enhance bottomup nohome errdif` to print with those settings.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

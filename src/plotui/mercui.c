@@ -33,6 +33,7 @@ enum {
     ID_HALFTONE, ID_MATRIX, ID_PATTERN, ID_DIFFUSION, ID_CONTRAST, ID_THRESHOLD,
     ID_PITCH,
     ID_ROTARY, ID_ROTDIA, ID_ROTOFF, ID_ROTPAGE,
+    ID_INVERT, ID_BOTTOMUP, ID_ENHANCE, ID_ROTWIDTH,
     ID_LENMAX, ID_MACHOFF,
     ID_SHOULDER = 100,                      /* + 0..15 */
     ID_PEN      = 200                       /* + pen * PF_COUNT + PF_* */
@@ -59,7 +60,7 @@ static PCWSTR Source[]     = { L"These settings", L"mercury.ini (driver folder)"
 static PCWSTR Dpis[]       = { L"200", L"250", L"300", L"500", L"600", L"1000", NULL };
 static const int DpiVal[]  = { 200, 250, 300, 500, 600, 1000 };
 static PCWSTR Modes[]      = { L"Black & White", L"3D", L"Stamp", NULL };
-static PCWSTR Positions[]  = { L"Home", L"Relative", L"Center", NULL };
+static PCWSTR Positions[]  = { L"Home", L"Without Home", L"Relative", L"Center", NULL };
 static PCWSTR Vectors[]    = { L"Normal", L"All Raster", L"Vector Sorting", L"Optimization Sorting", NULL };
 static PCWSTR Halftones[]  = { L"Dithering", L"Error Diffusion", L"Threshold", NULL };
 static PCWSTR Patterns[]   = { L"Dot", L"Bayer", L"Corner", NULL };
@@ -92,22 +93,26 @@ static const MSPEC Spec[] = {
     { 2, K_LIST, 0, ID_MODE,      L"Mode",                        Modes,      0, 0,     NULL },
     { 2, K_LIST, 0, ID_POSITION,  L"Position",                    Positions,  0, 0,     NULL },
     { 2, K_LIST, 0, ID_MIRROR,    L"Mirror",                      NoYes,      0, 0,     NULL },
+    { 2, K_LIST, 0, ID_BOTTOMUP,  L"Bottom up",                   NoYes,      0, 0,     NULL },
     { 2, K_LIST, 0, ID_RUNWAY,    L"Use acceleration area",       NoYes,      0, 0,     NULL },
     { 2, K_LIST, 0, ID_VECTOR,    L"Vector function",             Vectors,    0, 0,     NULL },
     { 1, K_HDR,  0, ID_NONE,      L"Raster (Black & White)",      NULL,       0, 0,     NULL },
     { 2, K_LIST, 0, ID_HALFTONE,  L"Halftone",                    Halftones,  0, 0,     NULL },
     { 2, K_UD,   0, ID_MATRIX,    L"Dithering matrix",            NULL,       2, 8,     L"x n" },
     { 2, K_LIST, 0, ID_PATTERN,   L"Pattern type",                Patterns,   0, 0,     NULL },
+    { 2, K_LIST, 0, ID_ENHANCE,   L"Enhance (dithering)",         NoYes,      0, 0,     NULL },
     { 2, K_LIST, 0, ID_DIFFUSION, L"Diffusion type",              Diffusions, 0, 0,     NULL },
     { 2, K_UD,   0, ID_CONTRAST,  L"Contrast",                    NULL,    -255, 255,   L"" },
     { 2, K_UD,   0, ID_THRESHOLD, L"Threshold (Threshold only)",  NULL,       0, 256,   L"" },
+    { 2, K_LIST, 0, ID_INVERT,    L"Invert",                      NoYes,      0, 0,     NULL },
     { 1, K_HDR,  0, ID_NONE,      L"Stamp",                       NULL,       0, 0,     NULL },
     { 2, K_UD,   0, ID_PITCH,     L"Pitch",                       NULL,       1, 30000, L"\x00B5m" },
     { 1, K_HDR,  0, ID_NONE,      L"Rotary fixture",              NULL,       0, 0,     NULL },
     { 2, K_LIST, 0, ID_ROTARY,    L"Rotary fixture",              NoYes,      0, 0,     NULL },
     { 2, K_UD,   0, ID_ROTDIA,    L"Diameter",                    NULL,     100, 30000, L"x 0.01 mm" },
     { 2, K_UD,   0, ID_ROTOFF,    L"Offset",                      NULL,       0, 30000, L"x 0.01 mm" },
-    { 2, K_LIST, 0, ID_ROTPAGE,   L"Page 440 mm x \x03C0 \x00D7 diameter", NoYes, 0, 0, NULL },
+    { 2, K_UD,   0, ID_ROTWIDTH,  L"Field width",                 NULL,    1000, 100000, L"x 0.01 mm" },
+    { 2, K_LIST, 0, ID_ROTPAGE,   L"Page: field width \x00D7 \x03C0 \x00D7 diameter", NoYes, 0, 0, NULL },
     { 1, K_HDR,  1, ID_NONE,      L"Machine origin (GL358_MER.ini [MACHINE])", NULL, 0, 0, NULL },
     { 2, K_UD,   0, ID_LENMAX,    L"LEN_MAX",                     NULL,       0, 1000,  L"mm" },
     { 2, K_UD,   0, ID_MACHOFF,   L"OFFSET",                      NULL,       0, 30000, L"\x00B5m" },
@@ -115,7 +120,7 @@ static const MSPEC Spec[] = {
 };
 
 #define SPEC_COUNT      (sizeof(Spec) / sizeof(Spec[0]))
-#define IDX_AFTER_PITCH 19                  /* shoulder header goes before Spec[19] ("Rotary fixture") */
+#define IDX_AFTER_PITCH 22                  /* shoulder header goes before Spec[19] ("Rotary fixture") */
 #define ITEM_COUNT      (SPEC_COUNT + 1 + 16 + MERC_PEN_COUNT * (1 + PF_COUNT))
 
 static const MSPEC ShoulderHdr = { 2, K_HDR, 1, ID_NONE, L"Shoulder level curve", NULL, 0, 0, NULL };
@@ -168,7 +173,7 @@ static LONG GetVal(const MSET *s, int id)
     case ID_DPI:       return ListIndex(DpiVal, 6, s->Dpi);
     case ID_PPI:       return s->Ppi;
     case ID_MODE:      return s->Mode == MERC_MODE_3D ? 1 : s->Mode == MERC_MODE_STAMP ? 2 : 0;
-    case ID_POSITION:  return s->Position == MERC_POS_RELATIVE ? 1 : s->Position == MERC_POS_CENTER ? 2 : 0;
+    case ID_POSITION:  return s->Position;     /* list = MERC_POS_*: Home, Without Home, Relative, Center */
     case ID_MIRROR:    return s->Mirror;
     case ID_RUNWAY:    return s->UseRunway;
     case ID_VECTOR:    return s->VectorMode;
@@ -183,6 +188,10 @@ static LONG GetVal(const MSET *s, int id)
     case ID_ROTDIA:    return (s->RotaryDia + 5) / 10;
     case ID_ROTOFF:    return (s->RotaryOff + 5) / 10;
     case ID_ROTPAGE:   return s->RotaryPage;
+    case ID_ROTWIDTH:  return (s->RotaryWidth + 5) / 10;
+    case ID_INVERT:    return s->Invert;
+    case ID_BOTTOMUP:  return s->BottomUp;
+    case ID_ENHANCE:   return s->Enhance;
     case ID_LENMAX:    return s->LenMax;
     case ID_MACHOFF:   return s->MachOff;
     }
@@ -213,7 +222,7 @@ static void SetVal(MSET *s, int id, LONG v, LONG halftone)
     case ID_DPI:       s->Dpi = DpiVal[(v >= 0 && v < 6) ? v : 3]; break;
     case ID_PPI:       s->Ppi = v; break;
     case ID_MODE:      s->Mode = v == 1 ? MERC_MODE_3D : v == 2 ? MERC_MODE_STAMP : MERC_MODE_BW; break;
-    case ID_POSITION:  s->Position = v == 1 ? MERC_POS_RELATIVE : v == 2 ? MERC_POS_CENTER : MERC_POS_HOME; break;
+    case ID_POSITION:  s->Position = v; break;   /* MercClampSettings checks it */
     case ID_MIRROR:    s->Mirror = v; break;
     case ID_RUNWAY:    s->UseRunway = v; break;
     case ID_VECTOR:    s->VectorMode = v; break;
@@ -228,6 +237,10 @@ static void SetVal(MSET *s, int id, LONG v, LONG halftone)
     case ID_ROTDIA:    s->RotaryDia = v * 10; break;
     case ID_ROTOFF:    s->RotaryOff = v * 10; break;
     case ID_ROTPAGE:   s->RotaryPage = v; break;
+    case ID_ROTWIDTH:  s->RotaryWidth = v * 10; break;
+    case ID_INVERT:    s->Invert = v; break;
+    case ID_BOTTOMUP:  s->BottomUp = v; break;
+    case ID_ENHANCE:   s->Enhance = v; break;
     case ID_LENMAX:    s->LenMax = v; break;
     case ID_MACHOFF:   s->MachOff = v; break;
     }

@@ -105,7 +105,7 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
     if (Get(&r, L"OPTION", L"PPI", &v)) s->Ppi = v;
     if (Get(&r, L"OPTION", L"MIRROR", &v)) s->Mirror = v != 0;
     if (Get(&r, L"OPTION", L"USE_ACC_AREA", &v)) s->UseRunway = v != 0;
-    Unsupported(&r, L"OPTION", L"INVERT", L"Invert isn't supported yet");
+    if (Get(&r, L"OPTION", L"INVERT", &v)) s->Invert = v != 0;
     Unsupported(&r, L"OPTION", L"IMMEDIATE", L"Immediately isn't supported");
 
     /* [PEN] */
@@ -128,19 +128,13 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
     }
 
     /* [ADVANCE] */
-    if (Get(&r, L"ADVANCE", L"POSITION", &v)) {
-        if (v == 1) {
-            if (!(Get(&r, L"PAPER", L"ROTARY", &i) && i))
-                Note(&r, L"Position \"Without Home\" isn't supported: Home is used");
-            s->Position = MERC_POS_HOME;            /* GL358: rotary always starts from Home */
-        } else
-            s->Position = v == 2 ? MERC_POS_RELATIVE : v == 3 ? MERC_POS_CENTER : MERC_POS_HOME;
-    }
+    if (Get(&r, L"ADVANCE", L"POSITION", &v))
+        s->Position = v;                            /* same values; MercClampSettings checks it */
+    if (Get(&r, L"ADVANCE", L"BOTTOM_UP", &v)) s->BottomUp = v != 0;
     if (Get(&r, L"ADVANCE", L"VECTOR_FUNCTION", &v)) s->VectorMode = v;
     Unsupported(&r, L"ADVANCE", L"SCALING_X", L"X scaling isn't supported");
     Unsupported(&r, L"ADVANCE", L"SCALING_Y", L"Y scaling isn't supported");
     Unsupported(&r, L"ADVANCE", L"BORDER_CHECK", L"Border isn't supported");
-    Unsupported(&r, L"ADVANCE", L"BOTTOM_UP", L"Bottom Up isn't supported");
     Unsupported(&r, L"ADVANCE", L"CLUSTER_CHECK", L"Cluster isn't supported");
     Unsupported(&r, L"ADVANCE", L"NO_SKIP_WHITE", L"No Skip White isn't supported");
     Unsupported(&r, L"ADVANCE", L"LOW_SPEED", L"Low Speed isn't supported");
@@ -156,10 +150,9 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
     {
         int fx, fy;
         if (Get(&r, L"PAPER", L"FIELD_X", &fx) && Get(&r, L"PAPER", L"FIELD_Y", &fy)) {
-            if (s->Rotary) {
-                if (fx != 440000)
-                    Note(&r, L"rotary field width %d.%03d mm: this driver uses 440 mm", fx / 1000, fx % 1000);
-            } else if (fx != 635000 || fy != 458000)
+            if (s->Rotary)
+                s->RotaryWidth = fx;                /* rotary: FIELD_X is the field width */
+            else if (fx != 635000 || fy != 458000)
                 Note(&r, L"page size %d.%03d x %d.%03d mm isn't loaded: set it in the program or on the Advanced tab",
                      fx / 1000, fx % 1000, fy / 1000, fy % 1000);
         }
@@ -178,7 +171,7 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
         s->Dither = 1;
         s->Diffusion = 0;
     }
-    Unsupported(&r, L"RASTER", L"DITHER_ENHANCE", L"Enhance (dithering) isn't supported yet");
+    if (Get(&r, L"RASTER", L"DITHER_ENHANCE", &v)) s->Enhance = v != 0;
 
     /* [STAMP] */
     if (Get(&r, L"STAMP", L"PITCH", &v)) s->Pitch = v;
@@ -222,7 +215,7 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
     Put(path, L"OPTION", L"RESOLUTION", s->Dpi);
     Put(path, L"OPTION", L"PPI", s->Ppi);
     Put(path, L"OPTION", L"MIRROR", s->Mirror);
-    Put(path, L"OPTION", L"INVERT", 0);
+    Put(path, L"OPTION", L"INVERT", s->Invert);
     Put(path, L"OPTION", L"IMMEDIATE", 0);
     Put(path, L"OPTION", L"USE_ACC_AREA", s->UseRunway);
 
@@ -246,7 +239,7 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
     Put(path, L"ADVANCE", L"BORDER_THICK", 10000);
     Put(path, L"ADVANCE", L"POSITION", s->Position);
     Put(path, L"ADVANCE", L"VECTOR_FUNCTION", s->VectorMode);
-    Put(path, L"ADVANCE", L"BOTTOM_UP", 0);
+    Put(path, L"ADVANCE", L"BOTTOM_UP", s->BottomUp);
     Put(path, L"ADVANCE", L"CLUSTER_CHECK", 0);
     Put(path, L"ADVANCE", L"CLUSTER_DIST", 10000);
     Put(path, L"ADVANCE", L"NO_SKIP_WHITE", 0);
@@ -256,8 +249,8 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
     Put(path, L"ADVANCE", L"POSX", 0);
     Put(path, L"ADVANCE", L"POSY", 0);
 
-    if (s->Rotary) {                                /* GL358: 440 mm wide, pi x diameter long */
-        fieldX = 440000;
+    if (s->Rotary) {                                /* GL358: field width, pi x diameter long */
+        fieldX = s->RotaryWidth;
         fieldY = (int)(3.14159265358979 * s->RotaryDia + 0.5);
     }
     Put(path, L"PAPER", L"FIELD_X", fieldX);
@@ -275,7 +268,7 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
     Put(path, L"RASTER", L"HALFTONE", s->Diffusion ? 1 : 0);
     Put(path, L"RASTER", L"DITHER_MX", s->Matrix);
     Put(path, L"RASTER", L"DITHER_PT", s->Pattern);
-    Put(path, L"RASTER", L"DITHER_ENHANCE", 0);
+    Put(path, L"RASTER", L"DITHER_ENHANCE", s->Enhance);
     Put(path, L"RASTER", L"ERR_DIFFU_TYPE", s->Diffusion ? s->Diffusion - 1 : 0);
 
     Put(path, L"STAMP", L"PITCH", s->Pitch);

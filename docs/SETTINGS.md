@@ -19,12 +19,12 @@ What the tabs show, and where:
 
 | Tab | Controls | Settings |
 |---|---|---|
-| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea` |
+| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Invert, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea`, `Invert` |
 | Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: its job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
-| Advance Setting | Position Mode (Home, Relative, Center), Vector Function | `Position`, `VectorMode` |
-| Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Diffusion`, `Threshold` |
+| Advance Setting | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Vector Function | `Position`, `BottomUp`, `VectorMode` |
+| Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
 | Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
-| Paper / Rotary | Rotary Fixture, Diameter and Offset (mm), 440 mm × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Page` |
+| Paper / Rotary | Rotary Fixture, Diameter, Offset and Field width (mm), field width × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Width`, `Page` |
 
 ### File Function (settings files, .MER)
 
@@ -32,9 +32,9 @@ As GL358's box on the Option Setting tab (0.3.0.35). The files are GL358's param
 saved by GL358 load here and files saved here load in GL358.
 
 - **Save** writes the current settings to a `.MER` file. **Load** reads one: the file's settings go
-  into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (Invert,
-  Manual Color Fill, Enhance, scaling, border, cluster, Position "Without Home", a rotary field width
-  other than 440 mm, …) are listed in a message and left out; everything else is applied.
+  into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (Manual
+  Color Fill, scaling, border, cluster, …) are listed in a message and left out; everything else is
+  applied.
 - **History Files** lists the last ten files saved or loaded; double-click one to load it.
   **Delete** takes the selected file off the list (the file stays, as in GL358).
 - **Save To Default** saves the current settings as your default file; **Original** loads it, or the
@@ -48,7 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (Manual Color Fill, Invert, scaling, border, cluster, enhanced
+setting behind them (Manual Color Fill, scaling, border, cluster, enhanced
 vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
@@ -97,7 +97,8 @@ against GL358:
 | `Dpi` | `500`, 1000, 600, 300, 250, 200 | Option Setting → DPI | capture (250, 500) | Job resolution. Out of range (100..1200) → 500. |
 | `Ppi` | `AUTO`, 30..1500 | Option Setting → PPI | capture | Pulses per inch, used in the pulse-frequency formula. `AUTO` (or anything outside 30..1500) sends `PIAuto` and the fixed maximum frequencies. |
 | `Mode` | `BW`, `3D`, `STAMP` | Option Setting → Black & White / 3D Mode / Stamp Mode | capture | B/W = 1-bit dithered raster. 3D = 8-bit power levels from grey. Stamp = full power with a shoulder ramp at the edges (see `[Stamp]`). Manual Color Fill isn't implemented. |
-| `Position` | `HOME`, `RELATIVE`, `CENTER` | Advance Setting → Position Mode | capture | Home = absolute from the machine origin. Relative = from where the head is, design's top-left there. Center = design centred on the head. "Without Home" isn't implemented. |
+| `Position` | `HOME`, `NOHOME`, `RELATIVE`, `CENTER` | Advance Setting → Position Mode | capture | Home = absolute from the machine origin, parking at the end. NOHOME ("Without Home") = the same without the park move. Relative = from where the head is, design's top-left there. Center = design centred on the head. |
+| `BottomUp` | `0`, 1 | Advance Setting → Bottom Up | capture | Raster rows are sent bottom row first. |
 | `Mirror` | `0`, 1 | Option Setting → Mirror | capture | Mirrors the job in X. |
 | `UseAccelerationArea` | `1`, 0 | Option Setting → Use Acceleration Area | capture | Adds the blank acceleration runway to both ends of each raster row. |
 | `VectorMode` | `NORMAL`, `ALLRASTER`, `VECTOR`, `OPTIMIZED` | Advance Setting → Vector Function: Normal / All Raster / Vector Sorting / Optimization Sorting | code (NORMAL: capture) | How hairlines are handled; see [Vector modes](#vector-modes). |
@@ -107,12 +108,13 @@ against GL358:
 | `Diffusion` | `FLOYD`, `STUCKI`, `JARVIS` | Raster Setting → Diffusion Type | code | Error-diffusion kernel, used only with `Halftone=ERRDIF`. |
 | `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked; our Raster Setting bar maps −50 … +50 onto −255 … 255. |
 | `Threshold` | `128`, 0..256 | none | ours | `Halftone=THRESHOLD` only: pixels with luminance below this are burned. |
+| `Invert` | `0`, 1 | Option Setting → Invert | capture (8×8 Dot) | B/W: the whole drawn area is halftoned at level n² − the usual level, so light parts burn and dark parts don't; blank dots in the area burn solid. |
+| `Enhance` | `0`, 1 | Raster Setting → Enhance | capture (8×8 Dot) | Dithering only: finer grey steps, a small Bayer screen (2×2 for 6×6–8×8) between the main screen's levels (GL358 0x40ddb8). |
 | `OriginLenMax` | `24` (mm) | GL358_MER.ini `[MACHINE] LEN_MAX` | print (500 DPI) | Home jobs: part of the X origin, added to every X, also with the rotary fixture. |
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
-Raster Setting → Enhance Dithering, Advance Setting → Enhanced Vector, Bottom Up, SmartCenter, border,
-cluster and dual head have no setting yet.
+Advance Setting → Enhanced Vector, SmartCenter, border, cluster and dual head have no setting yet.
 
 ### Vector modes
 
@@ -143,9 +145,8 @@ Only used with `Mode=STAMP`.
 | `Enable` | `0` | Paper → Rotary Fixture | capture | 1 = rotary job: Y is scaled for the cylinder (`SC0,dpi,0,Ys`), X offset = `Offset`, no park move at the end. |
 | `Diameter` | `50000` (0.001 mm) | Paper → Rotary Parameter → Diameter | capture (50, 75 mm) | Cylinder diameter. |
 | `Offset` | `0` (0.001 mm) | Paper → Rotary Parameter → Offset | capture (10 mm) | X offset; replaces the 25 mm Home offset. |
-
-**Set the page size yourself** until Phase 4: in your program, make the page 440 mm wide and
-π × diameter tall (157.08 mm for 50 mm, 235.62 mm for 75 mm), and place the design on it as GL358 would.
+| `Width` | `440000` (0.001 mm) | GL358's field width (`FIELD_X` in its .MER files) | code | Width of the rotary page. |
+| `Page` | `1` | none | ours | 1 = the driver reports the page as `Width` × π × diameter, as GL358 does; 0 = the bed. |
 
 ## `[Pen1]` .. `[Pen16]`
 

@@ -42,6 +42,7 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     s->LenMax = 24;
     s->MachOff = 1000;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 1;
+    s->BottomUp = 0; s->Invert = 0; s->Enhance = 0; s->RotaryWidth = 440000;
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
@@ -75,6 +76,8 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
         s->Position = MERC_POS_RELATIVE;
     else if (!_wcsicmp(buf, L"CENTER"))
         s->Position = MERC_POS_CENTER;
+    else if (!_wcsicmp(buf, L"NOHOME"))
+        s->Position = MERC_POS_NOHOME;
     s->Mirror    = GetPrivateProfileIntW(L"Job", L"Mirror", s->Mirror, ini);
     s->UseRunway = GetPrivateProfileIntW(L"Job", L"UseAccelerationArea", s->UseRunway, ini);
     s->Threshold = GetPrivateProfileIntW(L"Job", L"Threshold", s->Threshold, ini);
@@ -106,6 +109,10 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     s->Rotary    = GetPrivateProfileIntW(L"Rotary", L"Enable", s->Rotary, ini);
     s->RotaryDia = GetPrivateProfileIntW(L"Rotary", L"Diameter", s->RotaryDia, ini);
     s->RotaryPage = GetPrivateProfileIntW(L"Rotary", L"Page", s->RotaryPage, ini);
+    s->RotaryWidth = GetPrivateProfileIntW(L"Rotary", L"Width", s->RotaryWidth, ini);
+    s->BottomUp  = GetPrivateProfileIntW(L"Job", L"BottomUp", s->BottomUp, ini);
+    s->Invert    = GetPrivateProfileIntW(L"Job", L"Invert", s->Invert, ini);
+    s->Enhance   = GetPrivateProfileIntW(L"Job", L"Enhance", s->Enhance, ini);
     s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
@@ -130,7 +137,8 @@ void MercClampSettings(MSET *s)
     if (s->Dpi < 100 || s->Dpi > 1200) s->Dpi = 500;
     if (s->Ppi < 0 || s->Ppi > 1500) s->Ppi = 0;
     if (s->Mode != MERC_MODE_3D && s->Mode != MERC_MODE_STAMP) s->Mode = MERC_MODE_BW;
-    if (s->Position != MERC_POS_RELATIVE && s->Position != MERC_POS_CENTER) s->Position = MERC_POS_HOME;
+    if (s->Position != MERC_POS_NOHOME && s->Position != MERC_POS_RELATIVE && s->Position != MERC_POS_CENTER)
+        s->Position = MERC_POS_HOME;
     s->Mirror    = !!s->Mirror;
     s->UseRunway = !!s->UseRunway;
     s->Threshold = Clamp(s->Threshold, 0, 256);
@@ -146,6 +154,10 @@ void MercClampSettings(MSET *s)
     s->Rotary    = !!s->Rotary;
     s->RotaryDia = Clamp(s->RotaryDia, 1000, 1000000);
     s->RotaryPage = !!s->RotaryPage;
+    s->RotaryWidth = Clamp(s->RotaryWidth, 10000, 1000000);
+    s->BottomUp  = !!s->BottomUp;
+    s->Invert    = !!s->Invert;
+    s->Enhance   = !!s->Enhance;
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].Speed  = Clamp(s->Pen[i].Speed, 1, 1000);
         s->Pen[i].Power  = Clamp(s->Pen[i].Power, 0, 100);
@@ -153,4 +165,17 @@ void MercClampSettings(MSET *s)
         s->Pen[i].Vector = !!s->Pen[i].Vector;
         s->Pen[i].Ramp   = !!s->Pen[i].Ramp;
     }
+}
+
+BOOL MercUpgradeSettings(MSET *s, DWORD size)
+{
+    if (size == sizeof(MSET))
+        return TRUE;
+    if (size != MSET_V1_SIZE)
+        return FALSE;
+    s->BottomUp = 0;
+    s->Invert = 0;
+    s->Enhance = 0;
+    s->RotaryWidth = 440000;
+    return TRUE;
 }

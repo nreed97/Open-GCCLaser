@@ -19,12 +19,37 @@
  *   page=bed      (default) the printer's settings with the page set to 635 x 458 mm
  *   page=default  the printer's settings unchanged (whatever its Printing Preferences say)
  *   page=none     no settings at all (CreateDC with no DEVMODE)
+ * Further arguments switch Mercury settings on in that DEVMODE (Open-GCCLaser driver only):
+ *   invert enhance bottomup nohome errdif
  */
 #include <windows.h>
 #include <winspool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "mercset.h"
+
+/* The Mercury settings block in an Open-GCCLaser DEVMODE: after PrivID, PrivVer, Flags and the
+   COLORADJUSTMENT (plotdm.h PLOTDEVMODE). */
+static MSET *MercBlock(DEVMODEW *dm)
+{
+    MERCDM *m;
+    size_t off = 3 * sizeof(DWORD) + sizeof(COLORADJUSTMENT);
+
+    if (dm->dmDriverExtra < off + sizeof(MERCDM)) {
+        fwprintf(stderr, L"devmode size %u, driver extra %u, need %u\n", dm->dmSize, dm->dmDriverExtra,
+                 (unsigned)(off + sizeof(MERCDM)));
+        return NULL;
+    }
+    m = (MERCDM *)((BYTE *)dm + dm->dmSize + off);
+    if (m->Magic != MERCDM_MAGIC || m->Size != sizeof(MSET)) {
+        MercLoadSettings(&m->S, NULL);
+        m->Magic = MERCDM_MAGIC;
+        m->Size = sizeof(MSET);
+    }
+    return &m->S;
+}
 
 static int MM(HDC dc, double mm, int axis)
 {
@@ -85,7 +110,7 @@ int wmain(int argc, wchar_t **argv)
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
 
     if (argc < 2) {
-        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey] [page=bed|default|none]\n");
+        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey] [page=bed|default|none] [invert|enhance|bottomup|nohome|errdif ...]\n");
         return 2;
     }
     {
@@ -95,6 +120,28 @@ int wmain(int argc, wchar_t **argv)
         else if (!(dm = BedDevmode(argv[1], _wcsicmp(page, L"page=default") != 0)))
             fwprintf(stderr, L"note: couldn't read the printer's settings (%lu), using none\n", GetLastError());
         wprintf(L"page settings: %s\n", page);
+        if (argc > 5 && dm) {
+            MSET *s = MercBlock(dm);
+            HANDLE h;
+            int k;
+            if (!s) {
+                fwprintf(stderr, L"not an Open-GCCLaser printer: settings ignored\n");
+            } else {
+                for (k = 5; k < argc; k++) {
+                    if (!_wcsicmp(argv[k], L"invert")) s->Invert = 1;
+                    else if (!_wcsicmp(argv[k], L"enhance")) s->Enhance = 1;
+                    else if (!_wcsicmp(argv[k], L"bottomup")) s->BottomUp = 1;
+                    else if (!_wcsicmp(argv[k], L"nohome")) s->Position = MERC_POS_NOHOME;
+                    else if (!_wcsicmp(argv[k], L"errdif")) { s->Dither = 1; s->Diffusion = 1; }
+                    else fwprintf(stderr, L"unknown setting %s\n", argv[k]);
+                    wprintf(L"setting: %s\n", argv[k]);
+                }
+                if (OpenPrinterW(argv[1], &h, NULL)) {
+                    DocumentPropertiesW(NULL, h, argv[1], dm, dm, DM_IN_BUFFER | DM_OUT_BUFFER);
+                    ClosePrinter(h);
+                }
+            }
+        }
     }
     if (!(dc = CreateDCW(L"WINSPOOL", argv[1], NULL, dm))) {
         fwprintf(stderr, L"CreateDC failed (%lu)\n", GetLastError());

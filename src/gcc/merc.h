@@ -8,7 +8,7 @@
  * Call order for one page:
  *   merc_init(&w, &machine, &job, sink, ctx)
  *   merc_begin(&w, has_raster)          header, start move, raster setup
- *   merc_row(&w, y, left, dir, obj, n)  zero or more rows, top to bottom
+ *   merc_row(&w, y, left, dir, obj, n)  zero or more rows, top to bottom (or bottom to top)
  *   merc_end_raster(&w)                 ESC%E (also needed when there are no rows)
  *   merc_path(&w, pen, pts, n)          zero or more vector paths, in output order
  *   merc_finish(&w)                     end move + PG
@@ -53,6 +53,7 @@ typedef struct _MERC_JOB {
     int         UseRunway;          /* "Use Acceleration Area"; 1 in every capture so far */
     int         ScaleY;             /* rotary: SC Y value (merc_rotary_scale), 0 = flat bed (SC Y = Dpi).
                                        A rotary Home job also ends without the park move. */
+    int         NoPark;             /* Home only: end without the park move (GL358 "Without Home") */
 } MERC_JOB;
 
 typedef int (*MERC_SINK)(void *ctx, const void *data, unsigned long len);   /* nonzero = ok */

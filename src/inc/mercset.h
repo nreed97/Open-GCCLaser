@@ -21,6 +21,7 @@
 #define MERC_VEC_OPTIMIZED  3   /* cuts ordered nearest-first from the head */
 
 #define MERC_POS_HOME       0
+#define MERC_POS_NOHOME     1   /* GL358 "Without Home": as Home, but no park move at the end */
 #define MERC_POS_RELATIVE   2
 #define MERC_POS_CENTER     3
 
@@ -57,7 +58,14 @@ typedef struct _MSET {
     int     RotaryPage;     /* rotary: report a 440 mm x pi*d page (default, as GL358 does in a real job) */
     int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
     MPEN    Pen[MERC_PEN_COUNT];
+    /* 0.3.0.36 (a devmode from before has none of these: MercUpgradeSettings fills them in) */
+    int     BottomUp;       /* GL358 Bottom Up: raster rows sent bottom row first */
+    int     Invert;         /* GL358 Invert: grey levels inverted inside the raster's box */
+    int     Enhance;        /* GL358 Enhance (dithering) */
+    int     RotaryWidth;    /* rotary field width (GL358 FIELD_X), 0.001 mm, default 440 mm */
 } MSET;
+
+#define MSET_V1_SIZE        ((DWORD)(size_t)&((MSET *)0)->BottomUp)   /* MSET up to 0.3.0.35 */
 
 #define MERCDM_MAGIC        0x4352454DUL    /* 'MERC' */
 
@@ -72,6 +80,8 @@ extern const int  MercDefShoulder[16];           /* GL358 [SHOULDER] LEVEL_1..16
 
 void MercLoadSettings(MSET *s, HMODULE hMod);   /* defaults, then MERCURY.INI next to hMod */
 void MercClampSettings(MSET *s);                /* force every field into its valid range */
+/* A settings block of an older size: TRUE if it can be used (missing fields get defaults). */
+BOOL MercUpgradeSettings(MSET *s, DWORD size);
 
 /* GL358 parameter files (*.MER), mercfile.c. Read applies the file's settings over s and returns
    how many of its settings couldn't be applied (listed in notes), or -1 no file, -2 not a MER file. */

@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.35**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.36**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -39,21 +39,25 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Feature | Status | Checked |
 |---|---|---|
 | Job header, pens, pulse frequencies, acceleration runway, RLE rows both ways, head moves, cuts, job end | Done | capture (16 files) |
-| Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print |
+| Home / Without Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print; Without Home: byte-identical replay |
+| Bottom Up (rows sent bottom first) | Done | byte-identical replay of GL358's print |
+| B/W: Invert (level n² − level inside the drawn area; blank dots burn) | Done | 8×8 Dot: dot for dot on GL358's greystep; with error diffusion or Enhance: code |
+| B/W: Enhance dithering (2×2 Bayer between levels, from GL358's code) | Done | 8×8 Dot: dot for dot on six bars of GL358's greystep; other sizes: code |
 | Row cutting (first to last burned byte, 8-byte rows), row direction (nearer end) | Done | every row of 25 captures; 1a/1d replays byte-identical |
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |
 | B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | 7×7 Dot: byte-identical replay; others: code |
 | B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
 | 3D mode (grey → power level) | Done | capture (encoder); driver print not compared yet |
 | Stamp mode with the shoulder ramp (GL358's rule, from its code) | Done | 4 captures + Win7 3b/3c prints, byte for byte |
-| Rotary fixture (Y scale, offset, no park move; 440 mm × π·d page like GL358) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open |
+| Rotary fixture (Y scale, offset, no park move; field width (440 mm) × π·d page like GL358) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
-| Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture; others: code |
-| Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up | Not done | — |
+| Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture (several paths: 0.3.0.36); others: code |
+| Manual Color Fill (each fill colour solid on its own pen) | Not done | capture (Dec 20): pen choice not worked out |
+| Enhanced Vector | Not done | — |
 | Geometric thin lines as cuts; raster on several pens in one job | Not done | — |
 
 The **rotary fixture is required** in the finished driver. Its job format is done, and the driver
-reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is on.
+reports the rotary page (field width, 440 mm by default, × π × diameter) itself when Rotary fixture is on.
 
 ## Using a test build
 
@@ -85,6 +89,7 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
    driver folder is still used when "Settings from" says so. OK saves the laser settings as the
    printer's default even from a program's Print dialog, so they stick like GL358's (0.3.0.34).
    **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
+   0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 

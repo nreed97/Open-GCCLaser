@@ -147,6 +147,7 @@ static void OptionLoad(PMTAB t, HWND hDlg, const MSET *s)
     SetDlgItemInt(hDlg, IDC_PPI, (UINT)s->Ppi, FALSE);
     Check(hDlg, IDC_MIRROR, s->Mirror);
     Check(hDlg, IDC_RUNWAY, s->UseRunway);
+    Check(hDlg, IDC_INVERT, s->Invert);
     ComboSet(hDlg, IDC_SOURCE, MercUISourceIsIni(t->pPI) ? 1 : 0);
 }
 
@@ -181,6 +182,9 @@ static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
         return code == BN_CLICKED;
     case IDC_RUNWAY:
         s->UseRunway = IsOn(hDlg, IDC_RUNWAY);
+        return code == BN_CLICKED;
+    case IDC_INVERT:
+        s->Invert = IsOn(hDlg, IDC_INVERT);
         return code == BN_CLICKED;
     case IDC_FILE_SAVE: case IDC_FILE_LOAD: case IDC_FILE_ORIGINAL:
     case IDC_FILE_SAVEDEF: case IDC_FILE_DELETE: case IDC_FILE_HISTORY:
@@ -664,9 +668,11 @@ static LRESULT PenCustomDraw(HWND hDlg, LPNMLVCUSTOMDRAW cd)
 
 static void AdvanceLoad(HWND hDlg, const MSET *s)
 {
-    CheckRadioButton(hDlg, IDC_POS_HOME, IDC_POS_CENTER,
+    CheckRadioButton(hDlg, IDC_POS_HOME, IDC_POS_NOHOME,
                      s->Position == MERC_POS_RELATIVE ? IDC_POS_RELATIVE :
-                     s->Position == MERC_POS_CENTER ? IDC_POS_CENTER : IDC_POS_HOME);
+                     s->Position == MERC_POS_CENTER ? IDC_POS_CENTER :
+                     s->Position == MERC_POS_NOHOME ? IDC_POS_NOHOME : IDC_POS_HOME);
+    Check(hDlg, IDC_BOTTOMUP, s->BottomUp);
     CheckRadioButton(hDlg, IDC_VEC_NORMAL, IDC_VEC_OPTIMIZED, IDC_VEC_NORMAL + s->VectorMode);
 }
 
@@ -676,9 +682,14 @@ static BOOL AdvanceChange(HWND hDlg, int id, int code, MSET *s)
 
     if (code != BN_CLICKED)
         return FALSE;
-    if (id >= IDC_POS_HOME && id <= IDC_POS_CENTER) {
+    if (id >= IDC_POS_HOME && id <= IDC_POS_NOHOME) {
         s->Position = IsOn(hDlg, IDC_POS_RELATIVE) ? MERC_POS_RELATIVE :
-                      IsOn(hDlg, IDC_POS_CENTER) ? MERC_POS_CENTER : MERC_POS_HOME;
+                      IsOn(hDlg, IDC_POS_CENTER) ? MERC_POS_CENTER :
+                      IsOn(hDlg, IDC_POS_NOHOME) ? MERC_POS_NOHOME : MERC_POS_HOME;
+        return TRUE;
+    }
+    if (id == IDC_BOTTOMUP) {
+        s->BottomUp = IsOn(hDlg, IDC_BOTTOMUP);
         return TRUE;
     }
     if (id >= IDC_VEC_NORMAL && id <= IDC_VEC_OPTIMIZED) {
@@ -710,7 +721,7 @@ static void RasterInit(HWND hDlg)
 static void RasterEnable(HWND hDlg)
 {
     BOOL dit = IsOn(hDlg, IDC_HT_DITHER), err = IsOn(hDlg, IDC_HT_ERRDIF), thr = IsOn(hDlg, IDC_HT_THRESHOLD);
-    static const int DitIds[] = { IDC_GRP_DITHER, IDC_LBL_MATRIX, IDC_MATRIX, IDC_LBL_PATTERN, IDC_PATTERN };
+    static const int DitIds[] = { IDC_GRP_DITHER, IDC_LBL_MATRIX, IDC_MATRIX, IDC_LBL_PATTERN, IDC_PATTERN, IDC_ENHANCE };
     static const int ErrIds[] = { IDC_GRP_ERRDIF, IDC_LBL_DIFFUSION, IDC_DIFFUSION };
     int i;
 
@@ -741,6 +752,7 @@ static void RasterLoad(HWND hDlg, const MSET *s, int diffusionSel)
     SetDlgItemInt(hDlg, IDC_THRESHOLD, (UINT)s->Threshold, FALSE);
     ComboSet(hDlg, IDC_MATRIX, s->Matrix - 2);
     ComboSet(hDlg, IDC_PATTERN, s->Pattern);
+    Check(hDlg, IDC_ENHANCE, s->Enhance);
     ComboSet(hDlg, IDC_DIFFUSION, s->Diffusion ? s->Diffusion - 1 : diffusionSel);
     RasterEnable(hDlg);
 }
@@ -778,6 +790,9 @@ static BOOL RasterChange(HWND hDlg, int id, int code, MSET *s)
             return FALSE;
         s->Pattern = v;
         return TRUE;
+    case IDC_ENHANCE:
+        s->Enhance = IsOn(hDlg, IDC_ENHANCE);
+        return code == BN_CLICKED;
     case IDC_DIFFUSION:
         if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_DIFFUSION)) < 0 || !IsOn(hDlg, IDC_HT_ERRDIF))
             return FALSE;
@@ -872,6 +887,7 @@ static void PaperLoad(HWND hDlg, const MSET *s)
     SetFixed(hDlg, IDC_ROTDIA, (s->RotaryDia + 5) / 10, 2);    /* the tree keeps 0.01 mm */
     SetFixed(hDlg, IDC_ROTOFF, (s->RotaryOff + 5) / 10, 2);
     Check(hDlg, IDC_ROTPAGE, s->RotaryPage);
+    SetFixed(hDlg, IDC_ROTWIDTH, (s->RotaryWidth + 5) / 10, 2);
 }
 
 static BOOL PaperChange(HWND hDlg, int id, int code, MSET *s)
@@ -894,6 +910,11 @@ static BOOL PaperChange(HWND hDlg, int id, int code, MSET *s)
         if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTOFF, 2, &v) || v > 30000)
             return FALSE;
         s->RotaryOff = v * 10;
+        return TRUE;
+    case IDC_ROTWIDTH:
+        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTWIDTH, 2, &v) || v < 1000 || v > 100000)
+            return FALSE;
+        s->RotaryWidth = v * 10;
         return TRUE;
     }
     return FALSE;

@@ -22,6 +22,7 @@
 #define IDC_MIRROR          3106
 #define IDC_RUNWAY          3107
 #define IDC_SOURCE          3108
+#define IDC_INVERT          3109
 #define IDC_FILE_SAVE       3110    /* File Function, as GL358's 1021..1027 */
 #define IDC_FILE_LOAD       3111
 #define IDC_FILE_ORIGINAL   3112
@@ -46,6 +47,8 @@
 #define IDC_POS_HOME        3300
 #define IDC_POS_RELATIVE    3301
 #define IDC_POS_CENTER      3302
+#define IDC_POS_NOHOME      3303    /* "Without Home" */
+#define IDC_BOTTOMUP        3304
 #define IDC_VEC_NORMAL      3310    /* + MERC_VEC_* */
 #define IDC_VEC_ALLRASTER   3311
 #define IDC_VEC_VECTOR      3312
@@ -67,6 +70,7 @@
 #define IDC_LBL_MATRIX      3412
 #define IDC_LBL_PATTERN     3413
 #define IDC_LBL_DIFFUSION   3414
+#define IDC_ENHANCE         3415
 
 /* Stamp Parameter */
 #define IDC_PITCH           3500
@@ -80,5 +84,6 @@
 #define IDC_ROTDIA          3601
 #define IDC_ROTOFF          3602
 #define IDC_ROTPAGE         3603
+#define IDC_ROTWIDTH        3604
 
 #endif
