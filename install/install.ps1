@@ -9,7 +9,8 @@
 # Never touches GCC's own printers or drivers. Undo with uninstall.cmd.
 param(
     [string]$LaserPort,     # e.g. LPT1: or USB001; skips the question
-    [switch]$NoLaser        # don't add the laser printer
+    [switch]$NoLaser,       # don't add the laser printer
+    [string]$Serial = '57600,n,8,1,p'   # for a COM port: baud,parity,data,stop[,p = RTS/CTS | ,x = XON/XOFF]
 )
 $ErrorActionPreference = 'Stop'
 $pkg   = $PSScriptRoot
@@ -63,11 +64,21 @@ try {
         Write-Host "  already there on $($existing.PortName), now using the new driver: $laser"
         Write-Host '  (to change its port: Printer properties > Ports)'
     } elseif (-not $NoLaser) {
-        $ports = @(Get-PrinterPort | Where-Object { $_.Name -match '^(LPT\d+:?|USB\d+)$' } | Sort-Object Name)
+        $ports = @(Get-PrinterPort | Where-Object { $_.Name -match '^(LPT\d+:?|USB\d+)$' } |
+                   Select-Object Name, Description)
+        # COM ports: only those with hardware behind them (Windows lists COM1-COM4 regardless)
+        $sc = Get-ItemProperty 'HKLM:\HARDWARE\DEVICEMAP\SERIALCOMM' -ErrorAction SilentlyContinue
+        if ($sc) {
+            foreach ($v in $sc.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' }) {
+                $ports += [pscustomobject]@{ Name = "$($v.Value):"; Description = "serial port ($($v.Name))" }
+            }
+        }
+        $ports = @($ports | Sort-Object Name)
         if (-not $LaserPort) {
             Write-Host ''
             Write-Host '  Which port is the laser on? A USB-to-parallel cable shows up as USB001 (USB002, ...)'
-            Write-Host '  once Windows has set it up; a built-in or card parallel port is LPT1:.'
+            Write-Host '  once Windows has set it up; a built-in or card parallel port is LPT1:; the serial'
+            Write-Host '  port (null modem cable, or a USB-to-serial adapter) is COMn:.'
             for ($i = 0; $i -lt $ports.Count; $i++) {
                 $desc = $ports[$i].Description
                 Write-Host ("   {0}) {1}  {2}" -f ($i + 1), $ports[$i].Name, $desc)
@@ -77,6 +88,14 @@ try {
             if ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $ports.Count) {
                 $LaserPort = $ports[[int]$ans - 1].Name
             }
+        }
+        if ($LaserPort -match '^COM\d+:?$') {
+            # Serial: the spooler takes the port settings from this key (what Ports > Configure Port writes)
+            $LaserPort = $LaserPort.TrimEnd(':') + ':'
+            if (-not (Get-PrinterPort -Name $LaserPort -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $LaserPort }
+            Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Ports' -Name $LaserPort -Value $Serial
+            Restart-Service Spooler
+            Write-Host "  $LaserPort set to $Serial (the Mercury's factory setting is 57600, 8 bits, no parity)"
         }
         if ($LaserPort) {
             if (-not (Get-PrinterPort -Name $LaserPort -ErrorAction SilentlyContinue)) { throw "No port named $LaserPort" }

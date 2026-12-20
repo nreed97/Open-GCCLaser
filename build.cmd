@@ -73,7 +73,7 @@ link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pd
 cl %CFLAGS% /I"%SRC%\inc" /Fo"%OBJ%\uitest\uitest.obj" /Fd"%OBJ%\uitest\vc.pdb" "%ROOT%tools\uitest\uitest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\uitest.exe" /PDB:"%OUT%\uitest.pdb" "%OBJ%\uitest\uitest.obj" user32.lib kernel32.lib winspool.lib comctl32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\lptdiag\lptdiag.obj" /Fd"%OBJ%\lptdiag\vc.pdb" "%ROOT%tools\lptdiag\lptdiag.c" || goto :fail
-link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\lptdiag.exe" /PDB:"%OUT%\lptdiag.pdb" "%OBJ%\lptdiag\lptdiag.obj" setupapi.lib kernel32.lib || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\lptdiag.exe" /PDB:"%OUT%\lptdiag.pdb" "%OBJ%\lptdiag\lptdiag.obj" setupapi.lib advapi32.lib kernel32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\testrun\testrun.obj" /Fd"%OBJ%\testrun\vc.pdb" "%ROOT%tools\testrun\testrun.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /MANIFEST:EMBED /MANIFESTUAC:"level='requireAdministrator'" /OUT:"%OUT%\testrun.exe" /PDB:"%OUT%\testrun.pdb" "%OBJ%\testrun\testrun.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
 

@@ -63,7 +63,7 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
      for a file name when you print) and, if you pick a port from its list, "Open-GCCLaser Mercury
      (laser)". A USB-to-parallel cable shows up as `USB001` (`USB002`, …) once Windows has set it up
      as a USB printer port (not every cable works: see
-     [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables)). Running it again updates the driver and keeps the printers. Undo with
+     [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables-serial-port)). Running it again updates the driver and keeps the printers. Undo with
      `uninstall.cmd`.
    - **Developer machine:** `install\make-package.ps1`, then `install\install-test.ps1` as
      administrator, adds printers that write files under `build\x64\` (undo: `install\uninstall-test.ps1`).
@@ -84,7 +84,7 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 
-## Connecting the laser (USB-to-parallel cables)
+## Connecting the laser (USB-to-parallel cables, serial port)
 
 The Mercury only has a parallel (Centronics CN36) port. A PC with a real LPT port works. Most laptops
 need a USB-to-parallel cable, and not every cable can drive the Mercury.
@@ -112,8 +112,24 @@ screen, scrap loaded, low power:
 4. `lptdiag reset [n]` soft-resets the cable.
 
 If a cable works, point "Open-GCCLaser Mercury (laser)" at its port (Printer properties > Ports).
-If none does, a network print server with a parallel port or a desktop with a PCIe parallel card
-are the fallbacks (untested).
+
+**Serial (RS-232C) port.** The Mercury also takes jobs on its serial port (manual, "Serial
+Transmission"), through a null modem cable; a laptop needs a USB-to-serial adapter. The panel's setup
+menu sets the speed (9600, 19200, 38400 or 57600 baud; factory 57600) and 8 bits with no or even
+parity (factory: no parity). The manual doesn't say which flow control it uses. Untested so far.
+At 57600 baud about 5.6 KB go out per second: small vector jobs take seconds, a large raster job
+minutes (the laser buffers up to 16 MB).
+
+- `lptdiag com` lists the COM ports; `lptdiag com COM5 30` shows the handshake lines the laser drives
+  (CTS, DSR, DCD) and any bytes it sends back.
+- `lptdiag comsend COM5 C:\path\job.prn [baud] [8n|8e] [rts|dtr|xon|none]` sends a job (defaults
+  57600 8n rts) and reports a stall. If rts stalls with CTS off, try `dtr`, `xon` or `none`.
+- `install.cmd` lists the serial ports too. Choosing one sets the port to `57600,n,8,1,p` (RTS/CTS);
+  for another flow control, install with `-Serial '57600,n,8,1,x'` (XON/XOFF) or `'57600,n,8,1'`
+  (none). The setting lives in Printer properties > Ports > Configure Port.
+
+If neither cable route works, a network print server with a parallel port or a desktop with a PCIe
+parallel card are the fallbacks (untested).
 
 ## What we know about the protocol
 
@@ -165,7 +181,7 @@ known traps.
 | `tools/gditest/greystep.py OURS.prn [GL358.prn]` | Measure the dither level of each square of a grey-step print. |
 | `tools/gditest/greystep.svg` | The grey-step design for printing from CorelDRAW. |
 | `build\x64\release\uitest.exe "<printer>" set\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default, check they show after a reopen, put the old default back. |
-| `tools/lptdiag/lptdiag.c` → `lptdiag.exe [watch\|send FILE\|reset]` | Test a USB-to-parallel cable: device ID, status lines, raw send with stall detection. See [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables). |
+| `tools/lptdiag/lptdiag.c` → `lptdiag.exe [watch\|send FILE\|reset\|com [COMn]\|comsend COMn FILE]` | Test a USB-to-parallel cable (device ID, status lines, raw send with stall detection) or the serial port (handshake lines, send with a chosen flow control). See [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables-serial-port). |
 | `tools/re/funcmap.py`, `xref.py`, `dialogs.py`, `screens.py` | Read GL358's DLLs: function map, cross-references, dialogs, dither tables. |
 
 ## Documentation

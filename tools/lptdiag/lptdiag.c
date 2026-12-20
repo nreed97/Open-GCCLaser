@@ -13,8 +13,18 @@
  * Centronics lines: Paper Empty (pin 12), Select (pin 13) and nFault (pin 32). Busy and nAck are
  * not reported; the adapter handles them itself.
  *
- * "send" goes to the laser like a print job: use a job file you have already checked, low power,
- * scrap material. Clear the printer's queue first (a stuck job holds the cable).
+ * Serial (RS-232C) port, through a null modem cable (laptops: a USB-to-serial adapter):
+ *
+ *   lptdiag com                       list the COM ports
+ *   lptdiag com COMn [secs]           watch the handshake lines the laser drives (CTS, DSR, DCD) and
+ *                                     print any bytes it sends back (default 30 s)
+ *   lptdiag comsend COMn FILE [baud] [8n|8e] [rts|dtr|xon|none]
+ *                                     write FILE to the port and report how far it got. Defaults:
+ *                                     57600 8n rts (the Mercury's factory setting is 57600, 8 bits,
+ *                                     no parity; its manual doesn't say which flow control it uses)
+ *
+ * "send" and "comsend" go to the laser like a print job: use a job file you have already checked,
+ * low power, scrap material. Clear the printer's queue first (a stuck job holds the cable).
  */
 #include <windows.h>
 #include <setupapi.h>
@@ -209,9 +219,176 @@ static int Send(const wchar_t *file, int n)
     return 0;
 }
 
+/* ---- serial ---- */
+
+static void ComOpenName(const wchar_t *name, wchar_t *dev, size_t cch)
+{
+    swprintf_s(dev, cch, L"\\\\.\\%s", name);
+    if (dev[wcslen(dev) - 1] == L':')
+        dev[wcslen(dev) - 1] = 0;
+}
+
+static int ComList(void)
+{
+    HKEY k;
+    DWORD i, n = 0;
+
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DEVICEMAP\\SERIALCOMM", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        for (i = 0;; i++) {
+            WCHAR vn[256], data[64];
+            DWORD cvn = 256, cb = sizeof(data) - sizeof(WCHAR), type;
+            if (RegEnumValueW(k, i, vn, &cvn, NULL, &type, (BYTE *)data, &cb) != ERROR_SUCCESS)
+                break;
+            if (type != REG_SZ) continue;
+            data[cb / sizeof(WCHAR)] = 0;
+            wprintf(L"  %-8s (%s)\n", data, vn);
+            n++;
+        }
+        RegCloseKey(k);
+    }
+    printf("%lu COM port(s).%s\n", n, n ? "" : " Is the USB-to-serial adapter plugged in and set up in Device Manager (Ports (COM & LPT))?");
+    return n ? 0 : 1;
+}
+
+static void ModemLines(HANDLE h)
+{
+    DWORD m = 0;
+
+    if (!GetCommModemStatus(h, &m)) { printf("lines: can't read (error %lu)\n", GetLastError()); return; }
+    printf("lines: CTS=%s DSR=%s DCD=%s RING=%s\n", (m & MS_CTS_ON) ? "ON" : "off", (m & MS_DSR_ON) ? "ON" : "off",
+           (m & MS_RLSD_ON) ? "ON" : "off", (m & MS_RING_ON) ? "ON" : "off");
+}
+
+static HANDLE ComOpen(const wchar_t *name, DWORD baud, int even, const wchar_t *flow)
+{
+    WCHAR dev[64];
+    HANDLE h;
+    DCB d = { sizeof(DCB) };
+    COMMTIMEOUTS t = { 0 };
+
+    ComOpenName(name, dev, 64);
+    h = CreateFileW(dev, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        wprintf(L"can't open %s (error %lu)%s\n", name, GetLastError(),
+                GetLastError() == ERROR_ACCESS_DENIED ? L" - something else has it open (a print job? clear the queue)" : L"");
+        return h;
+    }
+    GetCommState(h, &d);
+    d.BaudRate = baud; d.ByteSize = 8; d.Parity = even ? EVENPARITY : NOPARITY; d.fParity = even;
+    d.StopBits = ONESTOPBIT; d.fBinary = TRUE;
+    d.fOutxCtsFlow = d.fOutxDsrFlow = d.fOutX = d.fInX = FALSE; d.fDsrSensitivity = FALSE;
+    d.fDtrControl = DTR_CONTROL_ENABLE; d.fRtsControl = RTS_CONTROL_ENABLE;
+    d.fAbortOnError = FALSE; d.fNull = FALSE; d.fErrorChar = FALSE;
+    if (!_wcsicmp(flow, L"rts")) { d.fOutxCtsFlow = TRUE; d.fRtsControl = RTS_CONTROL_HANDSHAKE; }
+    else if (!_wcsicmp(flow, L"dtr")) { d.fOutxDsrFlow = TRUE; d.fDtrControl = DTR_CONTROL_HANDSHAKE; }
+    else if (!_wcsicmp(flow, L"xon")) { d.fOutX = TRUE; d.XonChar = 0x11; d.XoffChar = 0x13; d.XonLim = 64; d.XoffLim = 64; }
+    if (!SetCommState(h, &d)) {
+        printf("can't set %lu baud 8%c1 (error %lu)\n", baud, even ? 'E' : 'N', GetLastError());
+        CloseHandle(h);
+        return INVALID_HANDLE_VALUE;
+    }
+    t.ReadIntervalTimeout = MAXDWORD;                 /* reads return at once */
+    t.WriteTotalTimeoutConstant = 10000;              /* 10 s with no progress = stalled */
+    t.WriteTotalTimeoutMultiplier = 12000 / baud + 1; /* ms per byte, with margin */
+    SetCommTimeouts(h, &t);
+    return h;
+}
+
+static void ShowIncoming(HANDLE h)
+{
+    BYTE b[64];
+    DWORD rd, i;
+
+    while (ReadFile(h, b, sizeof(b), &rd, NULL) && rd) {
+        printf("  laser sent %lu byte(s):", rd);
+        for (i = 0; i < rd; i++)
+            printf(" %02X%s", b[i], b[i] == 0x13 ? "(XOFF)" : b[i] == 0x11 ? "(XON)" : "");
+        printf("\n");
+    }
+}
+
+static int ComWatch(const wchar_t *name, int secs)
+{
+    HANDLE h = ComOpen(name, 57600, 0, L"none");
+    DWORD m, last = 0xFFFFFFFF, end = GetTickCount() + secs * 1000;
+
+    if (h == INVALID_HANDLE_VALUE) return 1;
+    wprintf(L"Watching %s for %d s (57600 8N1). Switch the laser off/on, START/STOP, change its panel screen...\n", name, secs);
+    while ((LONG)(end - GetTickCount()) > 0) {
+        if (GetCommModemStatus(h, &m) && m != last) {
+            printf("%6.1f s  ", (secs * 1000 - (LONG)(end - GetTickCount())) / 1000.0);
+            ModemLines(h);
+            last = m;
+        }
+        ShowIncoming(h);
+        Sleep(200);
+    }
+    CloseHandle(h);
+    return 0;
+}
+
+static int ComSend(const wchar_t *name, const wchar_t *file, DWORD baud, int even, const wchar_t *flow)
+{
+    HANDLE h, f;
+    BYTE buf[1024];
+    DWORD rd, wr, total = 0, size, err;
+    COMSTAT cs;
+
+    if ((f = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL)) == INVALID_HANDLE_VALUE) {
+        wprintf(L"can't open %s (error %lu)\n", file, GetLastError());
+        return 1;
+    }
+    size = GetFileSize(f, NULL);
+    if ((h = ComOpen(name, baud, even, flow)) == INVALID_HANDLE_VALUE) { CloseHandle(f); return 1; }
+    printf("before: "); ModemLines(h);
+    wprintf(L"sending %s (%lu bytes) to %s at %lu 8%c1, flow control %s (about %lu s)...\n", file, size, name,
+            baud, even ? L'E' : L'N', flow, size / (baud / 10) + 1);
+    while (ReadFile(f, buf, sizeof(buf), &rd, NULL) && rd) {
+        wr = 0;
+        if (!WriteFile(h, buf, rd, &wr, NULL) || wr < rd) {
+            total += wr;
+            printf("STALLED: %lu of %lu bytes went out, then nothing for 10 s.\n", total, size);
+            printf("now:    "); ModemLines(h);
+            if (!_wcsicmp(flow, L"rts")) printf("        (rts waits for CTS ON; if CTS stays off, try dtr, xon or none)\n");
+            if (!_wcsicmp(flow, L"dtr")) printf("        (dtr waits for DSR ON; if DSR stays off, try rts, xon or none)\n");
+            if (!_wcsicmp(flow, L"xon")) printf("        (the laser sent XOFF and no XON)\n");
+            ShowIncoming(h);
+            PurgeComm(h, PURGE_TXABORT | PURGE_TXCLEAR);
+            CloseHandle(h); CloseHandle(f);
+            return 2;
+        }
+        total += wr;
+        if ((total & 0xFFFF) < rd) printf("  %lu / %lu\r", total, size);
+        ShowIncoming(h);
+    }
+    FlushFileBuffers(h);
+    ClearCommError(h, &err, &cs);
+    printf("sent all %lu bytes.%s\n", total, err ? " (the port reported a line error)" : "");
+    printf("after:  "); ModemLines(h);
+    ShowIncoming(h);
+    CloseHandle(h); CloseHandle(f);
+    return 0;
+}
+
 int wmain(int argc, wchar_t **argv)
 {
     int i;
+
+    if (argc >= 2 && !_wcsicmp(argv[1], L"com"))
+        return argc >= 3 ? ComWatch(argv[2], argc >= 4 ? _wtoi(argv[3]) : 30) : ComList();
+    if (argc >= 4 && !_wcsicmp(argv[1], L"comsend")) {
+        DWORD baud = 57600;
+        int even = 0;
+        const wchar_t *flow = L"rts";
+        for (i = 4; i < argc; i++) {
+            if (_wtoi(argv[i]) > 0) baud = _wtoi(argv[i]);
+            else if (!_wcsicmp(argv[i], L"8e")) even = 1;
+            else if (!_wcsicmp(argv[i], L"8n")) even = 0;
+            else if (!_wcsicmp(argv[i], L"rts") || !_wcsicmp(argv[i], L"dtr") || !_wcsicmp(argv[i], L"xon") || !_wcsicmp(argv[i], L"none")) flow = argv[i];
+            else { wprintf(L"unknown option %s\n", argv[i]); return 1; }
+        }
+        return ComSend(argv[2], argv[3], baud, even, flow);
+    }
 
     Enumerate();
     printf("lptdiag: %d USB printer cable(s) found.\n", g_n);
