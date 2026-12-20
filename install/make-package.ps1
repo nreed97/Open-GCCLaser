@@ -78,6 +78,15 @@ Copy-Item (Join-Path $root 'tools\testrun\README.md') (Join-Path $tools7 'testru
 $zip = Join-Path $root 'build\OpenGCCLaser-test-driver-win7.zip'
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$pkg7\*" -DestinationPath $zip
+# Windows 10/11 zip: the SHA-256 package plus install.cmd / uninstall.cmd
+$pkg10 = Join-Path $root 'build\package-win10'
+if (Test-Path $pkg10) { Remove-Item $pkg10 -Recurse -Force }
+Copy-Item $pkg $pkg10 -Recurse
+Copy-Item (Join-Path $PSScriptRoot 'install.cmd'), (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'uninstall.cmd'), (Join-Path $PSScriptRoot 'uninstall.ps1') $pkg10
+$zip10 = Join-Path $root 'build\OpenGCCLaser-test-driver-win10-11.zip'
+if (Test-Path $zip10) { Remove-Item $zip10 }
+Compress-Archive -Path "$pkg10\*" -DestinationPath $zip10
+Write-Host "Windows 10/11 zip: $zip10"
 Write-Host "Package ready: $pkg"
 Write-Host "Windows 7 zip: $zip"
 Write-Host "Cert thumbprint: $($cert.Thumbprint)"

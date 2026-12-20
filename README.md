@@ -58,9 +58,14 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
 ## Using a test build
 
 1. **Install**
-   - **Windows 10/11 x64:** run `install\make-package.ps1`, then `install\install-test.ps1` as
-     administrator. This adds printers that write files under `build\x64\`. "Open-GCCLaser Mercury
-     (file)" writes `printout-mercury.prn`. Undo with `install\uninstall-test.ps1`.
+   - **Windows 10/11 (64- or 32-bit):** extract `build\OpenGCCLaser-test-driver-win10-11.zip` and run
+     `install.cmd` (it asks for administrator rights). It adds "Open-GCCLaser Mercury (file)" (asks
+     for a file name when you print) and, if you pick a port from its list, "Open-GCCLaser Mercury
+     (laser)". A USB-to-parallel cable shows up as `USB001` (`USB002`, …) once Windows has set it up
+     as a USB printer port. Running it again updates the driver and keeps the printers. Undo with
+     `uninstall.cmd`.
+   - **Developer machine:** `install\make-package.ps1`, then `install\install-test.ps1` as
+     administrator, adds printers that write files under `build\x64\` (undo: `install\uninstall-test.ps1`).
    - **Windows 7 (32- or 64-bit):** extract `build\OpenGCCLaser-test-driver-win7.zip` and run
      `install-win7.cmd` as administrator. It checks each step, restarts the spooler, and writes
      `install-log.txt` if something fails. Undo with `uninstall-win7.cmd`. Close CorelDRAW first.
