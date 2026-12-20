@@ -93,7 +93,7 @@ need a USB-to-parallel cable, and not every cable can drive the Mercury.
 |---|---|---|
 | UGREEN 10 ft USB to Parallel CN36 IEEE1284 | Prolific PL2305 (`VID_067B&PID_2305`) | **Does not work.** Windows 11 sees it (port `USB002`, "No Printer Attached"), but every job stops after 256 bytes and the laser never reacts. |
 
-No working cable is confirmed yet; we know of someone who got the Mercury going over USB, so one
+No working USB-to-parallel cable is confirmed yet (the serial port below does work); we know of someone who got the Mercury going over USB, so one
 exists. We'll list its model here once we have it.
 
 The driver itself is fine on Windows 11: the laptop's print-to-file output is byte for byte the same
@@ -116,14 +116,20 @@ If a cable works, point "Open-GCCLaser Mercury (laser)" at its port (Printer pro
 **Serial (RS-232C) port.** The Mercury also takes jobs on its serial port (manual, "Serial
 Transmission"), through a null modem cable; a laptop needs a USB-to-serial adapter. The panel's setup
 menu sets the speed (9600, 19200, 38400 or 57600 baud; factory 57600) and 8 bits with no or even
-parity (factory: no parity). The manual doesn't say which flow control it uses. Untested so far.
+parity (factory: no parity).
+
+**Confirmed working (2026-12-20):** Windows 11 laptop → USB-to-serial adapter → null modem cable →
+the Mercury's serial port, at **57600 baud, 8 bits, no parity, RTS/CTS flow control** (the installer's
+default, `57600,n,8,1,p`). The laser drives CTS and DSR (both drop when it is switched off) and took
+a whole job from `lptdiag comsend`.
+
 At 57600 baud about 5.6 KB go out per second: small vector jobs take seconds, a large raster job
 minutes (the laser buffers up to 16 MB).
 
 - `lptdiag com` lists the COM ports; `lptdiag com COM5 30` shows the handshake lines the laser drives
   (CTS, DSR, DCD) and any bytes it sends back.
 - `lptdiag comsend COM5 C:\path\job.prn [baud] [8n|8e] [rts|dtr|xon|none]` sends a job (defaults
-  57600 8n rts) and reports a stall. If rts stalls with CTS off, try `dtr`, `xon` or `none`.
+  57600 8n rts, the setting that works) and reports a stall.
 - `install.cmd` lists the serial ports too. Choosing one sets the port to `57600,n,8,1,p` (RTS/CTS);
   for another flow control, install with `-Serial '57600,n,8,1,x'` (XON/XOFF) or `'57600,n,8,1'`
   (none). The setting lives in Printer properties > Ports > Configure Port.
