@@ -74,9 +74,12 @@ and vectors, after aligning the two jobs.
 
 3g with 0.3.0.19 (bed page in rotary): CorelDRAW stretched its 440 × 157 mm page onto our bed (ring 1137 × 2298 dots against GL358's 787 × 787), so GL358 does report the rotary page in a real job; caps just can't tick its Rotary box. **0.3.0.20 reports the rotary page again** (as 0.3.0.18). Still open: GL358's 3g sits 473 dots further right, and its design is a fraction of a dot different.
 
-### Next prints (driver 0.3.0.20)
+GL358's Rotary Offset is 0.00 mm. The 473 dots are GL358's `[MACHINE] LEN_MAX` (24 mm = 472 dots), which it
+adds in rotary jobs too; **0.3.0.21** does the same.
 
-1. Note the **Offset** in GL358's Rotary panel (a ~24 mm offset would explain the 473 dots).
+### Next prints (driver 0.3.0.21)
+
+1. `testrun corel 3g`: X should now match GL358's within a dot (CorelDRAW places the page a fraction differently).
 
 ### Earlier: next prints (driver 0.3.0.18)
 

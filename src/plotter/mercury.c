@@ -42,7 +42,8 @@ typedef struct _MSET {
     int     Matrix;         /* dither matrix size 2..8 (GL358 default 8) */
     int     Pattern;        /* 0 Dot, 1 Bayer, 2 Corner (GL358 default Dot) */
     int     ParkX, ParkY;   /* Home park point, 0.01 mm */
-    int     HomeOffX;       /* Home: added to every absolute X, 0.01 mm (GL358: 25 mm) */
+    int     LenMax;         /* X origin, part 1: mm (GL358_MER.ini [MACHINE] LEN_MAX = 24), Home and rotary */
+    int     MachOff;        /* X origin, part 2: 0.001 mm ([MACHINE] OFFSET = 1000), Home only; rotary uses RotaryOff */
     int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
     int     Shoulder[16];   /* stamp: shoulder level curve, % (GL358 [SHOULDER] LEVEL_1..16) */
     int     VectorMode;     /* MERC_VEC_* */
@@ -227,7 +228,8 @@ static void LoadSettings(MSET *s)
 
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->Matrix = 8; s->Pattern = 0; s->ParkX = 65994; s->ParkY = 5;
-    s->HomeOffX = 2500;
+    s->LenMax = 24;
+    s->MachOff = 1000;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 1;
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
@@ -279,7 +281,8 @@ static void LoadSettings(MSET *s)
     IniStr(L"Job", L"Pattern", L"DOT", buf, 32, ini);
     s->Pattern = !_wcsicmp(buf, L"BAYER") ? 1 : !_wcsicmp(buf, L"CORNER") ? 2 : 0;
     s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
-    s->HomeOffX  = GetPrivateProfileIntW(L"Job", L"HomeOffsetX", s->HomeOffX, ini);
+    s->LenMax    = GetPrivateProfileIntW(L"Job", L"OriginLenMax", s->LenMax, ini);
+    s->MachOff   = GetPrivateProfileIntW(L"Job", L"OriginOffset", s->MachOff, ini);
     s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
     IniStr(L"Job", L"VectorMode", L"NORMAL", buf, 32, ini);
     s->VectorMode = !_wcsicmp(buf, L"ALLRASTER") ? MERC_VEC_ALLRASTER : !_wcsicmp(buf, L"VECTOR") ? MERC_VEC_VECTOR :
@@ -1316,13 +1319,12 @@ static void EncodePage(PPDEV pPDev)
             qsort(pm->Vec, pm->nVec, sizeof(MVEC), CmpVecPen);
     }
 
-    if (pm->S.Position == MERC_POS_HOME && pm->S.Rotary) /* rotary: Offset replaces the 25 mm (GL358) */
-        dx = (LONG)((LONGLONG)pm->S.RotaryOff * pm->S.Dpi * 10 / 254000);
-    else if (pm->S.Position == MERC_POS_HOME)           /* machine X origin is 25 mm left of the field */
-        dx = (LONG)(((LONGLONG)pm->S.HomeOffX * pm->S.Dpi + 1270) / 2540) - 1;
-        /* GL358 adds 491 dots at 500 DPI, not 492: CorelDRAW drew position.pdf's square at pixel 393
-           on both drivers, and GL358 put it at file x 884. Its dither phase (x mod n on its own
-           pixels) agrees. Other DPIs aren't checked. */
+    /* Home: GL358 adds LEN_MAX mm + OFFSET um to every X (0x40cb31 / 0x40cb8d, used at 0x4110ea),
+       each converted to dots and truncated: 472 + 19 = 491 at 500 DPI (position.pdf). With the
+       rotary fixture, its Offset replaces OFFSET but LEN_MAX stays (CorelDRAW 3g: 472). */
+    if (pm->S.Position == MERC_POS_HOME)
+        dx = (LONG)((LONGLONG)pm->S.LenMax * pm->S.Dpi * 10 / 254) +
+             (LONG)((LONGLONG)(pm->S.Rotary ? pm->S.RotaryOff : pm->S.MachOff) * pm->S.Dpi / 25400);
 
     if (pm->S.Position == MERC_POS_CENTER) {
         minx = miny = 0x7fffffff;

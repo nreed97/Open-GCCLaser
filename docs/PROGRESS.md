@@ -183,12 +183,19 @@ GL358's, as 1d (7×7 Dot dither) already was. `testrun caps` showed GL358 keeps 
 its Rotary box ticked, so 0.3.0.19 did the same, but CorelDRAW then stretched its rotary page onto the
 bed: in a real job GL358 does report the rotary page. 0.3.0.20 reports it again (`[Rotary] Page=0` for the bed).
 
+### Home X origin from GL358's profile (Dec 19, driver 0.3.0.21)
+
+GL358's start X is `x + [+0x1be4] + [+0x1bd0] − 1`: `+0x1bd0` = `[MACHINE] LEN_MAX` (24 mm, 472 dots at
+500 DPI) and `+0x1be4` = `[MACHINE] OFFSET` (1 mm, 19 dots), or the rotary Offset (0) with the rotary
+fixture. That's 491 in Home (position.pdf) and 472 with the rotary (3g: GL358 473 dots right of ours,
+one of them CorelDRAW's placement). The driver now uses the two parts; `HomeOffsetX` is gone.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- The rotary page offset in CorelDRAW (3g), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- Rotary 3g reprint to confirm the X origin, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
 - Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.

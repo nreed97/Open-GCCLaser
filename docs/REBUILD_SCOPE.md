@@ -123,7 +123,7 @@ Relative moves continue from wherever the last raster row left the head. The dri
 `[PU;]PR<x>,<y>;PG;` (`PU;` only after vectors). The final move applies the [POSITION] end rule:
 - Relative / Center (`POS_*_END = 5`, Back Origin Point): back to the job origin (0,0), **not** the start point.
 - Home (`POS_HOME_END = 3`, RightTop): to a fixed park point, (12991, 1) at 500 DPI. That is the 635 mm field's right edge plus the Home X offset below (660 mm = 12992 dots), minus one dot.
-- **Home X offset:** in Home jobs every absolute X is the page X plus **491 dots at 500 DPI** (25 mm is 492.1; GL358 is one less); Y has no offset. Found in the Win7 side-by-side (`tests/phase3/win7-compare/`) as 492, corrected Dec 19 by `position.pdf`: CorelDRAW drew its square at pixel 393 on both drivers (Y 392 on both), and GL358 wrote it at file x 884. GL358's ordered dither (x mod n on its own pixels) agrees. The machine's X origin sits about 25 mm left of the field. Other DPIs not checked.
+- **Home X offset:** in Home jobs every absolute X is the page X plus `LEN_MAX × dpi / 25.4` + `OFFSET × dpi / 25400` (GL358_MER.ini `[MACHINE] LEN_MAX = 24` mm and `OFFSET = 1000` µm, each truncated: 0x40cb31, 0x40cb8d; added at 0x4110ea), **491 dots at 500 DPI** (472 + 19); Y has no offset. With the rotary fixture the rotary Offset replaces `OFFSET`, and `LEN_MAX` stays (CorelDRAW 3g: 472 dots). Found in the Win7 side-by-side (`tests/phase3/win7-compare/`) as 492, corrected Dec 19 by `position.pdf`: CorelDRAW drew its square at pixel 393 on both drivers (Y 392 on both), and GL358 wrote it at file x 884. GL358's ordered dither (x mod n on its own pixels) agrees. The machine's X origin sits about 25 mm left of the field. Other DPIs not checked.
 
 `PG` ends the page. There is no PJL/UEL wrapper.
 
@@ -131,7 +131,7 @@ Relative moves continue from wherever the last raster row left the head. The dri
 Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERUI.dll:
 - `SC0,<dpi>,0,<Ys>` with Ys = diameter_um × dpi / 88973 (unsigned, rounded down; 0x40cf4f). 50 mm → 280, 75 mm → 421. Row and vector coordinates stay in page dots.
 - Page: in a CorelDRAW job with Rotary on, GL358's page is 440 mm × π·d (CorelDRAW stretched its page onto our bed when we reported the bed instead). `testrun caps` always sees the bed, because it can't tick GL358's Rotary box.
-- X offset (`+0x1be4`): rotary uses OFFSET_um × dpi × 10 / 254000 (0x40cb5a) instead of the Home X offset. A 10 mm offset moves everything +196 dots.
+- X offset (`+0x1be4`): rotary uses OFFSET_um × dpi × 10 / 254000 (0x40cb5a) instead of `[MACHINE] OFFSET`; the 24 mm `LEN_MAX` part (`+0x1bd0`) is still added. A 10 mm offset moves everything +196 dots.
 - No end move: the job ends `ESC%E;PG;`.
 - UI (0x40db62): page width = `DEFAULT_X` (440 mm), page height = round(diameter × 3.1416). A design centred on that page is centred on the circumference.
 - `ESC!s<diameter>R` (0x40f424) is only in the Explorer header (OutHeaderExp), not in Mercury jobs.

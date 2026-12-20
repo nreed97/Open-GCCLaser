@@ -40,7 +40,8 @@ against GL358:
 | `Diffusion` | `FLOYD`, `STUCKI`, `JARVIS` | Raster Setting → Diffusion Type | code | Error-diffusion kernel, used only with `Halftone=ERRDIF`. |
 | `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked. |
 | `Threshold` | `128`, 0..256 | none | ours | `Halftone=THRESHOLD` only: pixels with luminance below this are burned. |
-| `HomeOffsetX` | `2500` (0.01 mm) | none (fixed in GL358) | print (500 DPI) | Home jobs: the machine's X origin is this far left of the bed, so every X gets this added. |
+| `OriginLenMax` | `24` (mm) | GL358_MER.ini `[MACHINE] LEN_MAX` | print (500 DPI) | Home jobs: part of the X origin, added to every X, also with the rotary fixture. |
+| `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
 Raster Setting → Enhance Dithering, Advance Setting → Enhanced Vector, Bottom Up, SmartCenter, border,
