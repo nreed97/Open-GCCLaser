@@ -21,11 +21,11 @@ GL358's output byte for byte wherever it can be checked.
 | 1 | Stock MSPLOT on 64-bit (and 32-bit) Windows | **Done** |
 | 2 | Map GL358's functions onto the MSPLOT source | **Done**: [docs/function_map.md](docs/function_map.md) |
 | 3 | Renderer: Mercury output | **Mostly done**: see below |
-| 4 | Property pages: pen table and job options like GL358's dialogs | Settings tree in Printing Preferences done (0.3.0.25); GL358-style tabs not started |
+| 4 | Property pages: pen table and job options like GL358's dialogs | **Done**: GL358-style tabs plus the settings tree as "Advanced" (0.3.0.26) |
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.25**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.26**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -73,8 +73,11 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
    Both trust a local self-signed test certificate ("Open-GCCLaser Test Signing") on that machine. The
    scripts only touch `Open-GCCLaser…` printers and drivers, never GCC's own.
 2. **Set the job up** in the printer's **Printing Preferences** (or **Properties** in the program's
-   print dialog): every setting is in the "Mercury laser" tree. Set **Settings from** to "These
-   settings" (changing any value does that). Every setting is described in
+   print dialog). The tabs follow GL358's dialogs: Option Setting, Pen Setting (16-pen list with
+   Speed, Power, Raster, Vector; power 0 shows as OFF), Advance Setting, Raster Setting, Stamp
+   Parameter, Paper / Rotary. The **Advanced** tab has every setting in one tree; both change the
+   same values. Set **Settings from** (Option Setting or the tree) to "These settings" (changing any
+   value does that). Every setting is described in
    [docs/SETTINGS.md](docs/SETTINGS.md), next to the matching GL358 control. `mercury.ini` in the
    driver folder is still used when "Settings from" says so.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
@@ -129,6 +132,7 @@ known traps.
 | `gditest.exe "<printer>" [out.prn] [basic\|box\|hair\|grey] [page=bed\|default\|none]` | Print a GDI test design to a printer or file. The Windows 7 zip includes the 32-bit build. |
 | `tools/gditest/greystep.py OURS.prn [GL358.prn]` | Measure the dither level of each square of a grey-step print. |
 | `tools/gditest/greystep.svg` | The grey-step design for printing from CorelDRAW. |
+| `build\x64\release\uitest.exe "<printer>" set\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default, check they show after a reopen, put the old default back. |
 | `tools/re/funcmap.py`, `xref.py`, `dialogs.py`, `screens.py` | Read GL358's DLLs: function map, cross-references, dialogs, dither tables. |
 
 ## Documentation
@@ -148,7 +152,7 @@ known traps.
 ```
 src/plotter/   MSPLOT render DLL; mercury.c is the Mercury render path
 src/gcc/       merc.c: the Mercury stream encoder (no Windows dependencies)
-src/plotui/    MSPLOT UI DLL; mercui.c is the Mercury settings tree
+src/plotui/    MSPLOT UI DLL; mercui.c is the Mercury settings tree, merctabs.c/.rc the GL358-style tabs
 src/lib, inc   shared MSPLOT code
 src/plotgpc/   PCD compiler; src/mini/ holds the PCD sources (mercury/ = the laser)
 install/       INF, mercury.ini, packaging and install scripts

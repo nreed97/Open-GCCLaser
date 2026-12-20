@@ -14,7 +14,7 @@ const BYTE MercDefPenRGB[MERC_PEN_COUNT][3] = {     /* GL358_MER.ini [PEN] */
     {0,128,128}, {128,128,0}
 };
 
-static const int DefShoulder[16] = {                   /* GL358_MER.ini [SHOULDER] LEVEL_1..16, % */
+const int MercDefShoulder[16] = {                   /* GL358_MER.ini [SHOULDER] LEVEL_1..16, % */
     0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100
 };
 
@@ -45,7 +45,7 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
-        s->Shoulder[i] = DefShoulder[i];
+        s->Shoulder[i] = MercDefShoulder[i];
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = MercDefPenRGB[i][0]; s->Pen[i].G = MercDefPenRGB[i][1]; s->Pen[i].B = MercDefPenRGB[i][2];
         s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;

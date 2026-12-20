@@ -472,6 +472,15 @@ Revision History:
                     pCPSUI->Flags |= CPSUIF_UPDATE_PERMISSION;
                 }
 
+                //
+                // Open-GCCLaser: the Mercury's GL358-style tabs go in front of the tree
+                //
+
+                if ((pPI->Flags & PIF_DOCPROP) && MercUIIsMercury(pPI)) {
+
+                    MercUIAddPages(pPI, pPSUIInfo);
+                }
+
                 if (pPI->hCPSUI = (HANDLE)
                         pPSUIInfo->pfnComPropSheet(pPSUIInfo->hComPropSheet,
                                                    CPSFUNC_ADD_PCOMPROPSHEETUI,

@@ -67,6 +67,7 @@ typedef struct _MERCDM {
 } MERCDM;
 
 extern const BYTE MercDefPenRGB[MERC_PEN_COUNT][3];
+extern const int  MercDefShoulder[16];           /* GL358 [SHOULDER] LEVEL_1..16, % */
 
 void MercLoadSettings(MSET *s, HMODULE hMod);   /* defaults, then MERCURY.INI next to hMod */
 void MercClampSettings(MSET *s);                /* force every field into its valid range */

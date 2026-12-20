@@ -1,13 +1,35 @@
 # Job settings reference
 
 From driver 0.3.0.25 every setting below is in **Printing Preferences** (and in an application's
-printer **Properties**), as one settings tree under "Mercury laser". The values are saved with the
+printer **Properties**), as one settings tree under "Mercury laser". From 0.3.0.26 the tree is the
+**Advanced** tab, behind GL358-style tabs (Option Setting, Pen Setting, Advance Setting, Raster
+Setting, Stamp Parameter, Paper / Rotary). The tabs and the tree change the same values: a change on
+a tab shows in the tree and the other way round, and OK on any tab saves them. The values are saved with the
 preferences and travel with each job, so CorelDRAW can use different settings per document.
 
 The tree's first item, **Settings from**, picks the source:
 - **These settings**: the tree's values. Changing any value selects this.
 - **mercury.ini (driver folder)**: the driver reads `mercury.ini` at the start of every job, as before.
   A new printer starts here, and the tree then shows what's in the file.
+
+What the tabs show, and where:
+
+| Tab | Controls | Settings |
+|---|---|---|
+| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea` |
+| Pen Setting | 16-pen list (colour, speed, power, raster, vector); Speed and Power bars, Raster and Vector boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Blow and Auto Focus are greyed: their job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector` |
+| Advance Setting | Position Mode (Home, Relative, Center), Vector Function | `Position`, `VectorMode` |
+| Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Diffusion`, `Threshold` |
+| Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
+| Paper / Rotary | Rotary Fixture, Diameter and Offset (mm), 440 mm × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Page` |
+
+Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
+setting behind them (Manual Color Fill, Invert, file functions, scaling, border, cluster, enhanced
+vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
+
+The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
+That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
+the tree that falls between two bar steps is kept unless the bar is moved.
 
 Settings not in the tree stay `mercury.ini`-only: the pen colours (`R`, `G`, `B`) and the park point
 (`HomeParkX`, `HomeParkY`). In the tree, lengths use the units shown next to each value: rotary
@@ -52,7 +74,7 @@ against GL358:
 | `Matrix` | `8`, 2..7 | Raster Setting → Dithering Matrix | 8: print. Others: code | Ordered-dither cell size, n × n (n² + 1 grey levels). |
 | `Pattern` | `DOT`, `BAYER`, `CORNER` | Raster Setting → Pattern Type | DOT: print. Others: code | Ordered-dither screen shape. Dot grows from the cell centre, Bayer spreads the dots out, Corner grows from a corner. |
 | `Diffusion` | `FLOYD`, `STUCKI`, `JARVIS` | Raster Setting → Diffusion Type | code | Error-diffusion kernel, used only with `Halftone=ERRDIF`. |
-| `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked. |
+| `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked; our Raster Setting bar maps −50 … +50 onto −255 … 255. |
 | `Threshold` | `128`, 0..256 | none | ours | `Halftone=THRESHOLD` only: pixels with luminance below this are burned. |
 | `OriginLenMax` | `24` (mm) | GL358_MER.ini `[MACHINE] LEN_MAX` | print (500 DPI) | Home jobs: part of the X origin, added to every X, also with the rotary fixture. |
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |

@@ -1,0 +1,810 @@
+/*
+ * merctabs.c - Open-GCCLaser: the Mercury's GL358-style tabs in Printing Preferences.
+ *
+ * Six plain property sheet pages (Option Setting, Pen Setting, Advance Setting, Raster Setting,
+ * Stamp Parameter, Paper / Rotary) go in front of the settings tree, which becomes the "Advanced"
+ * tab. The tree's OPTITEMs (mercui.c) hold the settings while the dialog is open, so there is one
+ * copy: a tab reads them when it comes to the front (MercUIGet) and writes each change straight
+ * back (MercUIPut), and the tree shows the change when it comes to the front. OK on a tab asks
+ * CPSUI to apply, so the settings are saved even if the Advanced tab was never opened.
+ *
+ * Layouts are our own, after the control lists in docs/re/GL358_MERUI.dialogs.md (merctabs.rc).
+ */
+#include "precomp.h"
+#pragma hdrstop
+
+#include <commctrl.h>
+#include <stdlib.h>
+#include <wchar.h>
+#include "merctabs.h"
+
+extern HMODULE  hPlotUIModule;
+
+DLGPAGE MercTreePage = {
+    sizeof(DLGPAGE), 0, NULL, (LPTSTR)L"Advanced", IDI_CPSUI_EMPTY, { DP_STD_TREEVIEWPAGE }
+};
+
+typedef struct _MTAB {
+    PPRINTERINFO    pPI;
+    PFNCOMPROPSHEET pfnComPropSheet;
+    HANDLE          hComPropSheet;
+    int             Loading;                /* > 0 while the page fills its own controls */
+    int             Page;
+} MTAB, *PMTAB;
+
+static const int    DpiVal[]  = { 200, 250, 300, 500, 600, 1000 };
+static PCWSTR       Patterns[]   = { L"Dot", L"Bayer", L"Corner" };
+static PCWSTR       Diffusions[] = { L"Floyd-Steinberg", L"Stucki", L"Jarvis" };
+static PCWSTR       PenColour[MERC_PEN_COUNT] = {
+    L"Black", L"Red", L"Green", L"Yellow", L"Blue", L"Magenta", L"Cyan", L"Light red",
+    L"Light green", L"Light yellow", L"Light blue", L"Light magenta", L"Light cyan", L"Grey",
+    L"Teal", L"Olive"
+};
+
+#define COUNTOF(a)  (sizeof(a) / sizeof((a)[0]))
+
+static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* GL358's contrast slider runs -50..+50; the setting is -255..255 (darkness - Contrast). */
+static int ContrastToSlider(int c)  { return Clamp((c >= 0 ? c * 50 + 127 : c * 50 - 127) / 255, -50, 50); }
+static int SliderToContrast(int v)  { return Clamp((v >= 0 ? v * 255 + 25 : v * 255 - 25) / 50, -255, 255); }
+
+
+/* "12.345" -> 12345 with dec = 3. FALSE when the text isn't a number. */
+static BOOL ParseFixed(HWND hDlg, int id, int dec, int *pOut)
+{
+    WCHAR buf[32], *end;
+    double d, m = 1.0;
+
+    GetDlgItemTextW(hDlg, id, buf, (int)COUNTOF(buf));
+    d = wcstod(buf, &end);
+    while (*end == L' ')
+        end++;
+    if (end == buf || *end || d < 0 || d > 1e6)
+        return FALSE;
+    while (dec--)
+        m *= 10.0;
+    *pOut = (int)(d * m + 0.5);
+    return TRUE;
+}
+
+static void SetFixed(HWND hDlg, int id, int v, int dec)
+{
+    WCHAR buf[32];
+    int m = dec == 3 ? 1000 : dec == 2 ? 100 : 10;
+
+    StringCchPrintfW(buf, COUNTOF(buf), L"%d.%0*d", v / m, dec, v % m);
+    SetDlgItemTextW(hDlg, id, buf);
+}
+
+static int GetInt(HWND hDlg, int id, BOOL *pOk)
+{
+    return (int)GetDlgItemInt(hDlg, id, pOk, TRUE);
+}
+
+static void Check(HWND hDlg, int id, BOOL on)
+{
+    CheckDlgButton(hDlg, id, on ? BST_CHECKED : BST_UNCHECKED);
+}
+
+static BOOL IsOn(HWND hDlg, int id)
+{
+    return IsDlgButtonChecked(hDlg, id) == BST_CHECKED;
+}
+
+static void ComboFill(HWND hDlg, int id, PCWSTR *items, int n)
+{
+    int i;
+
+    for (i = 0; i < n; i++)
+        SendDlgItemMessageW(hDlg, id, CB_ADDSTRING, 0, (LPARAM)items[i]);
+}
+
+static int ComboSel(HWND hDlg, int id)
+{
+    return (int)SendDlgItemMessageW(hDlg, id, CB_GETCURSEL, 0, 0);
+}
+
+static void ComboSet(HWND hDlg, int id, int i)
+{
+    SendDlgItemMessageW(hDlg, id, CB_SETCURSEL, (WPARAM)i, 0);
+}
+
+
+/* ---------------------------------------------------------------- Option Setting */
+
+static void OptionInit(HWND hDlg)
+{
+    static PCWSTR Dpis[]   = { L"200", L"250", L"300", L"500", L"600", L"1000" };
+    static PCWSTR Source[] = { L"These settings", L"mercury.ini (driver folder)" };
+
+    ComboFill(hDlg, IDC_DPI, Dpis, (int)COUNTOF(Dpis));
+    ComboFill(hDlg, IDC_SOURCE, Source, 2);
+    SendDlgItemMessageW(hDlg, IDC_PPI_SPIN, UDM_SETRANGE32, 0, 1500);
+    SendDlgItemMessageW(hDlg, IDC_PPI, EM_LIMITTEXT, 4, 0);
+}
+
+static void OptionLoad(PMTAB t, HWND hDlg, const MSET *s)
+{
+    int i, d = 3;
+
+    for (i = 0; i < (int)COUNTOF(DpiVal); i++)
+        if (DpiVal[i] == s->Dpi)
+            d = i;
+    CheckRadioButton(hDlg, IDC_MODE_BW, IDC_MODE_STAMP,
+                     s->Mode == MERC_MODE_3D ? IDC_MODE_3D : s->Mode == MERC_MODE_STAMP ? IDC_MODE_STAMP : IDC_MODE_BW);
+    ComboSet(hDlg, IDC_DPI, d);
+    SetDlgItemInt(hDlg, IDC_PPI, (UINT)s->Ppi, FALSE);
+    Check(hDlg, IDC_MIRROR, s->Mirror);
+    Check(hDlg, IDC_RUNWAY, s->UseRunway);
+    ComboSet(hDlg, IDC_SOURCE, MercUISourceIsIni(t->pPI) ? 1 : 0);
+}
+
+static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
+{
+    BOOL ok;
+    int v;
+
+    switch (id) {
+    case IDC_MODE_BW:
+    case IDC_MODE_3D:
+    case IDC_MODE_STAMP:
+        if (code != BN_CLICKED)
+            return FALSE;
+        s->Mode = IsOn(hDlg, IDC_MODE_3D) ? MERC_MODE_3D : IsOn(hDlg, IDC_MODE_STAMP) ? MERC_MODE_STAMP : MERC_MODE_BW;
+        return TRUE;
+    case IDC_DPI:
+        if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_DPI)) < 0)
+            return FALSE;
+        s->Dpi = DpiVal[v];
+        return TRUE;
+    case IDC_PPI:
+        if (code != EN_CHANGE)
+            return FALSE;
+        v = GetInt(hDlg, IDC_PPI, &ok);
+        if (!ok || v < 0 || v > 1500)
+            return FALSE;
+        s->Ppi = v;
+        return TRUE;
+    case IDC_MIRROR:
+        s->Mirror = IsOn(hDlg, IDC_MIRROR);
+        return code == BN_CLICKED;
+    case IDC_RUNWAY:
+        s->UseRunway = IsOn(hDlg, IDC_RUNWAY);
+        return code == BN_CLICKED;
+    case IDC_SOURCE:
+        if (code == CBN_SELCHANGE) {
+            MercUISetSource(t->pPI, ComboSel(hDlg, IDC_SOURCE) == 1);
+            MercUIGet(t->pPI, s);
+            t->Loading++;
+            OptionLoad(t, hDlg, s);         /* mercury.ini: show what the driver will use */
+            t->Loading--;
+        }
+        return FALSE;
+    }
+    return FALSE;
+}
+
+
+/* ---------------------------------------------------------------- Pen Setting */
+
+static void PenRowText(HWND hList, int k, const MPEN *p)
+{
+    WCHAR buf[32];
+
+    StringCchPrintfW(buf, COUNTOF(buf), L"%d.%d %%", p->Speed / 10, p->Speed % 10);
+    ListView_SetItemText(hList, k, 2, buf);
+    if (p->Power)
+        StringCchPrintfW(buf, COUNTOF(buf), L"%d %%", p->Power);
+    else
+        StringCchCopyW(buf, COUNTOF(buf), L"0 (OFF)");
+    ListView_SetItemText(hList, k, 3, buf);
+    ListView_SetItemText(hList, k, 4, (LPWSTR)(p->Raster ? L"Yes" : L"-"));
+    ListView_SetItemText(hList, k, 5, (LPWSTR)(p->Vector ? L"Yes" : L"-"));
+}
+
+static void PenInit(HWND hDlg)
+{
+    static const struct { PCWSTR Name; int Width; } Col[] = {
+        { L"Pen No.", 46 }, { L"Color", 92 }, { L"Speed", 60 }, { L"Power", 60 }, { L"Raster", 50 }, { L"Vector", 50 }
+    };
+    HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
+    LVCOLUMNW c;
+    LVITEMW it;
+    WCHAR buf[16];
+    RECT r = { 0, 0, 4, 8 };
+    int i;
+
+    MapDialogRect(hDlg, &r);                /* column widths in dialog units -> pixels */
+    ListView_SetExtendedListViewStyle(hList, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+    ZeroMemory(&c, sizeof(c));
+    c.mask = LVCF_TEXT | LVCF_WIDTH;
+    for (i = 0; i < (int)COUNTOF(Col); i++) {
+        c.pszText = (LPWSTR)Col[i].Name;
+        c.cx      = Col[i].Width * r.right / 4 * 3 / 4;
+        ListView_InsertColumn(hList, i, &c);
+    }
+    ZeroMemory(&it, sizeof(it));
+    it.mask = LVIF_TEXT;
+    for (i = 0; i < MERC_PEN_COUNT; i++) {
+        StringCchPrintfW(buf, COUNTOF(buf), L"%d", i + 1);
+        it.iItem   = i;
+        it.pszText = buf;
+        ListView_InsertItem(hList, &it);
+    }
+    ListView_SetItemState(hList, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    SendDlgItemMessageW(hDlg, IDC_PEN_SPEED, TBM_SETRANGE, FALSE, MAKELPARAM(1, 1000));
+    SendDlgItemMessageW(hDlg, IDC_PEN_SPEED, TBM_SETPAGESIZE, 0, 50);
+    SendDlgItemMessageW(hDlg, IDC_PEN_POWER, TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
+    SendDlgItemMessageW(hDlg, IDC_PEN_POWER, TBM_SETPAGESIZE, 0, 5);
+}
+
+static void PenValueText(HWND hDlg, int speed, int power)
+{
+    WCHAR buf[32];
+
+    StringCchPrintfW(buf, COUNTOF(buf), L"%d.%d %%", speed / 10, speed % 10);
+    SetDlgItemTextW(hDlg, IDC_PEN_SPEED_VAL, buf);
+    if (power)
+        StringCchPrintfW(buf, COUNTOF(buf), L"%d %%", power);
+    else
+        StringCchCopyW(buf, COUNTOF(buf), L"0 = OFF");
+    SetDlgItemTextW(hDlg, IDC_PEN_POWER_VAL, buf);
+}
+
+/* The controls under the list show the selected pens (the first one's bars; mixed boxes grey). */
+static void PenShowSel(HWND hDlg, const MSET *s)
+{
+    HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
+    int k, first = -1, ras = -1, vec = -1;
+
+    for (k = -1; (k = ListView_GetNextItem(hList, k, LVNI_SELECTED)) >= 0; ) {
+        if (first < 0) {
+            first = k;
+            ras = s->Pen[k].Raster;
+            vec = s->Pen[k].Vector;
+        } else {
+            if (ras != s->Pen[k].Raster) ras = 2;
+            if (vec != s->Pen[k].Vector) vec = 2;
+        }
+    }
+    EnableWindow(GetDlgItem(hDlg, IDC_PEN_SPEED),  first >= 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PEN_POWER),  first >= 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PEN_RASTER), first >= 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PEN_VECTOR), first >= 0);
+    if (first < 0)
+        return;
+    SendDlgItemMessageW(hDlg, IDC_PEN_SPEED, TBM_SETPOS, TRUE, s->Pen[first].Speed);
+    SendDlgItemMessageW(hDlg, IDC_PEN_POWER, TBM_SETPOS, TRUE, s->Pen[first].Power);
+    PenValueText(hDlg, s->Pen[first].Speed, s->Pen[first].Power);
+    CheckDlgButton(hDlg, IDC_PEN_RASTER, ras == 2 ? BST_INDETERMINATE : ras ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_PEN_VECTOR, vec == 2 ? BST_INDETERMINATE : vec ? BST_CHECKED : BST_UNCHECKED);
+}
+
+static void PenLoad(HWND hDlg, const MSET *s)
+{
+    HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
+    WCHAR buf[40];
+    int k;
+
+    for (k = 0; k < MERC_PEN_COUNT; k++) {
+        const MPEN *p = &s->Pen[k];
+
+        if (p->R == MercDefPenRGB[k][0] && p->G == MercDefPenRGB[k][1] && p->B == MercDefPenRGB[k][2])
+            StringCchCopyW(buf, COUNTOF(buf), PenColour[k]);
+        else
+            StringCchPrintfW(buf, COUNTOF(buf), L"R%u G%u B%u", p->R, p->G, p->B);
+        ListView_SetItemText(hList, k, 1, buf);
+        PenRowText(hList, k, p);
+    }
+    InvalidateRect(hList, NULL, FALSE);
+    PenShowSel(hDlg, s);
+}
+
+/* Apply f to every selected pen: 0 speed, 1 power, 2 raster, 3 vector. */
+static void PenSet(HWND hDlg, MSET *s, int f, int v)
+{
+    HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
+    int k;
+
+    for (k = -1; (k = ListView_GetNextItem(hList, k, LVNI_SELECTED)) >= 0; ) {
+        MPEN *p = &s->Pen[k];
+
+        switch (f) {
+        case 0:  p->Speed  = v; break;
+        case 1:  p->Power  = v; break;
+        case 2:  p->Raster = v; break;
+        default: p->Vector = v; break;
+        }
+        PenRowText(hList, k, p);
+    }
+}
+
+/* Colour swatch in the Color column. */
+static LRESULT PenCustomDraw(HWND hDlg, LPNMLVCUSTOMDRAW cd)
+{
+    PMTAB t = (PMTAB)GetWindowLongPtr(hDlg, DWLP_USER);
+    MSET s;
+    int k;
+
+    switch (cd->nmcd.dwDrawStage) {
+    case CDDS_PREPAINT:
+        return CDRF_NOTIFYITEMDRAW;
+    case CDDS_ITEMPREPAINT:
+        return CDRF_NOTIFYSUBITEMDRAW;
+    case CDDS_ITEMPREPAINT | CDDS_SUBITEM:
+        k = (int)cd->nmcd.dwItemSpec;
+        if (cd->iSubItem == 1 && t && k >= 0 && k < MERC_PEN_COUNT) {
+            const MPEN *p;
+            COLORREF bk;
+            MercUIGet(t->pPI, &s);
+            p = &s.Pen[k];
+            bk = RGB(p->R, p->G, p->B);
+            cd->clrTextBk = bk;
+            cd->clrText   = (p->R * 3 + p->G * 6 + p->B) / 10 < 128 ? RGB(255, 255, 255) : RGB(0, 0, 0);
+        } else {
+            cd->clrTextBk = CLR_DEFAULT;
+            cd->clrText   = CLR_DEFAULT;
+        }
+        return CDRF_DODEFAULT;
+    }
+    return CDRF_DODEFAULT;
+}
+
+
+/* ---------------------------------------------------------------- Advance Setting */
+
+static void AdvanceLoad(HWND hDlg, const MSET *s)
+{
+    CheckRadioButton(hDlg, IDC_POS_HOME, IDC_POS_CENTER,
+                     s->Position == MERC_POS_RELATIVE ? IDC_POS_RELATIVE :
+                     s->Position == MERC_POS_CENTER ? IDC_POS_CENTER : IDC_POS_HOME);
+    CheckRadioButton(hDlg, IDC_VEC_NORMAL, IDC_VEC_OPTIMIZED, IDC_VEC_NORMAL + s->VectorMode);
+}
+
+static BOOL AdvanceChange(HWND hDlg, int id, int code, MSET *s)
+{
+    int i;
+
+    if (code != BN_CLICKED)
+        return FALSE;
+    if (id >= IDC_POS_HOME && id <= IDC_POS_CENTER) {
+        s->Position = IsOn(hDlg, IDC_POS_RELATIVE) ? MERC_POS_RELATIVE :
+                      IsOn(hDlg, IDC_POS_CENTER) ? MERC_POS_CENTER : MERC_POS_HOME;
+        return TRUE;
+    }
+    if (id >= IDC_VEC_NORMAL && id <= IDC_VEC_OPTIMIZED) {
+        for (i = MERC_VEC_NORMAL; i <= MERC_VEC_OPTIMIZED; i++)
+            if (IsOn(hDlg, IDC_VEC_NORMAL + i))
+                s->VectorMode = i;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+
+/* ---------------------------------------------------------------- Raster Setting */
+
+static void RasterInit(HWND hDlg)
+{
+    static PCWSTR Matrix[] = { L"2 x 2", L"3 x 3", L"4 x 4", L"5 x 5", L"6 x 6", L"7 x 7", L"8 x 8" };
+
+    ComboFill(hDlg, IDC_MATRIX, Matrix, (int)COUNTOF(Matrix));
+    ComboFill(hDlg, IDC_PATTERN, Patterns, (int)COUNTOF(Patterns));
+    ComboFill(hDlg, IDC_DIFFUSION, Diffusions, (int)COUNTOF(Diffusions));
+    SendDlgItemMessageW(hDlg, IDC_CONTRAST, TBM_SETRANGE, FALSE, MAKELPARAM(-50, 50));
+    SendDlgItemMessageW(hDlg, IDC_CONTRAST, TBM_SETTICFREQ, 10, 0);
+    SendDlgItemMessageW(hDlg, IDC_CONTRAST, TBM_SETPAGESIZE, 0, 5);
+    SendDlgItemMessageW(hDlg, IDC_THRESHOLD_SPIN, UDM_SETRANGE32, 0, 256);
+    SendDlgItemMessageW(hDlg, IDC_THRESHOLD, EM_LIMITTEXT, 3, 0);
+}
+
+static void RasterEnable(HWND hDlg)
+{
+    BOOL dit = IsOn(hDlg, IDC_HT_DITHER), err = IsOn(hDlg, IDC_HT_ERRDIF), thr = IsOn(hDlg, IDC_HT_THRESHOLD);
+    static const int DitIds[] = { IDC_GRP_DITHER, IDC_LBL_MATRIX, IDC_MATRIX, IDC_LBL_PATTERN, IDC_PATTERN };
+    static const int ErrIds[] = { IDC_GRP_ERRDIF, IDC_LBL_DIFFUSION, IDC_DIFFUSION };
+    int i;
+
+    for (i = 0; i < (int)COUNTOF(DitIds); i++)
+        EnableWindow(GetDlgItem(hDlg, DitIds[i]), dit);
+    for (i = 0; i < (int)COUNTOF(ErrIds); i++)
+        EnableWindow(GetDlgItem(hDlg, ErrIds[i]), err);
+    EnableWindow(GetDlgItem(hDlg, IDC_THRESHOLD), thr);
+    EnableWindow(GetDlgItem(hDlg, IDC_THRESHOLD_SPIN), thr);
+}
+
+static void ContrastText(HWND hDlg, int v)
+{
+    WCHAR buf[16];
+
+    StringCchPrintfW(buf, COUNTOF(buf), v > 0 ? L"+%d" : L"%d", v);
+    SetDlgItemTextW(hDlg, IDC_CONTRAST_VAL, buf);
+}
+
+static void RasterLoad(HWND hDlg, const MSET *s, int diffusionSel)
+{
+    int v = ContrastToSlider(s->Contrast);
+
+    SendDlgItemMessageW(hDlg, IDC_CONTRAST, TBM_SETPOS, TRUE, v);
+    ContrastText(hDlg, v);
+    CheckRadioButton(hDlg, IDC_HT_DITHER, IDC_HT_THRESHOLD,
+                     !s->Dither ? IDC_HT_THRESHOLD : s->Diffusion ? IDC_HT_ERRDIF : IDC_HT_DITHER);
+    SetDlgItemInt(hDlg, IDC_THRESHOLD, (UINT)s->Threshold, FALSE);
+    ComboSet(hDlg, IDC_MATRIX, s->Matrix - 2);
+    ComboSet(hDlg, IDC_PATTERN, s->Pattern);
+    ComboSet(hDlg, IDC_DIFFUSION, s->Diffusion ? s->Diffusion - 1 : diffusionSel);
+    RasterEnable(hDlg);
+}
+
+static BOOL RasterChange(HWND hDlg, int id, int code, MSET *s)
+{
+    BOOL ok;
+    int v;
+
+    switch (id) {
+    case IDC_HT_DITHER:
+    case IDC_HT_ERRDIF:
+    case IDC_HT_THRESHOLD:
+        if (code != BN_CLICKED)
+            return FALSE;
+        RasterEnable(hDlg);
+        s->Dither    = !IsOn(hDlg, IDC_HT_THRESHOLD);
+        s->Diffusion = IsOn(hDlg, IDC_HT_ERRDIF) ? Clamp(ComboSel(hDlg, IDC_DIFFUSION), 0, 2) + 1 : 0;
+        return TRUE;
+    case IDC_THRESHOLD:
+        if (code != EN_CHANGE)
+            return FALSE;
+        v = GetInt(hDlg, IDC_THRESHOLD, &ok);
+        if (!ok || v < 0 || v > 256)
+            return FALSE;
+        s->Threshold = v;
+        return TRUE;
+    case IDC_MATRIX:
+        if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_MATRIX)) < 0)
+            return FALSE;
+        s->Matrix = v + 2;
+        return TRUE;
+    case IDC_PATTERN:
+        if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_PATTERN)) < 0)
+            return FALSE;
+        s->Pattern = v;
+        return TRUE;
+    case IDC_DIFFUSION:
+        if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_DIFFUSION)) < 0 || !IsOn(hDlg, IDC_HT_ERRDIF))
+            return FALSE;
+        s->Diffusion = v + 1;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+
+/* ---------------------------------------------------------------- Stamp Parameter */
+
+static void StampInit(HWND hDlg)
+{
+    int i;
+
+    for (i = 0; i < 16; i++)
+        SendDlgItemMessageW(hDlg, IDC_SHOULDER + i, EM_LIMITTEXT, 3, 0);
+    SendDlgItemMessageW(hDlg, IDC_PITCH, EM_LIMITTEXT, 8, 0);
+}
+
+static void StampLoad(HWND hDlg, const MSET *s)
+{
+    int i;
+
+    SetFixed(hDlg, IDC_PITCH, s->Pitch, 3);
+    for (i = 0; i < 16; i++)
+        SetDlgItemInt(hDlg, IDC_SHOULDER + i, (UINT)s->Shoulder[i], FALSE);
+    InvalidateRect(GetDlgItem(hDlg, IDC_SHOULDER_GRAPH), NULL, TRUE);
+}
+
+static BOOL StampChange(HWND hDlg, int id, int code, MSET *s)
+{
+    BOOL ok;
+    int v;
+
+    if (id == IDC_PITCH && code == EN_CHANGE) {
+        if (!ParseFixed(hDlg, IDC_PITCH, 3, &v) || v < 1 || v > 30000)
+            return FALSE;
+        s->Pitch = v;
+        return TRUE;
+    }
+    if (id >= IDC_SHOULDER && id < IDC_SHOULDER + 16 && code == EN_CHANGE) {
+        v = GetInt(hDlg, id, &ok);
+        if (!ok || v < 0 || v > 100)
+            return FALSE;
+        s->Shoulder[id - IDC_SHOULDER] = v;
+        InvalidateRect(GetDlgItem(hDlg, IDC_SHOULDER_GRAPH), NULL, TRUE);
+        return TRUE;
+    }
+    if (id == IDC_SHOULDER_DEF && code == BN_CLICKED) {
+        for (v = 0; v < 16; v++)
+            s->Shoulder[v] = MercDefShoulder[v];
+        return TRUE;                        /* the caller reloads the page */
+    }
+    return FALSE;
+}
+
+/* The shoulder curve: level 1..16 across, 0..100 % up. */
+static void StampDrawCurve(PMTAB t, LPDRAWITEMSTRUCT di)
+{
+    RECT r = di->rcItem;
+    HDC hdc = di->hDC;
+    POINT pt[16];
+    HPEN hPen, hOld;
+    MSET s;
+    int i, w, h;
+
+    MercUIGet(t->pPI, &s);
+    FillRect(hdc, &r, GetSysColorBrush(COLOR_WINDOW));
+    FrameRect(hdc, &r, GetSysColorBrush(COLOR_BTNSHADOW));
+    InflateRect(&r, -6, -6);
+    w = r.right - r.left;
+    h = r.bottom - r.top;
+    for (i = 0; i < 16; i++) {
+        pt[i].x = r.left + w * i / 15;
+        pt[i].y = r.bottom - h * Clamp(s.Shoulder[i], 0, 100) / 100;
+    }
+    hPen = CreatePen(PS_SOLID, 2, GetSysColor(COLOR_HIGHLIGHT));
+    hOld = (HPEN)SelectObject(hdc, hPen);
+    Polyline(hdc, pt, 16);
+    SelectObject(hdc, hOld);
+    DeleteObject(hPen);
+}
+
+
+/* ---------------------------------------------------------------- Paper / Rotary */
+
+static void PaperLoad(HWND hDlg, const MSET *s)
+{
+    Check(hDlg, IDC_ROTARY, s->Rotary);
+    SetFixed(hDlg, IDC_ROTDIA, (s->RotaryDia + 5) / 10, 2);    /* the tree keeps 0.01 mm */
+    SetFixed(hDlg, IDC_ROTOFF, (s->RotaryOff + 5) / 10, 2);
+    Check(hDlg, IDC_ROTPAGE, s->RotaryPage);
+}
+
+static BOOL PaperChange(HWND hDlg, int id, int code, MSET *s)
+{
+    int v;
+
+    switch (id) {
+    case IDC_ROTARY:
+        s->Rotary = IsOn(hDlg, IDC_ROTARY);
+        return code == BN_CLICKED;
+    case IDC_ROTPAGE:
+        s->RotaryPage = IsOn(hDlg, IDC_ROTPAGE);
+        return code == BN_CLICKED;
+    case IDC_ROTDIA:
+        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTDIA, 2, &v) || v < 100 || v > 30000)
+            return FALSE;
+        s->RotaryDia = v * 10;
+        return TRUE;
+    case IDC_ROTOFF:
+        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTOFF, 2, &v) || v > 30000)
+            return FALSE;
+        s->RotaryOff = v * 10;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+
+/* ---------------------------------------------------------------- common */
+
+static void PageLoad(PMTAB t, HWND hDlg)
+{
+    MSET s;
+
+    MercUIGet(t->pPI, &s);
+    t->Loading++;
+    switch (t->Page) {
+    case IDD_MERC_OPTION:  OptionLoad(t, hDlg, &s); break;
+    case IDD_MERC_PEN:     PenLoad(hDlg, &s); break;
+    case IDD_MERC_ADVANCE: AdvanceLoad(hDlg, &s); break;
+    case IDD_MERC_RASTER:  RasterLoad(hDlg, &s, Clamp(MercUIDiffusionSel(t->pPI), 0, 2)); break;
+    case IDD_MERC_STAMP:   StampLoad(hDlg, &s); break;
+    case IDD_MERC_PAPER:   PaperLoad(hDlg, &s); break;
+    }
+    t->Loading--;
+}
+
+static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
+{
+    MSET s;
+    BOOL put = FALSE;
+
+    if (t->Loading)
+        return;
+    MercUIGet(t->pPI, &s);
+    switch (t->Page) {
+    case IDD_MERC_OPTION:  put = OptionChange(t, hDlg, id, code, &s); break;
+    case IDD_MERC_ADVANCE: put = AdvanceChange(hDlg, id, code, &s); break;
+    case IDD_MERC_RASTER:  put = RasterChange(hDlg, id, code, &s); break;
+    case IDD_MERC_STAMP:   put = StampChange(hDlg, id, code, &s); break;
+    case IDD_MERC_PAPER:   put = PaperChange(hDlg, id, code, &s); break;
+    case IDD_MERC_PEN:
+        if (code == BN_CLICKED && (id == IDC_PEN_RASTER || id == IDC_PEN_VECTOR)) {
+            /* a mixed or clear box turns on, an on box turns off */
+            int on = IsDlgButtonChecked(hDlg, id) != BST_CHECKED;
+            Check(hDlg, id, on);
+            PenSet(hDlg, &s, id == IDC_PEN_RASTER ? 2 : 3, on);
+            put = TRUE;
+        }
+        break;
+    }
+    if (put) {
+        MercUIPut(t->pPI, &s);
+        if (id == IDC_SHOULDER_DEF)
+            PageLoad(t, hDlg);
+    }
+}
+
+static void PenScroll(PMTAB t, HWND hDlg, HWND hCtl)
+{
+    MSET s;
+    int id = GetDlgCtrlID(hCtl), v;
+
+    if (t->Loading || (id != IDC_PEN_SPEED && id != IDC_PEN_POWER))
+        return;
+    v = (int)SendMessageW(hCtl, TBM_GETPOS, 0, 0);
+    MercUIGet(t->pPI, &s);
+    PenSet(hDlg, &s, id == IDC_PEN_SPEED ? 0 : 1, v);
+    MercUIPut(t->pPI, &s);
+    PenValueText(hDlg, (int)SendDlgItemMessageW(hDlg, IDC_PEN_SPEED, TBM_GETPOS, 0, 0),
+                       (int)SendDlgItemMessageW(hDlg, IDC_PEN_POWER, TBM_GETPOS, 0, 0));
+}
+
+static void ContrastScroll(PMTAB t, HWND hDlg)
+{
+    MSET s;
+    int v = (int)SendDlgItemMessageW(hDlg, IDC_CONTRAST, TBM_GETPOS, 0, 0);
+
+    ContrastText(hDlg, v);
+    if (t->Loading)
+        return;
+    MercUIGet(t->pPI, &s);
+    if (ContrastToSlider(s.Contrast) == v)
+        return;                             /* keep a finer value set on the Advanced tab */
+    s.Contrast = SliderToContrast(v);
+    MercUIPut(t->pPI, &s);
+}
+
+/* Pitch spin: 0.01 mm a click. */
+static void PitchSpin(PMTAB t, HWND hDlg, LPNMUPDOWN ud)
+{
+    MSET s;
+
+    MercUIGet(t->pPI, &s);
+    s.Pitch = Clamp(s.Pitch - ud->iDelta * 10, 1, 30000);
+    MercUIPut(t->pPI, &s);
+    t->Loading++;
+    SetFixed(hDlg, IDC_PITCH, s.Pitch, 3);
+    t->Loading--;
+}
+
+static INT_PTR CALLBACK MercTabProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    PMTAB t = (PMTAB)GetWindowLongPtr(hDlg, DWLP_USER);
+    LPNMHDR nm;
+
+    switch (msg) {
+    case WM_INITDIALOG: {
+        LPPROPSHEETPAGEW psp = (LPPROPSHEETPAGEW)lParam;
+        PPSPINFO pi = PPSPINFO_FROM_WM_INITDIALOG_LPARAM(lParam);
+
+        if (!(t = (PMTAB)LocalAlloc(LPTR, sizeof(MTAB))))
+            return TRUE;
+        t->pPI             = (PPRINTERINFO)psp->lParam;
+        t->Page            = (int)(ULONG_PTR)psp->pszTemplate;
+        t->pfnComPropSheet = pi->pfnComPropSheet;
+        t->hComPropSheet   = pi->hComPropSheet;
+        SetWindowLongPtr(hDlg, DWLP_USER, (LONG_PTR)t);
+        switch (t->Page) {
+        case IDD_MERC_OPTION: OptionInit(hDlg); break;
+        case IDD_MERC_PEN:    PenInit(hDlg); break;
+        case IDD_MERC_RASTER: RasterInit(hDlg); break;
+        case IDD_MERC_STAMP:  StampInit(hDlg); break;
+        }
+        PageLoad(t, hDlg);
+        return TRUE;
+    }
+
+    case WM_DESTROY:
+        if (t) {
+            SetWindowLongPtr(hDlg, DWLP_USER, 0);
+            LocalFree(t);
+        }
+        break;
+
+    case WM_COMMAND:
+        if (t)
+            PageCommand(t, hDlg, LOWORD(wParam), HIWORD(wParam));
+        break;
+
+    case WM_HSCROLL:
+        if (t && lParam) {
+            if (t->Page == IDD_MERC_PEN)
+                PenScroll(t, hDlg, (HWND)lParam);
+            else if (t->Page == IDD_MERC_RASTER && GetDlgCtrlID((HWND)lParam) == IDC_CONTRAST)
+                ContrastScroll(t, hDlg);
+        }
+        break;
+
+    case WM_DRAWITEM:
+        if (t && wParam == IDC_SHOULDER_GRAPH) {
+            StampDrawCurve(t, (LPDRAWITEMSTRUCT)lParam);
+            return TRUE;
+        }
+        break;
+
+    case WM_NOTIFY:
+        if (!t || !(nm = (LPNMHDR)lParam))
+            break;
+        switch (nm->code) {
+        case PSN_SETACTIVE:
+            PageLoad(t, hDlg);              /* the Advanced tab may have changed something */
+            SetWindowLongPtr(hDlg, DWLP_MSGRESULT, 0);
+            return TRUE;
+        case PSN_KILLACTIVE:
+            SetWindowLongPtr(hDlg, DWLP_MSGRESULT, FALSE);
+            return TRUE;
+        case PSN_APPLY:
+            /* CPSUI saves (DPCallBack APPLYNOW), even if the Advanced tab was never opened */
+            if (t->pPI->hCPSUI)
+                t->pfnComPropSheet(t->hComPropSheet, CPSFUNC_DO_APPLY_CPSUI, (LPARAM)t->pPI->hCPSUI,
+                                   ((LPPSHNOTIFY)lParam)->lParam ? APPLYCPSUI_OK_CANCEL_BUTTON : 0);
+            SetWindowLongPtr(hDlg, DWLP_MSGRESULT, PSNRET_NOERROR);
+            return TRUE;
+        case LVN_ITEMCHANGED:
+            if (nm->idFrom == IDC_PENLIST && (((LPNMLISTVIEW)lParam)->uChanged & LVIF_STATE) && !t->Loading) {
+                MSET s;
+                MercUIGet(t->pPI, &s);
+                t->Loading++;
+                PenShowSel(hDlg, &s);
+                t->Loading--;
+            }
+            break;
+        case NM_CUSTOMDRAW:
+            if (nm->idFrom == IDC_PENLIST) {
+                SetWindowLongPtr(hDlg, DWLP_MSGRESULT, PenCustomDraw(hDlg, (LPNMLVCUSTOMDRAW)lParam));
+                return TRUE;
+            }
+            break;
+        case UDN_DELTAPOS:
+            if (nm->idFrom == IDC_PITCH_SPIN) {
+                PitchSpin(t, hDlg, (LPNMUPDOWN)lParam);
+                SetWindowLongPtr(hDlg, DWLP_MSGRESULT, TRUE);   /* we moved it */
+                return TRUE;
+            }
+            break;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+
+VOID MercUIAddPages(PPRINTERINFO pPI, PPROPSHEETUI_INFO pPSUIInfo)
+{
+    static const WORD Pages[] = {
+        IDD_MERC_OPTION, IDD_MERC_PEN, IDD_MERC_ADVANCE, IDD_MERC_RASTER, IDD_MERC_STAMP, IDD_MERC_PAPER
+    };
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS };
+    PROPSHEETPAGEW psp;
+    UINT i;
+
+    InitCommonControlsEx(&icc);
+    for (i = 0; i < COUNTOF(Pages); i++) {
+        ZeroMemory(&psp, sizeof(psp));
+        psp.dwSize      = sizeof(psp);
+        psp.dwFlags     = PSP_DEFAULT;
+        psp.hInstance   = (HINSTANCE)hPlotUIModule;
+        psp.pszTemplate = MAKEINTRESOURCEW(Pages[i]);
+        psp.pfnDlgProc  = MercTabProc;
+        psp.lParam      = (LPARAM)pPI;
+        pPSUIInfo->pfnComPropSheet(pPSUIInfo->hComPropSheet, CPSFUNC_ADD_PROPSHEETPAGE, (LPARAM)&psp, 0);
+    }
+}

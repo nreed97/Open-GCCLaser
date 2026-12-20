@@ -217,6 +217,23 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
   0.3.0.23); a devmode with DPI 250 and pen 1 at speed 123 / power 37 gives `VS123;FS37` at 250 DPI; pen 1
   at power 0 sends nothing. The dialog itself still needs a look on screen.
 
+### GL358-style tabs (Dec 19, driver 0.3.0.26)
+
+- Printing Preferences now opens on six tabs laid out after GL358's dialogs (our own templates from the
+  control lists in `docs/re/GL358_MERUI.dialogs.md`): Option Setting, Pen Setting, Advance Setting,
+  Raster Setting, Stamp Parameter, Paper / Rotary. The settings tree is the seventh tab, "Advanced".
+- One copy of the settings: the tree's items. A tab reads them when it comes to the front and writes
+  each change back (`MercUIGet` / `MercUIPut` in `mercui.c`); the tree redraws changed items on
+  `CPSUICB_REASON_SETACTIVE`. OK on a tab calls `CPSFUNC_DO_APPLY_CPSUI`, so the settings are saved even
+  if the Advanced tab was never opened.
+- Pen tab: power 0 shows as "0 (OFF)" in the list and "0 = OFF" by the bar. Blow and Auto Focus are
+  greyed (job format unconfirmed). Contrast bar −50 … +50 → setting −255 … 255 (our scale).
+- Checked on Windows 11 with `tools/uitest` (drives the real dialog through DocumentProperties): tab
+  edits (DPI 250, Mirror, pen 1 speed 12.3 % / power 37 %, pen 2 power 0, contrast +10) show in the
+  tree, come back in the devmode after OK, show again on reopen, and a print-to-file job from that
+  default gives `VS123;FS37;`, `FS0` for pen 2 and `SC0,250`. Tree-to-tab sync (an edit in the tree
+  showing on a tab) is by code only; it wasn't driven by the test. Not yet looked at on screen.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
@@ -225,4 +242,4 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
 - Raster on several pens in one job.
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
-- GL358-style property tabs (optional, on top of the tree), Phase 5 installer, more laser tests.
+- Phase 5 installer, more laser tests. Blow / Auto Focus on the Pen tab once their job format is known.

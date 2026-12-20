@@ -358,13 +358,66 @@ static POPTITEM FindId(PPRINTERINFO pPI, int id)
 }
 
 
+/* Back to mercury.ini: show what the driver will use. */
+static VOID ShowIni(PPRINTERINFO pPI)
+{
+    POPTITEM pOI;
+    PMUIITEM p;
+    MSET s;
+    UINT n;
+
+    MercLoadSettings(&s, hPlotUIModule);
+    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE) {
+            pOI->Sel    = GetVal(&s, p->Id);
+            pOI->Flags |= OPTIF_CHANGED;
+        }
+}
+
+
+BOOL MercUISourceIsIni(PPRINTERINFO pPI)
+{
+    POPTITEM pSrc = FindId(pPI, ID_SOURCE);
+
+    return pSrc && pSrc->Sel == 1;
+}
+
+
+VOID MercUISetSource(PPRINTERINFO pPI, BOOL fromIni)
+{
+    POPTITEM pSrc = FindId(pPI, ID_SOURCE);
+
+    if (!pSrc || pSrc->Sel == (LONG)fromIni)
+        return;
+    pSrc->Sel    = fromIni;
+    pSrc->Flags |= OPTIF_CHANGED;
+    if (fromIni)
+        ShowIni(pPI);
+}
+
+
+/* The tree's Diffusion type choice, kept while the halftone isn't error diffusion. */
+LONG MercUIDiffusionSel(PPRINTERINFO pPI)
+{
+    POPTITEM pOI = FindId(pPI, ID_DIFFUSION);
+
+    return pOI ? pOI->Sel : 0;
+}
+
+
 LONG MercUICallBack(PPRINTERINFO pPI, PCPSUICBPARAM pCB)
 {
     PMUIITEM p = MuiOf(pCB->pCurItem);
     POPTITEM pSrc, pOI;
     UINT n;
-    MSET s;
 
+    if (pCB->Reason == CPSUICB_REASON_SETACTIVE) {
+        /* the tree is coming to the front: show what the tabs changed (MercUIPut flagged it) */
+        for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+            if (MuiOf(pOI) && (pOI->Flags & OPTIF_CHANGED))
+                return CPSUICB_ACTION_OPTIF_CHANGED;
+        return CPSUICB_ACTION_NONE;
+    }
     if (pCB->Reason != CPSUICB_REASON_SEL_CHANGED || !p || p->Id == ID_NONE)
         return CPSUICB_ACTION_NONE;
     if (!(pSrc = FindId(pPI, ID_SOURCE)))
@@ -373,13 +426,7 @@ LONG MercUICallBack(PPRINTERINFO pPI, PCPSUICBPARAM pCB)
     if (p->Id == ID_SOURCE) {
         if (pSrc->Sel != 1)
             return CPSUICB_ACTION_NONE;
-        /* back to mercury.ini: show what the driver will use */
-        MercLoadSettings(&s, hPlotUIModule);
-        for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
-            if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE) {
-                pOI->Sel    = GetVal(&s, p->Id);
-                pOI->Flags |= OPTIF_CHANGED;
-            }
+        ShowIni(pPI);
         return CPSUICB_ACTION_OPTIF_CHANGED;
     }
 
@@ -391,15 +438,74 @@ LONG MercUICallBack(PPRINTERINFO pPI, PCPSUICBPARAM pCB)
 }
 
 
-VOID MercUISave(PPRINTERINFO pPI)
+/* The settings as the tree's items stand now (the tabs read them here). */
+static VOID ItemsToSettings(PPRINTERINFO pPI, MSET *s)
 {
-    MERCDM *m = &(pPI->PlotDM.merc);
-    POPTITEM pSrc, pOI;
+    POPTITEM pOI;
     PMUIITEM p;
-    MSET s;
     BOOL fromIni;
     LONG halftone;
     UINT n;
+
+    CurrentSettings(pPI, s, &fromIni);      /* keeps what the tree doesn't show (pen colours, park point) */
+    pOI = FindId(pPI, ID_HALFTONE);
+    halftone = pOI ? pOI->Sel : 0;
+    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE && p->Id != ID_DIFFUSION)
+            SetVal(s, p->Id, pOI->Sel, halftone);
+    if ((pOI = FindId(pPI, ID_DIFFUSION)) != NULL)
+        SetVal(s, ID_DIFFUSION, pOI->Sel, halftone);
+    MercClampSettings(s);
+}
+
+
+VOID MercUIGet(PPRINTERINFO pPI, MSET *s)
+{
+    ItemsToSettings(pPI, s);
+}
+
+
+/* A tab changed s: move it into the tree's items. Changed items are flagged OPTIF_CHANGED, and the
+   tree shows them when it next comes to the front (MercUICallBack, CPSUICB_REASON_SETACTIVE). */
+VOID MercUIPut(PPRINTERINFO pPI, const MSET *s)
+{
+    POPTITEM pOI, pSrc;
+    PMUIITEM p;
+    MSET c = *s;
+    BOOL changed = FALSE;
+    LONG v;
+    UINT n;
+
+    MercClampSettings(&c);
+    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++) {
+        if (!(p = MuiOf(pOI)) || p->Id == ID_NONE || p->Id == ID_SOURCE)
+            continue;
+        if (p->Id == ID_DIFFUSION && !c.Diffusion)
+            continue;                       /* not error diffusion: the type keeps its last choice */
+        v = GetVal(&c, p->Id);
+        if (p->ot.Type == TVOT_UDARROW) {
+            LONG lo = (LONG)(LONG_PTR)p->op[1].IconID, hi = (LONG)p->op[1].lParam;
+            if (v < lo) v = lo;
+            if (v > hi) v = hi;
+        }
+        if (pOI->Sel != v) {
+            pOI->Sel    = v;
+            pOI->Flags |= OPTIF_CHANGED;
+            changed = TRUE;
+        }
+    }
+    if (changed && (pSrc = FindId(pPI, ID_SOURCE)) != NULL && pSrc->Sel != 0) {
+        pSrc->Sel    = 0;                   /* an edited value means "these settings" */
+        pSrc->Flags |= OPTIF_CHANGED;
+    }
+}
+
+
+VOID MercUISave(PPRINTERINFO pPI)
+{
+    MERCDM *m = &(pPI->PlotDM.merc);
+    POPTITEM pSrc;
+    MSET s;
 
     if (!(pSrc = FindId(pPI, ID_SOURCE)))
         return;
@@ -408,16 +514,7 @@ VOID MercUISave(PPRINTERINFO pPI)
         return;
     }
 
-    CurrentSettings(pPI, &s, &fromIni);     /* keeps what the tree doesn't show (pen colours, park point) */
-    pOI = FindId(pPI, ID_HALFTONE);
-    halftone = pOI ? pOI->Sel : 0;
-    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
-        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE && p->Id != ID_DIFFUSION)
-            SetVal(&s, p->Id, pOI->Sel, halftone);
-    if ((pOI = FindId(pPI, ID_DIFFUSION)) != NULL)
-        SetVal(&s, ID_DIFFUSION, pOI->Sel, halftone);
-
-    MercClampSettings(&s);
+    ItemsToSettings(pPI, &s);
     m->Magic = MERCDM_MAGIC;
     m->Size  = sizeof(MSET);
     m->S     = s;

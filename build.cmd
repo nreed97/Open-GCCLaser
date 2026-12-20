@@ -25,7 +25,7 @@ if not defined VSDIR (echo Visual Studio Build Tools not found & goto :fail)
 call "%VSDIR%\VC\Auxiliary\Build\%VCVARS%" >nul || goto :fail
 echo Building %ARCH% %CFG%
 
-for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest gditest testrun) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
+for %%d in (plotlib_km plotlib_um plotter plotui plotgpc merctest gditest testrun uitest) do if not exist "%OBJ%\%%d" mkdir "%OBJ%\%%d"
 
 rem /MT: static CRT, so the spooler doesn't need the VC++ redistributable.
 set CFLAGS=/nologo /c /W3 /GS /Gy /guard:cf /Zi /MT /DSTRICT /DUNICODE /D_UNICODE /wd4005
@@ -57,7 +57,7 @@ cl %CFLAGS% %INCS% /I"%SRC%\plotui" /DUMODE /Fo"%OBJ%\plotui\\" /Fd"%OBJ%\plotui
 rc /nologo /i "%SRC%\plotui" /fo "%OBJ%\plotui\plotui.res" "%SRC%\plotui\plotui.rc" || goto :fail
 link %LFLAGS% /DLL /DEF:"%SRC%\plotui\plotui.def" /OUT:"%OUT%\oglplui.dll" /PDB:"%OUT%\oglplui.pdb" ^
   "%OBJ%\plotui\*.obj" "%OBJ%\plotui\plotui.res" "%OBJ%\plotlib_um.lib" ^
-  advapi32.lib user32.lib kernel32.lib winspool.lib shell32.lib gdi32.lib compstui.lib || goto :fail
+  advapi32.lib user32.lib kernel32.lib winspool.lib shell32.lib gdi32.lib compstui.lib comctl32.lib || goto :fail
 
 echo [5/5] plotgpc.exe (PCD compiler)
 cl %CFLAGS% %INCS% /DUMODE /Fo"%OBJ%\plotgpc\\" /Fd"%OBJ%\plotgpc\vc.pdb" "%SRC%\plotgpc\plotgpc.c" || goto :fail
@@ -70,6 +70,8 @@ cl %CFLAGS% /I"%SRC%\gcc" /Fo"%OBJ%\merctest\\" /Fd"%OBJ%\merctest\vc.pdb" "%SRC
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\merctest.exe" /PDB:"%OUT%\merctest.pdb" "%OBJ%\merctest\*.obj" kernel32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\gditest\gditest.obj" /Fd"%OBJ%\gditest\vc.pdb" "%ROOT%tools\gditest\gditest.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\gditest.exe" /PDB:"%OUT%\gditest.pdb" "%OBJ%\gditest\gditest.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
+cl %CFLAGS% /I"%SRC%\inc" /Fo"%OBJ%\uitest\uitest.obj" /Fd"%OBJ%\uitest\vc.pdb" "%ROOT%tools\uitest\uitest.c" || goto :fail
+link %LFLAGS% /SUBSYSTEM:CONSOLE /OUT:"%OUT%\uitest.exe" /PDB:"%OUT%\uitest.pdb" "%OBJ%\uitest\uitest.obj" user32.lib kernel32.lib winspool.lib comctl32.lib || goto :fail
 cl %CFLAGS% /Fo"%OBJ%\testrun\testrun.obj" /Fd"%OBJ%\testrun\vc.pdb" "%ROOT%tools\testrun\testrun.c" || goto :fail
 link %LFLAGS% /SUBSYSTEM:CONSOLE /MANIFEST:EMBED /MANIFESTUAC:"level='requireAdministrator'" /OUT:"%OUT%\testrun.exe" /PDB:"%OUT%\testrun.pdb" "%OBJ%\testrun\testrun.obj" gdi32.lib user32.lib kernel32.lib winspool.lib || goto :fail
 

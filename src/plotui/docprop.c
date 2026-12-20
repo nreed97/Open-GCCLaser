@@ -597,7 +597,8 @@ Revision History:
 {
     LONG        Action = CPSUICB_ACTION_NONE;
 
-    if (pCPSUICBParam->Reason == CPSUICB_REASON_SEL_CHANGED) {
+    if ((pCPSUICBParam->Reason == CPSUICB_REASON_SEL_CHANGED) ||
+        (pCPSUICBParam->Reason == CPSUICB_REASON_SETACTIVE)) {
 
         return(MercUICallBack((PPRINTERINFO)pCPSUICBParam->UserData, pCPSUICBParam));
     }
@@ -925,13 +926,14 @@ Revision History:
                                                  CPSUI_PDLGPAGE_DOCPROP;
 
         //
-        // Open-GCCLaser: the Mercury gets one page with the whole settings tree, so its settings
-        // are on screen without the Advanced button.
+        // Open-GCCLaser: the Mercury gets GL358-style tabs (merctabs.c, added in DefCommonUIFunc)
+        // and the whole settings tree as the "Advanced" tab, all editing the same settings.
         //
 
         if (MercUIIsMercury(pPI)) {
 
-            pPI->pCPSUI->pDlgPage = CPSUI_PDLGPAGE_TREEVIEWONLY;
+            pPI->pCPSUI->pDlgPage = &MercTreePage;
+            pPI->pCPSUI->cDlgPage = 1;
         }
 
         Result = (LONG_PTR)SetupDPOptItems(pPI);

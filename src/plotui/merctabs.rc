@@ -1,0 +1,157 @@
+/*
+ * merctabs.rc - Open-GCCLaser: the Mercury's GL358-style tabs. Own layouts, after the control lists
+ * in docs/re/GL358_MERUI.dialogs.md; no GCC resources. Controls GL358 has but the driver has no
+ * setting for are left out, except Blow and Auto Focus (greyed: their job format isn't confirmed).
+ * Generated layout; edit freely.
+ */
+#include "merctabs.h"
+
+IDD_MERC_OPTION DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Option Setting"
+BEGIN
+    GROUPBOX        "Mode Setting", -1, 7, 7, 143, 58
+    AUTORADIOBUTTON "Black && White", IDC_MODE_BW, 14, 20, 120, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "3D Mode", IDC_MODE_3D, 14, 34, 120, 10
+    AUTORADIOBUTTON "Stamp Mode", IDC_MODE_STAMP, 14, 48, 120, 10
+    LTEXT           "DPI :", -1, 14, 76, 25, 8
+    COMBOBOX        IDC_DPI, 40, 74, 62, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP | WS_GROUP
+    LTEXT           "PPI :", -1, 14, 94, 25, 8
+    EDITTEXT        IDC_PPI, 40, 92, 50, 14, ES_NUMBER | ES_AUTOHSCROLL
+    CONTROL         "", IDC_PPI_SPIN, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 90, 92, 11, 14
+    LTEXT           "(0 = Auto)", -1, 106, 94, 44, 8
+    AUTOCHECKBOX    "Mirror", IDC_MIRROR, 14, 116, 130, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX    "Use Acceleration Area", IDC_RUNWAY, 14, 130, 130, 10
+    GROUPBOX        "Settings", -1, 158, 7, 145, 186
+    LTEXT           "Settings from :", -1, 165, 20, 132, 8
+    COMBOBOX        IDC_SOURCE, 165, 31, 132, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_GROUP
+    LTEXT           "These tabs and the Advanced tab change the same settings.\n\nThe Advanced tab also has the paper size, the threshold level, the machine origin and the shoulder curve as numbers.\n\nOK saves the settings with Printing Preferences, and every job uses them.", -1, 165, 52, 132, 110
+END
+
+IDD_MERC_PEN DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Pen Setting"
+BEGIN
+    CONTROL         "", IDC_PENLIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 7, 296, 124
+    LTEXT           "Speed :", -1, 9, 139, 28, 8
+    CONTROL         "", IDC_PEN_SPEED, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 37, 136, 160, 14
+    LTEXT           "", IDC_PEN_SPEED_VAL, 199, 139, 46, 8
+    LTEXT           "Power :", -1, 9, 157, 28, 8
+    CONTROL         "", IDC_PEN_POWER, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 37, 154, 160, 14
+    LTEXT           "", IDC_PEN_POWER_VAL, 199, 157, 46, 8
+    LTEXT           "Power 0 turns the pen off: the laser does not fire for that colour.", IDC_PEN_NOTE, 9, 175, 236, 16
+    CONTROL         "Raster", IDC_PEN_RASTER, "Button", BS_3STATE | WS_TABSTOP, 250, 137, 53, 10
+    CONTROL         "Vector", IDC_PEN_VECTOR, "Button", BS_3STATE | WS_TABSTOP, 250, 149, 53, 10
+    AUTOCHECKBOX    "Blow", IDC_PEN_BLOW, 250, 161, 53, 10, WS_DISABLED
+    AUTOCHECKBOX    "Auto Focus", IDC_PEN_AF, 250, 173, 53, 10, WS_DISABLED
+END
+
+IDD_MERC_ADVANCE DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Advance Setting"
+BEGIN
+    GROUPBOX        "Position Mode", -1, 7, 7, 148, 60
+    AUTORADIOBUTTON "Home", IDC_POS_HOME, 14, 21, 130, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Relative", IDC_POS_RELATIVE, 14, 35, 130, 10
+    AUTORADIOBUTTON "Center", IDC_POS_CENTER, 14, 49, 130, 10
+    GROUPBOX        "Vector Function", -1, 163, 7, 140, 74
+    AUTORADIOBUTTON "Normal", IDC_VEC_NORMAL, 170, 21, 126, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "All Raster", IDC_VEC_ALLRASTER, 170, 35, 126, 10
+    AUTORADIOBUTTON "Vector Sorting", IDC_VEC_VECTOR, 170, 49, 126, 10
+    AUTORADIOBUTTON "Optimization Sorting", IDC_VEC_OPTIMIZED, 170, 63, 126, 10
+    LTEXT           "Home: the job starts from the machine's home corner.\nRelative: from where the head is now.\nCenter: the head marks the centre of the job.", -1, 7, 90, 296, 30
+    LTEXT           "Normal cuts hairlines pen by pen. All Raster engraves hairlines instead of cutting them. Vector Sorting cuts shapes inside others first. Optimization Sorting cuts the nearest shape next.", -1, 7, 124, 296, 34
+END
+
+IDD_MERC_RASTER DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Raster Setting"
+BEGIN
+    GROUPBOX        "Contrast", -1, 7, 7, 296, 52
+    LTEXT           "Dark ( -50 )", -1, 13, 20, 60, 8
+    CTEXT           "0", IDC_CONTRAST_VAL, 130, 20, 50, 8
+    RTEXT           "Light ( +50 )", -1, 235, 20, 62, 8
+    CONTROL         "", IDC_CONTRAST, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, 13, 32, 284, 18
+    GROUPBOX        "Halftone", -1, 7, 64, 140, 64
+    AUTORADIOBUTTON "Dithering", IDC_HT_DITHER, 14, 78, 120, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Error Diffusion", IDC_HT_ERRDIF, 14, 92, 120, 10
+    AUTORADIOBUTTON "Threshold :", IDC_HT_THRESHOLD, 14, 108, 56, 10
+    EDITTEXT        IDC_THRESHOLD, 72, 106, 40, 14, ES_NUMBER | ES_AUTOHSCROLL | WS_GROUP
+    CONTROL         "", IDC_THRESHOLD_SPIN, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 112, 106, 11, 14
+    GROUPBOX        "Dithering", IDC_GRP_DITHER, 155, 64, 148, 46
+    LTEXT           "Dithering Matrix :", IDC_LBL_MATRIX, 161, 78, 62, 8
+    COMBOBOX        IDC_MATRIX, 225, 76, 72, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP | WS_GROUP
+    LTEXT           "Pattern Type :", IDC_LBL_PATTERN, 161, 94, 62, 8
+    COMBOBOX        IDC_PATTERN, 225, 92, 72, 80, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Error Diffusion", IDC_GRP_ERRDIF, 155, 114, 148, 30
+    LTEXT           "Diffusion Type :", IDC_LBL_DIFFUSION, 161, 127, 62, 8
+    COMBOBOX        IDC_DIFFUSION, 225, 125, 72, 80, CBS_DROPDOWNLIST | WS_TABSTOP | WS_GROUP
+    LTEXT           "These settings apply to Black && White mode.", -1, 7, 152, 296, 8
+END
+
+IDD_MERC_STAMP DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Stamp Parameter"
+BEGIN
+    LTEXT           "Pitch :", -1, 13, 12, 24, 8
+    EDITTEXT        IDC_PITCH, 39, 10, 56, 14, ES_AUTOHSCROLL
+    CONTROL         "", IDC_PITCH_SPIN, "msctls_updown32", UDS_ARROWKEYS, 95, 10, 11, 14
+    LTEXT           "mm", -1, 110, 12, 30, 8
+    GROUPBOX        "Shoulder Level (%)", -1, 7, 34, 296, 159
+    CTEXT           "1", -1, 14, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 0, 14, 58, 16, 13, ES_NUMBER | ES_CENTER | WS_GROUP
+    CTEXT           "2", -1, 32, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 1, 32, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "3", -1, 50, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 2, 50, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "4", -1, 68, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 3, 68, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "5", -1, 86, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 4, 86, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "6", -1, 104, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 5, 104, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "7", -1, 122, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 6, 122, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "8", -1, 140, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 7, 140, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "9", -1, 158, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 8, 158, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "10", -1, 176, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 9, 176, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "11", -1, 194, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 10, 194, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "12", -1, 212, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 11, 212, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "13", -1, 230, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 12, 230, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "14", -1, 248, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 13, 248, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "15", -1, 266, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 14, 266, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CTEXT           "16", -1, 284, 48, 16, 8
+    EDITTEXT        IDC_SHOULDER + 15, 284, 58, 16, 13, ES_NUMBER | ES_CENTER
+    CONTROL         "", IDC_SHOULDER_GRAPH, "Static", SS_OWNERDRAW, 14, 78, 284, 88
+    PUSHBUTTON      "Default Values", IDC_SHOULDER_DEF, 122, 172, 66, 16, WS_GROUP | WS_TABSTOP
+END
+
+IDD_MERC_PAPER DIALOGEX 0, 0, 310, 200
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
+FONT 8, "MS Shell Dlg"
+CAPTION "Paper / Rotary"
+BEGIN
+    GROUPBOX        "Rotary Parameter", -1, 7, 7, 180, 84
+    AUTOCHECKBOX    "Rotary Fixture", IDC_ROTARY, 14, 20, 160, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "Diameter :", -1, 14, 38, 40, 8
+    EDITTEXT        IDC_ROTDIA, 58, 36, 48, 14, ES_AUTOHSCROLL | WS_GROUP
+    LTEXT           "mm", -1, 110, 38, 30, 8
+    LTEXT           "Offset :", -1, 14, 56, 40, 8
+    EDITTEXT        IDC_ROTOFF, 58, 54, 48, 14, ES_AUTOHSCROLL
+    LTEXT           "mm", -1, 110, 56, 30, 8
+    AUTOCHECKBOX    "Page 440 mm x pi x diameter", IDC_ROTPAGE, 14, 74, 166, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "Paper size: choose the form on the Advanced tab (Paper Size).", -1, 7, 100, 296, 8
+END
