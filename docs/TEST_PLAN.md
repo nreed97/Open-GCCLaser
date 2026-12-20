@@ -85,9 +85,11 @@ diameter × 3.1416 rounded to µm (157,080 µm), as ours. GL358's printable size
 down like GL358: bed 12500 × 9015 (physical 12500 × 9016, exactly GL358's caps), rotary 8661 × 3092. The 1a and
 1d replays stay byte-identical.
 
-### Next prints (driver 0.3.0.23)
-
-1. `testrun corel 3g`: should now be byte-identical to GL358's apart from the job name.
+3g with 0.3.0.23: unchanged (still `PA1720,740` against `PA1721,741`). The design is not shifted but very
+slightly larger on ours: left and top edges one dot further out, right and bottom identical, cut and engraving
+alike, as if CorelDRAW scales its page onto GL358's rotary device by ~0.03–0.06 % less, about the page centre.
+GL358 only reports its rotary page inside a job, so this isn't measurable with `testrun caps`. **Accepted as a
+known difference** (≤ 0.05 mm, rotary only).
 
 ### Earlier: next prints (driver 0.3.0.18)
 

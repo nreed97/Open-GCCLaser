@@ -195,7 +195,8 @@ one of them CorelDRAW's placement). The driver now uses the two parts; `HomeOffs
 GL358's printable size is the exact size rounded down (its bed: 12500 × 9015 dots, physical 9016);
 MSPLOT truncated to 0.1 mm first and rounded (9016, and 3091 for the 157.08 mm rotary page where GL358
 has 3092). The rotary page itself (GL358_MERUI.dll 0x40dbf7: diameter × 3.1416, rounded to µm) was
-already the same. 3g with 0.3.0.21 sat within a dot of GL358's; 0.3.0.23 should close that.
+already the same. The 3g sub-dot difference stayed (design ~0.05 % larger on ours, left and top edges one dot
+out): accepted as a known cosmetic difference, rotary only.
 
 ## Still open
 
@@ -203,6 +204,6 @@ already the same. 3g with 0.3.0.21 sat within a dot of GL358's; 0.3.0.23 should 
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- Rotary 3g reprint to confirm the X origin, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
 - Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.
