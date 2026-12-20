@@ -97,12 +97,15 @@ typedef struct _PPDATA {
 
 #define PDMF_ALL_BITS               0x00000003
 
+#include "mercset.h"
+
 typedef struct _PLOTDEVMODE {
     DEVMODE         dm;             // standard DEVMODE portion
     DWORD           PrivID;         // a ID Checker
     DWORD           PrivVer;        // a private version
     DWORD           Flags;          // PDMF_xxxx variouse flags
     COLORADJUSTMENT ca;             // default color adjustment for stretchblt
+    MERCDM          merc;           // Open-GCCLaser: Mercury settings (mercset.h)
     } PLOTDEVMODE, FAR *PPLOTDEVMODE;
 
 //
@@ -132,7 +135,7 @@ typedef struct _PLOTDEVMODE {
 
 
 #define PLOTDM_PRIV_ID              'PEDM'
-#define PLOTDM_PRIV_VER             0x0001000
+#define PLOTDM_PRIV_VER             0x0002000     // 2: + merc
 #define PLOTDM_PRIV_SIZE            (sizeof(PLOTDEVMODE) - sizeof(DEVMODE))
 
 

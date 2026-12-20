@@ -33,7 +33,7 @@ if /i "%CFG%"=="debug" (set CFLAGS=%CFLAGS% /Od /DDBG=1) else (set CFLAGS=%CFLAG
 set INCS=/I"%SRC%\inc" /I"%SRC%\lib" /I"%SRC%\plotter"
 set LFLAGS=/nologo /DEBUG /OPT:REF /OPT:ICF /GUARD:CF /DYNAMICBASE /NXCOMPAT /MACHINE:%MACHINE%
 
-set LIBSRC=cachegpc devmode drvinfo file forms halftone plotdbg plotdm readgpc regdata widechar
+set LIBSRC=cachegpc devmode drvinfo file forms halftone mercset plotdbg plotdm readgpc regdata widechar
 
 echo [1/5] plotlib (render-side flavour)
 set FILES=

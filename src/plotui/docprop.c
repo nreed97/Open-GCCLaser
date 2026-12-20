@@ -404,6 +404,15 @@ Revision History:
         pOIData++;
     }
 
+    //
+    // Open-GCCLaser: the Mercury settings (mercui.c)
+    //
+
+    if (MercUIIsMercury(pPI)) {
+
+        pOI += MercUICreateItems(pPI, (pOptItem) ? pOI : NULL);
+    }
+
     if ((i = (UINT)(pOI - pOptItem)) && (!pOptItem)) {
 
         if (pPI->pOptItem = (POPTITEM)LocalAlloc(LPTR, sizeof(OPTITEM) * i)) {
@@ -542,6 +551,11 @@ Revision History:
 
         pOI++;
     }
+
+    if (MercUIIsMercury(pPI)) {
+
+        MercUISave(pPI);
+    }
 }
 
 
@@ -582,6 +596,11 @@ Revision History:
 
 {
     LONG        Action = CPSUICB_ACTION_NONE;
+
+    if (pCPSUICBParam->Reason == CPSUICB_REASON_SEL_CHANGED) {
+
+        return(MercUICallBack((PPRINTERINFO)pCPSUICBParam->UserData, pCPSUICBParam));
+    }
 
     if (pCPSUICBParam->Reason == CPSUICB_REASON_APPLYNOW) {
 
@@ -904,6 +923,16 @@ Revision History:
         pPI->pCPSUI->pDlgPage    = (pDPHdr->fMode & DM_ADVANCED) ?
                                                  CPSUI_PDLGPAGE_ADVDOCPROP :
                                                  CPSUI_PDLGPAGE_DOCPROP;
+
+        //
+        // Open-GCCLaser: the Mercury gets one page with the whole settings tree, so its settings
+        // are on screen without the Advanced button.
+        //
+
+        if (MercUIIsMercury(pPI)) {
+
+            pPI->pCPSUI->pDlgPage = CPSUI_PDLGPAGE_TREEVIEWONLY;
+        }
 
         Result = (LONG_PTR)SetupDPOptItems(pPI);
 

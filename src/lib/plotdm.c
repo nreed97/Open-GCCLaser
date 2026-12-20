@@ -1373,6 +1373,22 @@ Revision History:
         pPlotDMTo->Flags = (DWORD)(PlotDMIn.Flags & PDMF_ALL_BITS);
         pPlotDMTo->ca    = PlotDMIn.ca;
 
+        //
+        // Open-GCCLaser: Mercury settings. A block of the wrong size is dropped (MERCURY.INI is used).
+        //
+
+        pPlotDMTo->merc = PlotDMIn.merc;
+
+        if ((pPlotDMTo->merc.Magic == MERCDM_MAGIC) &&
+            (pPlotDMTo->merc.Size == sizeof(MSET))) {
+
+            MercClampSettings(&(pPlotDMTo->merc.S));
+
+        } else {
+
+            ZeroMemory(&(pPlotDMTo->merc), sizeof(pPlotDMTo->merc));
+        }
+
         if (pPlotGPC->Flags & PLOTF_RASTER) {
 
             pPlotDMTo->Flags |= PDMF_FILL_TRUETYPE;

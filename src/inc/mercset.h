@@ -1,0 +1,74 @@
+/*
+ * mercset.h - Mercury job settings, shared by the render DLL and the UI DLL.
+ *
+ * The settings live in the private DEVMODE (PLOTDEVMODE.merc), so they are saved with Printing
+ * Preferences and travel with each job. A devmode without them (merc.Magic != MERCDM_MAGIC: a new
+ * printer, or "Settings from: mercury.ini" chosen in the tree) uses MERCURY.INI in the driver folder.
+ * Plain 32-bit fields only: 32-bit applications hand the same bytes to the 64-bit driver.
+ */
+#ifndef MERCSET_H
+#define MERCSET_H
+
+#define MERC_PEN_COUNT      16
+
+#define MERC_MODE_BW        0
+#define MERC_MODE_3D        2
+#define MERC_MODE_STAMP     3
+
+#define MERC_VEC_NORMAL     0   /* GL358 [VECTOR] VECT_DEF: hairlines cut, sorted by pen */
+#define MERC_VEC_ALLRASTER  1   /* hairlines engraved as raster, no cuts */
+#define MERC_VEC_VECTOR     2   /* cuts ordered inside-first (a shape inside another before it) */
+#define MERC_VEC_OPTIMIZED  3   /* cuts ordered nearest-first from the head */
+
+#define MERC_POS_HOME       0
+#define MERC_POS_RELATIVE   2
+#define MERC_POS_CENTER     3
+
+typedef struct _MPEN {
+    BYTE    R, G, B;
+    int     Speed;          /* 0.1 % */
+    int     Power;          /* % */
+    int     Raster;
+    int     Vector;
+} MPEN;
+
+typedef struct _MSET {
+    int     Dpi;
+    int     Ppi;            /* 0 = Auto */
+    int     Mode;           /* MERC_MODE_* */
+    int     Position;       /* MERC_POS_* */
+    int     Mirror;
+    int     UseRunway;
+    int     Threshold;      /* B/W threshold mode: luminance below this burns (0..256) */
+    int     Dither;         /* B/W: 1 = GL358 ordered dither (8x8 Dot), 0 = threshold */
+    int     Diffusion;      /* B/W: 0 off, else GL358 error diffusion 1 Floyd, 2 Stucki, 3 Jarvis */
+    int     Contrast;       /* GL358 contrast setting, shifts the dither level */
+    int     Matrix;         /* dither matrix size 2..8 (GL358 default 8) */
+    int     Pattern;        /* 0 Dot, 1 Bayer, 2 Corner (GL358 default Dot) */
+    int     ParkX, ParkY;   /* Home park point, 0.01 mm */
+    int     LenMax;         /* X origin, part 1: mm (GL358_MER.ini [MACHINE] LEN_MAX = 24), Home and rotary */
+    int     MachOff;        /* X origin, part 2: 0.001 mm ([MACHINE] OFFSET = 1000), Home only; rotary uses RotaryOff */
+    int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
+    int     Shoulder[16];   /* stamp: shoulder level curve, % (GL358 [SHOULDER] LEVEL_1..16) */
+    int     VectorMode;     /* MERC_VEC_* */
+    int     Rotary;         /* rotary fixture on */
+    int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
+    int     RotaryPage;     /* rotary: report a 440 mm x pi*d page (default, as GL358 does in a real job) */
+    int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
+    MPEN    Pen[MERC_PEN_COUNT];
+} MSET;
+
+#define MERCDM_MAGIC        0x4352454DUL    /* 'MERC' */
+
+typedef struct _MERCDM {
+    DWORD   Magic;          /* MERCDM_MAGIC = S is valid; 0 = use MERCURY.INI */
+    DWORD   Size;           /* sizeof(MSET) */
+    MSET    S;
+} MERCDM;
+
+extern const BYTE MercDefPenRGB[MERC_PEN_COUNT][3];
+
+void MercLoadSettings(MSET *s, HMODULE hMod);   /* defaults, then MERCURY.INI next to hMod */
+void MercClampSettings(MSET *s);                /* force every field into its valid range */
+
+#endif

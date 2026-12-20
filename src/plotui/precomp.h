@@ -23,3 +23,4 @@
 #include "help.h"
 #include "pensetup.h"
 #include "ptrinfo.h"
+#include "mercui.h"

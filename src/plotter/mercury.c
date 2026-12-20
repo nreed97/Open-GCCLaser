@@ -17,42 +17,8 @@
 #include "mercury.h"
 #include "merc.h"
 
-#define MERC_PEN_COUNT  16
 #define BAND_BYTES      (16L * 1024 * 1024)
 
-typedef struct _MPEN {
-    BYTE    R, G, B;
-    int     Speed;          /* 0.1 % */
-    int     Power;          /* % */
-    int     Raster;
-    int     Vector;
-} MPEN;
-
-typedef struct _MSET {
-    int     Dpi;
-    int     Ppi;            /* 0 = Auto */
-    int     Mode;           /* MERC_MODE_* */
-    int     Position;       /* MERC_POS_* */
-    int     Mirror;
-    int     UseRunway;
-    int     Threshold;      /* B/W threshold mode: luminance below this burns (0..256) */
-    int     Dither;         /* B/W: 1 = GL358 ordered dither (8x8 Dot), 0 = threshold */
-    int     Diffusion;      /* B/W: 0 off, else GL358 error diffusion 1 Floyd, 2 Stucki, 3 Jarvis */
-    int     Contrast;       /* GL358 contrast setting, shifts the dither level */
-    int     Matrix;         /* dither matrix size 2..8 (GL358 default 8) */
-    int     Pattern;        /* 0 Dot, 1 Bayer, 2 Corner (GL358 default Dot) */
-    int     ParkX, ParkY;   /* Home park point, 0.01 mm */
-    int     LenMax;         /* X origin, part 1: mm (GL358_MER.ini [MACHINE] LEN_MAX = 24), Home and rotary */
-    int     MachOff;        /* X origin, part 2: 0.001 mm ([MACHINE] OFFSET = 1000), Home only; rotary uses RotaryOff */
-    int     Pitch;          /* stamp: shoulder pitch, 0.001 mm (GL358 [PITCH] PITCH_DEF = 300) */
-    int     Shoulder[16];   /* stamp: shoulder level curve, % (GL358 [SHOULDER] LEVEL_1..16) */
-    int     VectorMode;     /* MERC_VEC_* */
-    int     Rotary;         /* rotary fixture on */
-    int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
-    int     RotaryPage;     /* rotary: report a 440 mm x pi*d page (default, as GL358 does in a real job) */
-    int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
-    MPEN    Pen[MERC_PEN_COUNT];
-} MSET;
 
 typedef struct _MOBJ { LONG l, t, r, b; } MOBJ;        /* page dots, r/b exclusive */
 
@@ -92,15 +58,6 @@ typedef struct _MERCPDEV {
 
 extern HINSTANCE ghInstance;
 
-static const BYTE DefPenRGB[MERC_PEN_COUNT][3] = {     /* GL358_MER.ini [PEN] */
-    {0,0,0}, {255,0,0}, {0,255,0}, {255,255,0}, {0,0,255}, {255,0,255}, {0,255,255}, {255,128,128},
-    {128,255,128}, {255,255,128}, {128,128,255}, {255,128,255}, {128,255,255}, {128,128,128},
-    {0,128,128}, {128,128,0}
-};
-
-static const int DefShoulder[16] = {                   /* GL358_MER.ini [SHOULDER] LEVEL_1..16, % */
-    0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100
-};
 
 /* ------------------------------------------------------------------ trace */
 
@@ -207,116 +164,6 @@ static BOOL ErrDiffuse(PMERCPDEV pm, LONG x, LONG y, int v)
 /* ------------------------------------------------------------------ settings */
 
 /* String value without its trailing "; comment" and blanks. */
-static void IniStr(PCWSTR sec, PCWSTR key, PCWSTR def, PWSTR buf, DWORD cch, PCWSTR ini)
-{
-    PWSTR p;
-    size_t n;
-
-    GetPrivateProfileStringW(sec, key, def, buf, cch, ini);
-    if ((p = wcschr(buf, L';')) != NULL)
-        *p = 0;
-    n = wcslen(buf);
-    while (n && (buf[n - 1] == L' ' || buf[n - 1] == L'\t'))
-        buf[--n] = 0;
-}
-
-static void LoadSettings(MSET *s)
-{
-    WCHAR ini[MAX_PATH], sec[16], buf[32];
-    DWORD n;
-    int i;
-
-    s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
-    s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->Matrix = 8; s->Pattern = 0; s->ParkX = 65994; s->ParkY = 5;
-    s->LenMax = 24;
-    s->MachOff = 1000;
-    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 1;
-    s->Pitch = 300;
-    s->VectorMode = MERC_VEC_NORMAL;
-    for (i = 0; i < 16; i++)
-        s->Shoulder[i] = DefShoulder[i];
-    for (i = 0; i < MERC_PEN_COUNT; i++) {
-        s->Pen[i].R = DefPenRGB[i][0]; s->Pen[i].G = DefPenRGB[i][1]; s->Pen[i].B = DefPenRGB[i][2];
-        s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
-    }
-
-    n = GetModuleFileNameW(ghInstance, ini, MAX_PATH);
-    if (!n || n >= MAX_PATH)
-        return;
-    while (n && ini[n - 1] != L'\\')
-        n--;
-    if (n + 12 >= MAX_PATH)
-        return;
-    StringCchCopyW(ini + n, MAX_PATH - n, L"MERCURY.INI");
-
-    s->Dpi = GetPrivateProfileIntW(L"Job", L"Dpi", s->Dpi, ini);
-    if (s->Dpi < 100 || s->Dpi > 1200)
-        s->Dpi = 500;
-    IniStr(L"Job", L"Ppi", L"AUTO", buf, 32, ini);
-    s->Ppi = _wtoi(buf);                                 /* "AUTO" -> 0 */
-    IniStr(L"Job", L"Mode", L"BW", buf, 32, ini);
-    if (!_wcsicmp(buf, L"3D"))
-        s->Mode = MERC_MODE_3D;
-    else if (!_wcsicmp(buf, L"STAMP"))
-        s->Mode = MERC_MODE_STAMP;
-    IniStr(L"Job", L"Position", L"HOME", buf, 32, ini);
-    if (!_wcsicmp(buf, L"RELATIVE"))
-        s->Position = MERC_POS_RELATIVE;
-    else if (!_wcsicmp(buf, L"CENTER"))
-        s->Position = MERC_POS_CENTER;
-    s->Mirror    = GetPrivateProfileIntW(L"Job", L"Mirror", s->Mirror, ini);
-    s->UseRunway = GetPrivateProfileIntW(L"Job", L"UseAccelerationArea", s->UseRunway, ini);
-    s->Threshold = GetPrivateProfileIntW(L"Job", L"Threshold", s->Threshold, ini);
-    s->Contrast  = GetPrivateProfileIntW(L"Job", L"Contrast", s->Contrast, ini);
-    IniStr(L"Job", L"Halftone", L"DITHER", buf, 32, ini);
-    s->Dither = _wcsicmp(buf, L"THRESHOLD") != 0;
-    s->Diffusion = 0;
-    if (!_wcsicmp(buf, L"ERRDIF")) {
-        IniStr(L"Job", L"Diffusion", L"FLOYD", buf, 32, ini);
-        s->Diffusion = !_wcsicmp(buf, L"STUCKI") ? 2 : !_wcsicmp(buf, L"JARVIS") ? 3 : 1;
-    }
-    s->Matrix    = GetPrivateProfileIntW(L"Job", L"Matrix", s->Matrix, ini);
-    if (s->Matrix < 2 || s->Matrix > 8)
-        s->Matrix = 8;
-    IniStr(L"Job", L"Pattern", L"DOT", buf, 32, ini);
-    s->Pattern = !_wcsicmp(buf, L"BAYER") ? 1 : !_wcsicmp(buf, L"CORNER") ? 2 : 0;
-    s->ParkX     = GetPrivateProfileIntW(L"Job", L"HomeParkX", s->ParkX, ini);
-    s->LenMax    = GetPrivateProfileIntW(L"Job", L"OriginLenMax", s->LenMax, ini);
-    s->MachOff   = GetPrivateProfileIntW(L"Job", L"OriginOffset", s->MachOff, ini);
-    s->ParkY     = GetPrivateProfileIntW(L"Job", L"HomeParkY", s->ParkY, ini);
-    IniStr(L"Job", L"VectorMode", L"NORMAL", buf, 32, ini);
-    s->VectorMode = !_wcsicmp(buf, L"ALLRASTER") ? MERC_VEC_ALLRASTER : !_wcsicmp(buf, L"VECTOR") ? MERC_VEC_VECTOR :
-                    !_wcsicmp(buf, L"OPTIMIZED") ? MERC_VEC_OPTIMIZED : MERC_VEC_NORMAL;
-    s->Pitch     = GetPrivateProfileIntW(L"Stamp", L"Pitch", s->Pitch, ini);
-    for (i = 0; i < 16; i++) {
-        StringCchPrintfW(sec, 16, L"Level%d", i + 1);
-        s->Shoulder[i] = GetPrivateProfileIntW(L"Stamp", sec, s->Shoulder[i], ini);
-    }
-    s->Rotary    = GetPrivateProfileIntW(L"Rotary", L"Enable", s->Rotary, ini);
-    s->RotaryDia = GetPrivateProfileIntW(L"Rotary", L"Diameter", s->RotaryDia, ini);
-    s->RotaryPage = GetPrivateProfileIntW(L"Rotary", L"Page", s->RotaryPage, ini);
-    s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
-    for (i = 0; i < MERC_PEN_COUNT; i++) {
-        StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
-        s->Pen[i].Speed  = GetPrivateProfileIntW(sec, L"Speed",  s->Pen[i].Speed, ini);
-        s->Pen[i].Power  = GetPrivateProfileIntW(sec, L"Power",  s->Pen[i].Power, ini);
-        s->Pen[i].Raster = GetPrivateProfileIntW(sec, L"Raster", s->Pen[i].Raster, ini);
-        s->Pen[i].Vector = GetPrivateProfileIntW(sec, L"Vector", s->Pen[i].Vector, ini);
-        s->Pen[i].R = (BYTE)GetPrivateProfileIntW(sec, L"R", s->Pen[i].R, ini);
-        s->Pen[i].G = (BYTE)GetPrivateProfileIntW(sec, L"G", s->Pen[i].G, ini);
-        s->Pen[i].B = (BYTE)GetPrivateProfileIntW(sec, L"B", s->Pen[i].B, ini);
-        if (s->Pen[i].Speed < 1) s->Pen[i].Speed = 1;
-        if (s->Pen[i].Speed > 1000) s->Pen[i].Speed = 1000;
-        if (s->Pen[i].Power < 0) s->Pen[i].Power = 0;
-        if (s->Pen[i].Power > 100) s->Pen[i].Power = 100;
-        if (s->Pen[i].Power == 0) {
-            /* Safety: the Mercury fires at what looks like full power when a pen is sent at 0 %
-               (GL358 sends 0 as is). Here Power=0 means the pen is off: nothing is sent with it. */
-            s->Pen[i].Raster = 0;
-            s->Pen[i].Vector = 0;
-        }
-    }
-}
 
 /* ------------------------------------------------------------------ lifetime */
 
@@ -350,6 +197,7 @@ PPDEV MercPdev(SURFOBJ *pso)
 BOOL MercCreate(PPDEV pPDev)
 {
     PMERCPDEV pm;
+    int i;
 
     MercTrace("MercCreate: DeviceName='%.31s' merc=%d", pPDev && pPDev->pPlotGPC ? (const char *)pPDev->pPlotGPC->DeviceName : "?",
               MercIsMercury(pPDev));
@@ -357,7 +205,19 @@ BOOL MercCreate(PPDEV pPDev)
         return TRUE;
     if (!(pm = (PMERCPDEV)LocalAlloc(LPTR, sizeof(MERCPDEV))))
         return FALSE;
-    LoadSettings(&pm->S);
+    MercLoadSettings(&pm->S, ghInstance);
+    if (pPDev->PlotDM.merc.Magic == MERCDM_MAGIC && pPDev->PlotDM.merc.Size == sizeof(MSET)) {
+        pm->S = pPDev->PlotDM.merc.S;                   /* saved in Printing Preferences / the job */
+        MercClampSettings(&pm->S);
+    }
+    MercTrace("MercCreate: settings from %s", pPDev->PlotDM.merc.Magic == MERCDM_MAGIC ? "devmode" : "MERCURY.INI");
+    for (i = 0; i < MERC_PEN_COUNT; i++)
+        if (pm->S.Pen[i].Power == 0) {
+            /* Safety: the Mercury fires at what looks like full power when a pen is sent at 0 %
+               (GL358 sends 0 as is). Here Power=0 means the pen is off: nothing is sent with it. */
+            pm->S.Pen[i].Raster = 0;
+            pm->S.Pen[i].Vector = 0;
+        }
     StringCchCopyA(pm->DocName, sizeof(pm->DocName), "Untitled");
     pPDev->pMerc = pm;
     return TRUE;

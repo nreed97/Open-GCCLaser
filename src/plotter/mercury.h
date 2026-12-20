@@ -7,24 +7,13 @@
  * vectors instead of drawn. Each finished band is converted into raster rows; at the end of the
  * page src/gcc/merc.c writes the Mercury stream.
  *
- * Settings come from MERCURY.INI in the driver directory (defaults = GL358's defaults) until the
- * Phase 4 property pages exist.
+ * Settings come from the job's DEVMODE (the Printing Preferences settings tree), or from
+ * MERCURY.INI in the driver directory when none are saved there (mercset.h).
  */
 #ifndef MERCURY_H
 #define MERCURY_H
 
-#define MERC_MODE_BW        0
-#define MERC_MODE_3D        2
-#define MERC_MODE_STAMP     3
-
-#define MERC_VEC_NORMAL     0   /* GL358 [VECTOR] VECT_DEF: hairlines cut, sorted by pen */
-#define MERC_VEC_ALLRASTER  1   /* hairlines engraved as raster, no cuts */
-#define MERC_VEC_VECTOR     2   /* cuts ordered inside-first (a shape inside another before it) */
-#define MERC_VEC_OPTIMIZED  3   /* cuts ordered nearest-first from the head */
-
-#define MERC_POS_HOME       0
-#define MERC_POS_RELATIVE   2
-#define MERC_POS_CENTER     3
+/* MERC_MODE_*, MERC_VEC_*, MERC_POS_*, MSET: mercset.h (included by plotdm.h) */
 
 void  MercTrace(const char *fmt, ...);
 BOOL  MercIsMercury(PPDEV pPDev);

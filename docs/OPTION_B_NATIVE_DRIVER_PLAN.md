@@ -51,7 +51,7 @@ App ─GDI/XPS→ spooler → PrintIsolationHost (x64)
 Shared: GL358.PCD, GL358_MER.ini (machine profile), GL358MLNG.ini (strings)
 ```
 
-How settings reach the renderer (planned for Phase 4; today everything comes from `mercury.ini` in the driver folder):
+How settings reach the renderer (as planned for Phase 4; from 0.3.0.25 all job and pen settings are in the private DEVMODE, set from a settings tree, with `mercury.ini` as the fallback):
 - Per-job options (DPI, mode, position, direction, dithering, …) go in the **private DEVMODE**.
 - The 16-pen table (RGB → power / speed / PPI / raster / vector / air) goes in **printer data** (`SetPrinterData`), as MSPLOT does for its pen setup. That way it persists per printer and the renderer can read it with `GetPrinterData`.
 - `.MER` import/export lives in the UI.

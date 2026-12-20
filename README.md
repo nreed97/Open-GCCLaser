@@ -21,11 +21,11 @@ GL358's output byte for byte wherever it can be checked.
 | 1 | Stock MSPLOT on 64-bit (and 32-bit) Windows | **Done** |
 | 2 | Map GL358's functions onto the MSPLOT source | **Done**: [docs/function_map.md](docs/function_map.md) |
 | 3 | Renderer: Mercury output | **Mostly done**: see below |
-| 4 | Property pages: pen table and job options like GL358's dialogs | Planned (settings come from `mercury.ini` until then) |
+| 4 | Property pages: pen table and job options like GL358's dialogs | Settings tree in Printing Preferences done (0.3.0.25); GL358-style tabs not started |
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.24**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.25**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -52,8 +52,8 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up | Not done | — |
 | Geometric thin lines as cuts; raster on several pens in one job | Not done | — |
 
-The **rotary fixture is required** in the finished driver. Its job format is done; Phase 4 will set the
-rotary page size (440 mm × π × diameter) automatically.
+The **rotary fixture is required** in the finished driver. Its job format is done, and the driver
+reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is on.
 
 ## Using a test build
 
@@ -67,9 +67,11 @@ rotary page size (440 mm × π × diameter) automatically.
 
    Both trust a local self-signed test certificate ("Open-GCCLaser Test Signing") on that machine. The
    scripts only touch `Open-GCCLaser…` printers and drivers, never GCC's own.
-2. **Set the job up** in `mercury.ini` in the driver folder (`C:\Windows\System32\spool\drivers\x64\3`,
-   or `W32X86\3` on 32-bit), as administrator. Every key is described in
-   [docs/SETTINGS.md](docs/SETTINGS.md), next to the matching GL358 control.
+2. **Set the job up** in the printer's **Printing Preferences** (or **Properties** in the program's
+   print dialog): every setting is in the "Mercury laser" tree. Set **Settings from** to "These
+   settings" (changing any value does that). Every setting is described in
+   [docs/SETTINGS.md](docs/SETTINGS.md), next to the matching GL358 control. `mercury.ini` in the
+   driver folder is still used when "Settings from" says so.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 
@@ -141,7 +143,7 @@ known traps.
 ```
 src/plotter/   MSPLOT render DLL; mercury.c is the Mercury render path
 src/gcc/       merc.c: the Mercury stream encoder (no Windows dependencies)
-src/plotui/    MSPLOT UI DLL (Phase 4 adds the GCC pages here)
+src/plotui/    MSPLOT UI DLL; mercui.c is the Mercury settings tree
 src/lib, inc   shared MSPLOT code
 src/plotgpc/   PCD compiler; src/mini/ holds the PCD sources (mercury/ = the laser)
 install/       INF, mercury.ini, packaging and install scripts

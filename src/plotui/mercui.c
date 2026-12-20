@@ -1,0 +1,424 @@
+/*
+ * mercui.c - Open-GCCLaser: the Mercury settings tree in Printing Preferences (and in an
+ * application's printer Properties).
+ *
+ * Every Mercury setting is an OPTITEM in the common property sheet tree. The values live in the
+ * private DEVMODE (PLOTDEVMODE.merc, see mercset.h), so they are saved with Printing Preferences and
+ * travel with each job. "Settings from: mercury.ini" clears the block, and the driver then reads
+ * MERCURY.INI as before. Changing any other item switches the source back to "these settings".
+ *
+ * Each item's UserData is a MUIITEM allocated here (ptrinfo.c frees every UserData).
+ */
+#include "precomp.h"
+#pragma hdrstop
+
+#include <string.h>
+#include "mercui.h"
+
+extern HMODULE  hPlotUIModule;
+
+#define MUI_MAGIC       0x3149554DUL        /* 'MUI1' */
+#define MUI_MAXPARAM    8
+
+enum {
+    K_HDR, K_LIST, K_UD
+};
+
+enum {
+    ID_NONE = 0,
+    ID_SOURCE,
+    ID_DPI, ID_PPI, ID_MODE, ID_POSITION, ID_MIRROR, ID_RUNWAY, ID_VECTOR,
+    ID_HALFTONE, ID_MATRIX, ID_PATTERN, ID_DIFFUSION, ID_CONTRAST, ID_THRESHOLD,
+    ID_PITCH,
+    ID_ROTARY, ID_ROTDIA, ID_ROTOFF, ID_ROTPAGE,
+    ID_LENMAX, ID_MACHOFF,
+    ID_SHOULDER = 100,                      /* + 0..15 */
+    ID_PEN      = 200                       /* + pen * 4 + PF_* */
+};
+
+#define PF_SPEED    0
+#define PF_POWER    1
+#define PF_RASTER   2
+#define PF_VECTOR   3
+
+typedef struct _MUIITEM {
+    DWORD       Magic;
+    int         Id;
+    OPTTYPE     ot;
+    OPTPARAM    op[MUI_MAXPARAM];
+    WCHAR       Name[64];
+} MUIITEM, *PMUIITEM;
+
+static PCWSTR NoYes[]      = { L"No", L"Yes", NULL };
+static PCWSTR Source[]     = { L"These settings", L"mercury.ini (driver folder)", NULL };
+static PCWSTR Dpis[]       = { L"200", L"250", L"300", L"500", L"600", L"1000", NULL };
+static const int DpiVal[]  = { 200, 250, 300, 500, 600, 1000 };
+static PCWSTR Modes[]      = { L"Black & White", L"3D", L"Stamp", NULL };
+static PCWSTR Positions[]  = { L"Home", L"Relative", L"Center", NULL };
+static PCWSTR Vectors[]    = { L"Normal", L"All Raster", L"Vector Sorting", L"Optimization Sorting", NULL };
+static PCWSTR Halftones[]  = { L"Dithering", L"Error Diffusion", L"Threshold", NULL };
+static PCWSTR Patterns[]   = { L"Dot", L"Bayer", L"Corner", NULL };
+static PCWSTR Diffusions[] = { L"Floyd-Steinberg", L"Stucki", L"Jarvis", NULL };
+
+static PCWSTR PenColour[MERC_PEN_COUNT] = {
+    L"black", L"red", L"green", L"yellow", L"blue", L"magenta", L"cyan", L"light red",
+    L"light green", L"light yellow", L"light blue", L"light magenta", L"light cyan", L"grey",
+    L"teal", L"olive"
+};
+
+typedef struct _MSPEC {
+    BYTE        Level;
+    BYTE        Kind;
+    BYTE        Collapse;
+    int         Id;
+    PCWSTR      Name;
+    PCWSTR     *List;                       /* K_LIST */
+    int         Lo, Hi;                     /* K_UD */
+    PCWSTR      Unit;                       /* K_UD */
+} MSPEC;
+
+/* Fixed items; the shoulder levels and the 16 pens are generated after "Stamp" / "Pens". */
+static const MSPEC Spec[] = {
+    { 0, K_HDR,  0, ID_NONE,      L"Mercury laser",               NULL,       0, 0,     NULL },
+    { 1, K_LIST, 0, ID_SOURCE,    L"Settings from",               Source,     0, 0,     NULL },
+    { 1, K_HDR,  0, ID_NONE,      L"Job",                         NULL,       0, 0,     NULL },
+    { 2, K_LIST, 0, ID_DPI,       L"Resolution (DPI)",            Dpis,       0, 0,     NULL },
+    { 2, K_UD,   0, ID_PPI,       L"PPI (0 = Auto)",              NULL,       0, 1500,  L"PPI" },
+    { 2, K_LIST, 0, ID_MODE,      L"Mode",                        Modes,      0, 0,     NULL },
+    { 2, K_LIST, 0, ID_POSITION,  L"Position",                    Positions,  0, 0,     NULL },
+    { 2, K_LIST, 0, ID_MIRROR,    L"Mirror",                      NoYes,      0, 0,     NULL },
+    { 2, K_LIST, 0, ID_RUNWAY,    L"Use acceleration area",       NoYes,      0, 0,     NULL },
+    { 2, K_LIST, 0, ID_VECTOR,    L"Vector function",             Vectors,    0, 0,     NULL },
+    { 1, K_HDR,  0, ID_NONE,      L"Raster (Black & White)",      NULL,       0, 0,     NULL },
+    { 2, K_LIST, 0, ID_HALFTONE,  L"Halftone",                    Halftones,  0, 0,     NULL },
+    { 2, K_UD,   0, ID_MATRIX,    L"Dithering matrix",            NULL,       2, 8,     L"x n" },
+    { 2, K_LIST, 0, ID_PATTERN,   L"Pattern type",                Patterns,   0, 0,     NULL },
+    { 2, K_LIST, 0, ID_DIFFUSION, L"Diffusion type",              Diffusions, 0, 0,     NULL },
+    { 2, K_UD,   0, ID_CONTRAST,  L"Contrast",                    NULL,    -255, 255,   L"" },
+    { 2, K_UD,   0, ID_THRESHOLD, L"Threshold (Threshold only)",  NULL,       0, 256,   L"" },
+    { 1, K_HDR,  0, ID_NONE,      L"Stamp",                       NULL,       0, 0,     NULL },
+    { 2, K_UD,   0, ID_PITCH,     L"Pitch",                       NULL,       1, 30000, L"\x00B5m" },
+    { 1, K_HDR,  0, ID_NONE,      L"Rotary fixture",              NULL,       0, 0,     NULL },
+    { 2, K_LIST, 0, ID_ROTARY,    L"Rotary fixture",              NoYes,      0, 0,     NULL },
+    { 2, K_UD,   0, ID_ROTDIA,    L"Diameter",                    NULL,     100, 30000, L"x 0.01 mm" },
+    { 2, K_UD,   0, ID_ROTOFF,    L"Offset",                      NULL,       0, 30000, L"x 0.01 mm" },
+    { 2, K_LIST, 0, ID_ROTPAGE,   L"Page 440 mm x \x03C0 \x00D7 diameter", NoYes, 0, 0, NULL },
+    { 1, K_HDR,  1, ID_NONE,      L"Machine origin (GL358_MER.ini [MACHINE])", NULL, 0, 0, NULL },
+    { 2, K_UD,   0, ID_LENMAX,    L"LEN_MAX",                     NULL,       0, 1000,  L"mm" },
+    { 2, K_UD,   0, ID_MACHOFF,   L"OFFSET",                      NULL,       0, 30000, L"\x00B5m" },
+    { 1, K_HDR,  0, ID_NONE,      L"Pens",                        NULL,       0, 0,     NULL },
+};
+
+#define SPEC_COUNT      (sizeof(Spec) / sizeof(Spec[0]))
+#define IDX_AFTER_PITCH 19                  /* shoulder header goes before Spec[19] ("Rotary fixture") */
+#define ITEM_COUNT      (SPEC_COUNT + 1 + 16 + MERC_PEN_COUNT * 5)
+
+static const MSPEC ShoulderHdr = { 2, K_HDR, 1, ID_NONE, L"Shoulder level curve", NULL, 0, 0, NULL };
+
+
+BOOL MercUIIsMercury(PPRINTERINFO pPI)
+{
+    PPLOTGPC pPlotGPC = pPI ? pPI->pPlotGPC : NULL;
+
+    return pPlotGPC && pPlotGPC->Forms.pData && pPlotGPC->Forms.Count &&
+           !strncmp(((PFORMSRC)pPlotGPC->Forms.pData)->Name, "Mercury", 7);
+}
+
+
+static PMUIITEM MuiOf(POPTITEM pOI)
+{
+    PMUIITEM p = pOI ? (PMUIITEM)pOI->UserData : NULL;
+
+    return (p && p->Magic == MUI_MAGIC) ? p : NULL;
+}
+
+
+static int ListIndex(const int *v, int n, int x)
+{
+    int i;
+
+    for (i = 0; i < n; i++)
+        if (v[i] == x)
+            return i;
+    return 3;                               /* 500 DPI */
+}
+
+
+static LONG GetVal(const MSET *s, int id)
+{
+    if (id >= ID_PEN) {
+        const MPEN *p = &s->Pen[(id - ID_PEN) / 4];
+        switch ((id - ID_PEN) % 4) {
+        case PF_SPEED:  return p->Speed;
+        case PF_POWER:  return p->Power;
+        case PF_RASTER: return p->Raster;
+        default:        return p->Vector;
+        }
+    }
+    if (id >= ID_SHOULDER)
+        return s->Shoulder[id - ID_SHOULDER];
+
+    switch (id) {
+    case ID_DPI:       return ListIndex(DpiVal, 6, s->Dpi);
+    case ID_PPI:       return s->Ppi;
+    case ID_MODE:      return s->Mode == MERC_MODE_3D ? 1 : s->Mode == MERC_MODE_STAMP ? 2 : 0;
+    case ID_POSITION:  return s->Position == MERC_POS_RELATIVE ? 1 : s->Position == MERC_POS_CENTER ? 2 : 0;
+    case ID_MIRROR:    return s->Mirror;
+    case ID_RUNWAY:    return s->UseRunway;
+    case ID_VECTOR:    return s->VectorMode;
+    case ID_HALFTONE:  return !s->Dither ? 2 : s->Diffusion ? 1 : 0;
+    case ID_MATRIX:    return s->Matrix;
+    case ID_PATTERN:   return s->Pattern;
+    case ID_DIFFUSION: return s->Diffusion ? s->Diffusion - 1 : 0;
+    case ID_CONTRAST:  return s->Contrast;
+    case ID_THRESHOLD: return s->Threshold;
+    case ID_PITCH:     return s->Pitch;
+    case ID_ROTARY:    return s->Rotary;
+    case ID_ROTDIA:    return (s->RotaryDia + 5) / 10;
+    case ID_ROTOFF:    return (s->RotaryOff + 5) / 10;
+    case ID_ROTPAGE:   return s->RotaryPage;
+    case ID_LENMAX:    return s->LenMax;
+    case ID_MACHOFF:   return s->MachOff;
+    }
+    return 0;
+}
+
+
+/* Halftone and Diffusion type share MSET fields, so Save sets them in a fixed order. */
+static void SetVal(MSET *s, int id, LONG v, LONG halftone)
+{
+    if (id >= ID_PEN) {
+        MPEN *p = &s->Pen[(id - ID_PEN) / 4];
+        switch ((id - ID_PEN) % 4) {
+        case PF_SPEED:  p->Speed  = v; break;
+        case PF_POWER:  p->Power  = v; break;
+        case PF_RASTER: p->Raster = v; break;
+        default:        p->Vector = v; break;
+        }
+        return;
+    }
+    if (id >= ID_SHOULDER) {
+        s->Shoulder[id - ID_SHOULDER] = v;
+        return;
+    }
+
+    switch (id) {
+    case ID_DPI:       s->Dpi = DpiVal[(v >= 0 && v < 6) ? v : 3]; break;
+    case ID_PPI:       s->Ppi = v; break;
+    case ID_MODE:      s->Mode = v == 1 ? MERC_MODE_3D : v == 2 ? MERC_MODE_STAMP : MERC_MODE_BW; break;
+    case ID_POSITION:  s->Position = v == 1 ? MERC_POS_RELATIVE : v == 2 ? MERC_POS_CENTER : MERC_POS_HOME; break;
+    case ID_MIRROR:    s->Mirror = v; break;
+    case ID_RUNWAY:    s->UseRunway = v; break;
+    case ID_VECTOR:    s->VectorMode = v; break;
+    case ID_HALFTONE:  s->Dither = (v != 2); if (v != 1) s->Diffusion = 0; break;
+    case ID_MATRIX:    s->Matrix = v; break;
+    case ID_PATTERN:   s->Pattern = v; break;
+    case ID_DIFFUSION: if (halftone == 1) s->Diffusion = v + 1; break;
+    case ID_CONTRAST:  s->Contrast = v; break;
+    case ID_THRESHOLD: s->Threshold = v; break;
+    case ID_PITCH:     s->Pitch = v; break;
+    case ID_ROTARY:    s->Rotary = v; break;
+    case ID_ROTDIA:    s->RotaryDia = v * 10; break;
+    case ID_ROTOFF:    s->RotaryOff = v * 10; break;
+    case ID_ROTPAGE:   s->RotaryPage = v; break;
+    case ID_LENMAX:    s->LenMax = v; break;
+    case ID_MACHOFF:   s->MachOff = v; break;
+    }
+}
+
+
+/* The settings the tree starts from: the devmode's, else MERCURY.INI's. */
+static void CurrentSettings(PPRINTERINFO pPI, MSET *s, BOOL *pFromIni)
+{
+    MERCDM *m = &(pPI->PlotDM.merc);
+
+    if (m->Magic == MERCDM_MAGIC && m->Size == sizeof(MSET)) {
+        *s = m->S;
+        *pFromIni = FALSE;
+    } else {
+        MercLoadSettings(s, hPlotUIModule);
+        *pFromIni = TRUE;
+    }
+}
+
+
+static BOOL FillItem(POPTITEM pOI, const MSPEC *sp, int id, PCWSTR name, LONG sel)
+{
+    PMUIITEM p;
+    UINT n = 0;
+
+    ZeroMemory(pOI, sizeof(OPTITEM));
+    pOI->cbSize = sizeof(OPTITEM);
+    pOI->Level  = sp->Level;
+    pOI->Flags  = (sp->Collapse ? OPTIF_COLLAPSE : 0);
+
+    if (!(p = (PMUIITEM)LocalAlloc(LPTR, sizeof(MUIITEM))))
+        return FALSE;
+    p->Magic = MUI_MAGIC;
+    p->Id    = id;
+    StringCchCopyW(p->Name, CCHOF(p->Name), name);
+    pOI->UserData = (ULONG_PTR)p;
+    pOI->pName    = p->Name;
+
+    if (sp->Kind == K_HDR)
+        return TRUE;                        /* pOptType NULL: a header */
+
+    pOI->Flags |= OPTIF_CALLBACK;
+    pOI->Sel    = sel;
+    p->ot.cbSize    = sizeof(OPTTYPE);
+    p->ot.pOptParam = p->op;
+
+    if (sp->Kind == K_LIST) {
+        p->ot.Type = TVOT_LISTBOX;
+        while (sp->List[n] && n < MUI_MAXPARAM) {
+            p->op[n].cbSize = sizeof(OPTPARAM);
+            p->op[n].pData  = (LPTSTR)sp->List[n];
+            p->op[n].IconID = IDI_CPSUI_EMPTY;
+            n++;
+        }
+        p->ot.Count = (WORD)n;
+        if (sel < 0 || sel >= (LONG)n)
+            pOI->Sel = 0;
+    } else {
+        p->ot.Type  = TVOT_UDARROW;
+        p->ot.Count = 2;
+        p->op[0].cbSize = sizeof(OPTPARAM);
+        p->op[0].pData  = (LPTSTR)sp->Unit;
+        p->op[0].IconID = IDI_CPSUI_EMPTY;
+        p->op[1].cbSize = sizeof(OPTPARAM);
+        p->op[1].IconID = (ULONG_PTR)(LONG_PTR)sp->Lo;
+        p->op[1].lParam = (LPARAM)sp->Hi;
+        if (sel < sp->Lo) pOI->Sel = sp->Lo;
+        if (sel > sp->Hi) pOI->Sel = sp->Hi;
+    }
+    pOI->pOptType = &p->ot;
+    return TRUE;
+}
+
+
+UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
+{
+    static const MSPEC PenHdr   = { 2, K_HDR,  1, ID_NONE, NULL, NULL,  0, 0,    NULL };
+    static const MSPEC PenSpeed = { 3, K_UD,   0, 0,       NULL, NULL,  1, 1000, L"x 0.1 %" };
+    static const MSPEC PenPower = { 3, K_UD,   0, 0,       NULL, NULL,  0, 100,  L"%" };
+    static const MSPEC PenOnOff = { 3, K_LIST, 0, 0,       NULL, NoYes, 0, 0,    NULL };
+    static const MSPEC Level    = { 3, K_UD,   0, 0,       NULL, NULL,  0, 100,  L"%" };
+    POPTITEM pFirst = pOI;
+    MSET s;
+    BOOL fromIni;
+    WCHAR name[64];
+    UINT i, k;
+
+    if (!pOI)
+        return ITEM_COUNT;
+
+    CurrentSettings(pPI, &s, &fromIni);
+
+    for (i = 0; i < SPEC_COUNT; i++) {
+        if (i == IDX_AFTER_PITCH) {
+            FillItem(pOI++, &ShoulderHdr, ID_NONE, ShoulderHdr.Name, 0);
+            for (k = 0; k < 16; k++) {
+                StringCchPrintfW(name, CCHOF(name), L"Level %u", k + 1);
+                FillItem(pOI++, &Level, ID_SHOULDER + k, name, s.Shoulder[k]);
+            }
+        }
+        FillItem(pOI++, &Spec[i], Spec[i].Id, Spec[i].Name,
+                 Spec[i].Id == ID_SOURCE ? (LONG)fromIni : GetVal(&s, Spec[i].Id));
+    }
+
+    for (k = 0; k < MERC_PEN_COUNT; k++) {
+        const MPEN *p = &s.Pen[k];
+        int id = ID_PEN + k * 4;
+
+        if (p->R == MercDefPenRGB[k][0] && p->G == MercDefPenRGB[k][1] && p->B == MercDefPenRGB[k][2])
+            StringCchPrintfW(name, CCHOF(name), L"Pen %u (%s)", k + 1, PenColour[k]);
+        else
+            StringCchPrintfW(name, CCHOF(name), L"Pen %u (R%u G%u B%u)", k + 1, p->R, p->G, p->B);
+        FillItem(pOI++, &PenHdr, ID_NONE, name, 0);
+        FillItem(pOI++, &PenSpeed, id + PF_SPEED,  L"Speed",                   p->Speed);
+        FillItem(pOI++, &PenPower, id + PF_POWER,  L"Power (0 = pen off)",     p->Power);
+        FillItem(pOI++, &PenOnOff, id + PF_RASTER, L"Raster (engrave fills)",  p->Raster);
+        FillItem(pOI++, &PenOnOff, id + PF_VECTOR, L"Vector (cut hairlines)",  p->Vector);
+    }
+
+    return (UINT)(pOI - pFirst);
+}
+
+
+static POPTITEM FindId(PPRINTERINFO pPI, int id)
+{
+    POPTITEM pOI = pPI->pOptItem;
+    UINT n = pPI->cOptItem;
+    PMUIITEM p;
+
+    for (; n--; pOI++)
+        if ((p = MuiOf(pOI)) && p->Id == id)
+            return pOI;
+    return NULL;
+}
+
+
+LONG MercUICallBack(PPRINTERINFO pPI, PCPSUICBPARAM pCB)
+{
+    PMUIITEM p = MuiOf(pCB->pCurItem);
+    POPTITEM pSrc, pOI;
+    UINT n;
+    MSET s;
+
+    if (pCB->Reason != CPSUICB_REASON_SEL_CHANGED || !p || p->Id == ID_NONE)
+        return CPSUICB_ACTION_NONE;
+    if (!(pSrc = FindId(pPI, ID_SOURCE)))
+        return CPSUICB_ACTION_NONE;
+
+    if (p->Id == ID_SOURCE) {
+        if (pSrc->Sel != 1)
+            return CPSUICB_ACTION_NONE;
+        /* back to mercury.ini: show what the driver will use */
+        MercLoadSettings(&s, hPlotUIModule);
+        for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+            if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE) {
+                pOI->Sel    = GetVal(&s, p->Id);
+                pOI->Flags |= OPTIF_CHANGED;
+            }
+        return CPSUICB_ACTION_OPTIF_CHANGED;
+    }
+
+    if (pSrc->Sel == 0)
+        return CPSUICB_ACTION_NONE;
+    pSrc->Sel    = 0;                       /* an edited value means "these settings" */
+    pSrc->Flags |= OPTIF_CHANGED;
+    return CPSUICB_ACTION_OPTIF_CHANGED;
+}
+
+
+VOID MercUISave(PPRINTERINFO pPI)
+{
+    MERCDM *m = &(pPI->PlotDM.merc);
+    POPTITEM pSrc, pOI;
+    PMUIITEM p;
+    MSET s;
+    BOOL fromIni;
+    LONG halftone;
+    UINT n;
+
+    if (!(pSrc = FindId(pPI, ID_SOURCE)))
+        return;
+    if (pSrc->Sel == 1) {
+        ZeroMemory(m, sizeof(*m));          /* the driver reads MERCURY.INI */
+        return;
+    }
+
+    CurrentSettings(pPI, &s, &fromIni);     /* keeps what the tree doesn't show (pen colours, park point) */
+    pOI = FindId(pPI, ID_HALFTONE);
+    halftone = pOI ? pOI->Sel : 0;
+    for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
+        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE && p->Id != ID_DIFFUSION)
+            SetVal(&s, p->Id, pOI->Sel, halftone);
+    if ((pOI = FindId(pPI, ID_DIFFUSION)) != NULL)
+        SetVal(&s, ID_DIFFUSION, pOI->Sel, halftone);
+
+    MercClampSettings(&s);
+    m->Magic = MERCDM_MAGIC;
+    m->Size  = sizeof(MSET);
+    m->S     = s;
+}

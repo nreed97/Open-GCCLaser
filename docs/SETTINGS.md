@@ -1,7 +1,21 @@
-# `mercury.ini`: job settings reference
+# Job settings reference
 
-Until the Phase 4 property pages exist, the Mercury model takes all its job settings from
-`mercury.ini`. The driver reads it at the start of every job from the printer driver folder:
+From driver 0.3.0.25 every setting below is in **Printing Preferences** (and in an application's
+printer **Properties**), as one settings tree under "Mercury laser". The values are saved with the
+preferences and travel with each job, so CorelDRAW can use different settings per document.
+
+The tree's first item, **Settings from**, picks the source:
+- **These settings**: the tree's values. Changing any value selects this.
+- **mercury.ini (driver folder)**: the driver reads `mercury.ini` at the start of every job, as before.
+  A new printer starts here, and the tree then shows what's in the file.
+
+Settings not in the tree stay `mercury.ini`-only: the pen colours (`R`, `G`, `B`) and the park point
+(`HomeParkX`, `HomeParkY`). In the tree, lengths use the units shown next to each value: rotary
+Diameter and Offset in 0.01 mm, Pitch and OFFSET in µm, Speed in 0.1 %.
+
+## `mercury.ini`
+
+The driver reads it at the start of every job from the printer driver folder:
 
 | Windows | Folder |
 |---|---|

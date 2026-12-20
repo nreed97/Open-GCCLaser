@@ -204,6 +204,19 @@ out): accepted as a known cosmetic difference, rotary only.
 10 % from our driver and from GL358. Safety finding: the Mercury fires at what looks like full power when a
 pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pen off.
 
+### Settings tree in Printing Preferences (Dec 19, driver 0.3.0.25)
+
+- Every `mercury.ini` setting except the pen colours and the park point is now an item in the
+  Printing Preferences tree ("Mercury laser": Job, Raster, Stamp with the shoulder curve, Rotary
+  fixture, Machine origin, Pens 1–16). The Mercury gets one tree-only page.
+- The values live in the private DEVMODE (`PLOTDEVMODE.merc`, `src/inc/mercset.h`; private version 2),
+  so they are saved with Printing Preferences and travel with each job. A devmode without them uses
+  `mercury.ini` as before. Defaults, `mercury.ini` reading and range checks are shared by both DLLs
+  (`src/lib/mercset.c`).
+- Checked on Windows 11: old devmodes still give `mercury.ini` output (1a/1d replays byte-identical to
+  0.3.0.23); a devmode with DPI 250 and pen 1 at speed 123 / power 37 gives `VS123;FS37` at 250 DPI; pen 1
+  at power 0 sends nothing. The dialog itself still needs a look on screen.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
@@ -212,4 +225,4 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
 - Raster on several pens in one job.
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
-- Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.
+- GL358-style property tabs (optional, on top of the tree), Phase 5 installer, more laser tests.
