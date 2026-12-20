@@ -33,13 +33,15 @@ enum {
     ID_ROTARY, ID_ROTDIA, ID_ROTOFF, ID_ROTPAGE,
     ID_LENMAX, ID_MACHOFF,
     ID_SHOULDER = 100,                      /* + 0..15 */
-    ID_PEN      = 200                       /* + pen * 4 + PF_* */
+    ID_PEN      = 200                       /* + pen * PF_COUNT + PF_* */
 };
 
 #define PF_SPEED    0
 #define PF_POWER    1
 #define PF_RASTER   2
 #define PF_VECTOR   3
+#define PF_RAMP     4
+#define PF_COUNT    5
 
 typedef struct _MUIITEM {
     DWORD       Magic;
@@ -111,7 +113,7 @@ static const MSPEC Spec[] = {
 
 #define SPEC_COUNT      (sizeof(Spec) / sizeof(Spec[0]))
 #define IDX_AFTER_PITCH 19                  /* shoulder header goes before Spec[19] ("Rotary fixture") */
-#define ITEM_COUNT      (SPEC_COUNT + 1 + 16 + MERC_PEN_COUNT * 5)
+#define ITEM_COUNT      (SPEC_COUNT + 1 + 16 + MERC_PEN_COUNT * (1 + PF_COUNT))
 
 static const MSPEC ShoulderHdr = { 2, K_HDR, 1, ID_NONE, L"Shoulder level curve", NULL, 0, 0, NULL };
 
@@ -147,12 +149,13 @@ static int ListIndex(const int *v, int n, int x)
 static LONG GetVal(const MSET *s, int id)
 {
     if (id >= ID_PEN) {
-        const MPEN *p = &s->Pen[(id - ID_PEN) / 4];
-        switch ((id - ID_PEN) % 4) {
+        const MPEN *p = &s->Pen[(id - ID_PEN) / PF_COUNT];
+        switch ((id - ID_PEN) % PF_COUNT) {
         case PF_SPEED:  return p->Speed;
         case PF_POWER:  return p->Power;
         case PF_RASTER: return p->Raster;
-        default:        return p->Vector;
+        case PF_VECTOR: return p->Vector;
+        default:        return p->Ramp;
         }
     }
     if (id >= ID_SHOULDER)
@@ -188,12 +191,13 @@ static LONG GetVal(const MSET *s, int id)
 static void SetVal(MSET *s, int id, LONG v, LONG halftone)
 {
     if (id >= ID_PEN) {
-        MPEN *p = &s->Pen[(id - ID_PEN) / 4];
-        switch ((id - ID_PEN) % 4) {
+        MPEN *p = &s->Pen[(id - ID_PEN) / PF_COUNT];
+        switch ((id - ID_PEN) % PF_COUNT) {
         case PF_SPEED:  p->Speed  = v; break;
         case PF_POWER:  p->Power  = v; break;
         case PF_RASTER: p->Raster = v; break;
-        default:        p->Vector = v; break;
+        case PF_VECTOR: p->Vector = v; break;
+        default:        p->Ramp   = v; break;
         }
         return;
     }
@@ -328,7 +332,7 @@ UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
 
     for (k = 0; k < MERC_PEN_COUNT; k++) {
         const MPEN *p = &s.Pen[k];
-        int id = ID_PEN + k * 4;
+        int id = ID_PEN + k * PF_COUNT;
 
         if (p->R == MercDefPenRGB[k][0] && p->G == MercDefPenRGB[k][1] && p->B == MercDefPenRGB[k][2])
             StringCchPrintfW(name, CCHOF(name), L"Pen %u (%s)", k + 1, PenColour[k]);
@@ -339,6 +343,7 @@ UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
         FillItem(pOI++, &PenPower, id + PF_POWER,  L"Power (0 = pen off)",     p->Power);
         FillItem(pOI++, &PenOnOff, id + PF_RASTER, L"Raster (engrave fills)",  p->Raster);
         FillItem(pOI++, &PenOnOff, id + PF_VECTOR, L"Vector (cut hairlines)",  p->Vector);
+        FillItem(pOI++, &PenOnOff, id + PF_RAMP,   L"Ramp",                    p->Ramp);
     }
 
     return (UINT)(pOI - pFirst);

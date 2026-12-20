@@ -1135,6 +1135,7 @@ static void EncodePage(PPDEV pPDev)
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         j.Pens[i].Speed = pm->S.Pen[i].Speed;
         j.Pens[i].Power = pm->S.Pen[i].Power;
+        j.Pens[i].NoRamp = !pm->S.Pen[i].Ramp;
         if (pm->PenHits[i] > pm->PenHits[best])
             best = (int)i;
     }

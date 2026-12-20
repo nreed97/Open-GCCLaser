@@ -201,12 +201,14 @@ static void PenRowText(HWND hList, int k, const MPEN *p)
     ListView_SetItemText(hList, k, 3, buf);
     ListView_SetItemText(hList, k, 4, (LPWSTR)(p->Raster ? L"Yes" : L"-"));
     ListView_SetItemText(hList, k, 5, (LPWSTR)(p->Vector ? L"Yes" : L"-"));
+    ListView_SetItemText(hList, k, 6, (LPWSTR)(p->Ramp ? L"Yes" : L"-"));
 }
 
 static void PenInit(HWND hDlg)
 {
     static const struct { PCWSTR Name; int Width; } Col[] = {
-        { L"Pen No.", 46 }, { L"Color", 92 }, { L"Speed", 60 }, { L"Power", 60 }, { L"Raster", 50 }, { L"Vector", 50 }
+        { L"Pen No.", 46 }, { L"Color", 84 }, { L"Speed", 56 }, { L"Power", 56 }, { L"Raster", 44 }, { L"Vector", 44 },
+        { L"Ramp", 40 }
     };
     HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
     LVCOLUMNW c;
@@ -256,22 +258,25 @@ static void PenValueText(HWND hDlg, int speed, int power)
 static void PenShowSel(HWND hDlg, const MSET *s)
 {
     HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
-    int k, first = -1, ras = -1, vec = -1;
+    int k, first = -1, ras = -1, vec = -1, rmp = -1;
 
     for (k = -1; (k = ListView_GetNextItem(hList, k, LVNI_SELECTED)) >= 0; ) {
         if (first < 0) {
             first = k;
             ras = s->Pen[k].Raster;
             vec = s->Pen[k].Vector;
+            rmp = s->Pen[k].Ramp;
         } else {
             if (ras != s->Pen[k].Raster) ras = 2;
             if (vec != s->Pen[k].Vector) vec = 2;
+            if (rmp != s->Pen[k].Ramp)   rmp = 2;
         }
     }
     EnableWindow(GetDlgItem(hDlg, IDC_PEN_SPEED),  first >= 0);
     EnableWindow(GetDlgItem(hDlg, IDC_PEN_POWER),  first >= 0);
     EnableWindow(GetDlgItem(hDlg, IDC_PEN_RASTER), first >= 0);
     EnableWindow(GetDlgItem(hDlg, IDC_PEN_VECTOR), first >= 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PEN_RAMP),   first >= 0);
     if (first < 0)
         return;
     SendDlgItemMessageW(hDlg, IDC_PEN_SPEED, TBM_SETPOS, TRUE, s->Pen[first].Speed);
@@ -279,6 +284,7 @@ static void PenShowSel(HWND hDlg, const MSET *s)
     PenValueText(hDlg, s->Pen[first].Speed, s->Pen[first].Power);
     CheckDlgButton(hDlg, IDC_PEN_RASTER, ras == 2 ? BST_INDETERMINATE : ras ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(hDlg, IDC_PEN_VECTOR, vec == 2 ? BST_INDETERMINATE : vec ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_PEN_RAMP,   rmp == 2 ? BST_INDETERMINATE : rmp ? BST_CHECKED : BST_UNCHECKED);
 }
 
 static void PenLoad(HWND hDlg, const MSET *s)
@@ -301,7 +307,7 @@ static void PenLoad(HWND hDlg, const MSET *s)
     PenShowSel(hDlg, s);
 }
 
-/* Apply f to every selected pen: 0 speed, 1 power, 2 raster, 3 vector. */
+/* Apply f to every selected pen: 0 speed, 1 power, 2 raster, 3 vector, 4 ramp. */
 static void PenSet(HWND hDlg, MSET *s, int f, int v)
 {
     HWND hList = GetDlgItem(hDlg, IDC_PENLIST);
@@ -314,7 +320,8 @@ static void PenSet(HWND hDlg, MSET *s, int f, int v)
         case 0:  p->Speed  = v; break;
         case 1:  p->Power  = v; break;
         case 2:  p->Raster = v; break;
-        default: p->Vector = v; break;
+        case 3:  p->Vector = v; break;
+        default: p->Ramp   = v; break;
         }
         PenRowText(hList, k, p);
     }
@@ -626,11 +633,11 @@ static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
     case IDD_MERC_STAMP:   put = StampChange(hDlg, id, code, &s); break;
     case IDD_MERC_PAPER:   put = PaperChange(hDlg, id, code, &s); break;
     case IDD_MERC_PEN:
-        if (code == BN_CLICKED && (id == IDC_PEN_RASTER || id == IDC_PEN_VECTOR)) {
+        if (code == BN_CLICKED && (id == IDC_PEN_RASTER || id == IDC_PEN_VECTOR || id == IDC_PEN_RAMP)) {
             /* a mixed or clear box turns on, an on box turns off */
             int on = IsDlgButtonChecked(hDlg, id) != BST_CHECKED;
             Check(hDlg, id, on);
-            PenSet(hDlg, &s, id == IDC_PEN_RASTER ? 2 : 3, on);
+            PenSet(hDlg, &s, id == IDC_PEN_RASTER ? 2 : id == IDC_PEN_VECTOR ? 3 : 4, on);
             put = TRUE;
         }
         break;

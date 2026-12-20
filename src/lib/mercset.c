@@ -48,7 +48,7 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
         s->Shoulder[i] = MercDefShoulder[i];
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].R = MercDefPenRGB[i][0]; s->Pen[i].G = MercDefPenRGB[i][1]; s->Pen[i].B = MercDefPenRGB[i][2];
-        s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1;
+        s->Pen[i].Speed = 500; s->Pen[i].Power = 50; s->Pen[i].Raster = 1; s->Pen[i].Vector = 1; s->Pen[i].Ramp = 1;
     }
 
     n = GetModuleFileNameW(hMod, ini, MAX_PATH);
@@ -113,6 +113,7 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
         s->Pen[i].Power  = GetPrivateProfileIntW(sec, L"Power",  s->Pen[i].Power, ini);
         s->Pen[i].Raster = GetPrivateProfileIntW(sec, L"Raster", s->Pen[i].Raster, ini);
         s->Pen[i].Vector = GetPrivateProfileIntW(sec, L"Vector", s->Pen[i].Vector, ini);
+        s->Pen[i].Ramp   = GetPrivateProfileIntW(sec, L"Ramp",   s->Pen[i].Ramp, ini);
         s->Pen[i].R = (BYTE)GetPrivateProfileIntW(sec, L"R", s->Pen[i].R, ini);
         s->Pen[i].G = (BYTE)GetPrivateProfileIntW(sec, L"G", s->Pen[i].G, ini);
         s->Pen[i].B = (BYTE)GetPrivateProfileIntW(sec, L"B", s->Pen[i].B, ini);
@@ -150,5 +151,6 @@ void MercClampSettings(MSET *s)
         s->Pen[i].Power  = Clamp(s->Pen[i].Power, 0, 100);
         s->Pen[i].Raster = !!s->Pen[i].Raster;
         s->Pen[i].Vector = !!s->Pen[i].Vector;
+        s->Pen[i].Ramp   = !!s->Pen[i].Ramp;
     }
 }

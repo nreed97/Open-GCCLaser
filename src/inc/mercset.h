@@ -30,6 +30,7 @@ typedef struct _MPEN {
     int     Power;          /* % */
     int     Raster;
     int     Vector;
+    int     Ramp;           /* GL358 Pen Setting "Ramp" (Blow control 1071 on the Mercury): bit in RS, 1 = on */
 } MPEN;
 
 typedef struct _MSET {

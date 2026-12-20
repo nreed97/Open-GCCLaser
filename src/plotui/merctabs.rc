@@ -1,7 +1,7 @@
 /*
  * merctabs.rc - Open-GCCLaser: the Mercury's GL358-style tabs. Own layouts, after the control lists
  * in docs/re/GL358_MERUI.dialogs.md; no GCC resources. Controls GL358 has but the driver has no
- * setting for are left out, except Blow and Auto Focus (greyed: their job format isn't confirmed).
+ * setting for are left out, except Auto Focus (greyed: its job format isn't confirmed).
  * Generated layout; edit freely.
  */
 #include "merctabs.h"
@@ -44,7 +44,7 @@ BEGIN
     LTEXT           "Power 0 turns the pen off: the laser does not fire for that colour.", IDC_PEN_NOTE, 9, 175, 236, 16
     CONTROL         "Raster", IDC_PEN_RASTER, "Button", BS_3STATE | WS_TABSTOP, 250, 137, 53, 10
     CONTROL         "Vector", IDC_PEN_VECTOR, "Button", BS_3STATE | WS_TABSTOP, 250, 149, 53, 10
-    AUTOCHECKBOX    "Blow", IDC_PEN_BLOW, 250, 161, 53, 10, WS_DISABLED
+    CONTROL         "Ramp", IDC_PEN_RAMP, "Button", BS_3STATE | WS_TABSTOP, 250, 161, 53, 10
     AUTOCHECKBOX    "Auto Focus", IDC_PEN_AF, 250, 173, 53, 10, WS_DISABLED
 END
 

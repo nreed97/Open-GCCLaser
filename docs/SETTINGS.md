@@ -17,7 +17,7 @@ What the tabs show, and where:
 | Tab | Controls | Settings |
 |---|---|---|
 | Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea` |
-| Pen Setting | 16-pen list (colour, speed, power, raster, vector); Speed and Power bars, Raster and Vector boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Blow and Auto Focus are greyed: their job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector` |
+| Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: its job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
 | Advance Setting | Position Mode (Home, Relative, Center), Vector Function | `Position`, `VectorMode` |
 | Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Diffusion`, `Threshold` |
 | Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
@@ -30,6 +30,10 @@ vector, paper size and units on GL358's Paper tab, dual head, image tuning) are 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
 the tree that falls between two bar steps is kept unless the bar is moved.
+
+From 0.3.0.27 each pen also has **Ramp**. That makes the saved settings block bigger, so Printing
+Preferences saved by 0.3.0.25 or 0.3.0.26 are no longer recognised: the driver falls back to
+`mercury.ini` (Settings from: mercury.ini) until you set the job up and press OK again.
 
 Settings not in the tree stay `mercury.ini`-only: the pen colours (`R`, `G`, `B`) and the park point
 (`HomeParkX`, `HomeParkY`). In the tree, lengths use the units shown next to each value: rotary
@@ -124,10 +128,11 @@ Only used with `Mode=STAMP`.
 | `Power` | `50` (%), clamped 0..100 | Pen Setting → Power | Laser power. **`0` turns the pen off** (nothing is sent with it): the Mercury fires at what looks like full power when sent 0 %, and GL358 sends 0 as is. |
 | `Raster` | `1` | Pen Setting → Raster | 0 = this pen's fills are left out. |
 | `Vector` | `1` | Pen Setting → Vector | 0 = this pen's hairline cuts are left out. |
+| `Ramp` | `1` | Pen Setting → Ramp (GL358's Blow control, labelled Ramp on the Mercury) | Bit *i* of the job's `RS` mask is pen *i*+1's Ramp (all on: `RS65535`). Checked by capture: pens 1–2 off gives `RS65532`. |
 | `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch | The colour that selects the pen. |
 
 Fills whose colour isn't exactly one of the 16 pen colours are engraved as grey with **pen 1**, as GL358
-does. Hairlines go to the nearest pen colour. Per-pen PPI, Blow and Auto Focus aren't sent yet.
+does. Hairlines go to the nearest pen colour. Per-pen PPI and Auto Focus aren't sent yet.
 
 ## Debug trace
 

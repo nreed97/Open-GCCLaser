@@ -31,7 +31,7 @@
 #define IDC_PEN_POWER_VAL   3204
 #define IDC_PEN_RASTER      3205
 #define IDC_PEN_VECTOR      3206
-#define IDC_PEN_BLOW        3207
+#define IDC_PEN_RAMP        3207    /* GL358's Blow control, labelled Ramp for the Mercury */
 #define IDC_PEN_AF          3208
 #define IDC_PEN_NOTE        3209
 

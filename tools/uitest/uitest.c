@@ -9,7 +9,7 @@
  *   uitest "<printer>" restore   put uitest-saved.dm back as the user's default
  *
  * Values set: Option: DPI 250, Mirror on. Pen: pen 1 speed 12.3 %, power 37 %. Raster: contrast +10
- * (setting 51). Pen 2 power 0 (shows OFF).
+ * (setting 51). Pen 2 power 0 (shows OFF). Pens 1-2 Ramp off (a print gives RS65532).
  */
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -142,9 +142,15 @@ static DWORD WINAPI Driver(LPVOID unused)
         Track(pg, 3203, 37);
         SelectPen(list, 1);
         Track(pg, 3203, 0);
+        GetDlgItemTextW(pg, 3204, buf, 64); Expect(L"power label at 0", buf, L"0 = OFF");
+        SelectPen(list, 0);                                     /* pens 1-2: Ramp off */
+        ListView_SetItemState(list, 1, LVIS_SELECTED, LVIS_SELECTED);
+        Expect(L"Ramp box for pens 1-2", IsDlgButtonChecked(pg, 3207) == BST_CHECKED ? L"on" : L"not on", L"on");
+        Click(pg, 3207);
+        Row(list, 0, 6, buf); Expect(L"pen 1 ramp in list", buf, L"-");
+        Row(list, 2, 6, buf); Expect(L"pen 3 ramp in list", buf, L"Yes");
         Row(list, 0, 3, buf); Expect(L"pen 1 power in list", buf, L"37 %");
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
-        GetDlgItemTextW(pg, 3204, buf, 64); Expect(L"power label at 0", buf, L"0 = OFF");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
         pg = Page(sheet, 6);                                    /* Advanced (tree) */
@@ -153,6 +159,7 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Mirror", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Contrast", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Power", &n);
+            n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Ramp", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
         pg = Page(sheet, 1);                                    /* back to Pen: still there? */
@@ -167,6 +174,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 0, 2, buf); Expect(L"pen 1 speed", buf, L"12.3 %");
         Row(list, 0, 3, buf); Expect(L"pen 1 power", buf, L"37 %");
         Row(list, 1, 3, buf); Expect(L"pen 2 power", buf, L"0 (OFF)");
+        Row(list, 1, 6, buf); Expect(L"pen 2 ramp", buf, L"-");
+        Row(list, 2, 6, buf); Expect(L"pen 3 ramp", buf, L"Yes");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
         PropSheet_PressButton(sheet, PSBTN_CANCEL);
@@ -235,10 +244,11 @@ int wmain(int argc, wchar_t **argv)
             wprintf(L"no Mercury settings in the returned devmode\n");
             return 1;
         }
-        wprintf(L"devmode: Dpi %d Mirror %d Contrast %d Pen1 speed %d power %d Pen2 power %d\n",
-                s->Dpi, s->Mirror, s->Contrast, s->Pen[0].Speed, s->Pen[0].Power, s->Pen[1].Power);
+        wprintf(L"devmode: Dpi %d Mirror %d Contrast %d Pen1 speed %d power %d Pen2 power %d Ramp %d%d%d\n",
+                s->Dpi, s->Mirror, s->Contrast, s->Pen[0].Speed, s->Pen[0].Power, s->Pen[1].Power,
+                s->Pen[0].Ramp, s->Pen[1].Ramp, s->Pen[2].Ramp);
         if (s->Dpi != 250 || !s->Mirror || s->Contrast != 51 || s->Pen[0].Speed != 123 ||
-            s->Pen[0].Power != 37 || s->Pen[1].Power != 0)
+            s->Pen[0].Power != 37 || s->Pen[1].Power != 0 || s->Pen[0].Ramp || s->Pen[1].Ramp || !s->Pen[2].Ramp)
             Failures++;
         pi9.pDevMode = out;
         if (!SetPrinterW(h, 9, (LPBYTE)&pi9, 0)) {

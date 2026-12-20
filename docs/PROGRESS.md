@@ -234,12 +234,22 @@ pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pe
   default gives `VS123;FS37;`, `FS0` for pen 2 and `SC0,250`. Tree-to-tab sync (an edit in the tree
   showing on a tab) is by code only; it wasn't driven by the test. Not yet looked at on screen.
 
+### Per-pen Ramp (Dec 19, driver 0.3.0.27)
+
+- GL358's third Pen Setting box (its Blow control, ID 1071) is labelled **Ramp** on the Mercury, and
+  `RS` is its 16-bit per-pen mask (bit *i* = pen *i*+1; encoder change in 5ed0b3c). Each pen now has
+  `Ramp` (default on): `mercury.ini` `[PenN] Ramp`, a Ramp item per pen in the tree, and a Ramp column
+  and box on the Pen tab. Auto Focus stays greyed.
+- The settings block grows, so devmodes saved by 0.3.0.25/26 fall back to `mercury.ini` (size check).
+- Checked on Windows 11 with `tools/uitest`: Ramp off for pens 1–2 on the Pen tab shows in the list and
+  the tree, survives a reopen, and a print-to-file job gives `RS65532;` (the restored default gives `RS65535;`).
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.
-- Phase 5 installer, more laser tests. Blow / Auto Focus on the Pen tab once their job format is known.
+- Phase 5 installer, more laser tests. Auto Focus on the Pen tab once its job format is known.
