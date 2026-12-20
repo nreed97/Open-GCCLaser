@@ -63,5 +63,6 @@ If the spooler does crash, clear the queue before starting it again (admin Power
 ## `testrun caps`: page geometry
 
 Prints the page size, printable area and offsets that "GL358 (file)" and our printer report, for the
-bed and the rotary page, and saves them in `testrun-caps.txt`. It only opens device contexts: nothing
+bed and the rotary page, and with each printer's own saved Printing Preferences (tick GL358's Rotary
+box there first to see its rotary page), and saves them in `testrun-caps.txt`. It only opens device contexts: nothing
 is printed or spooled, and GCC's real printer isn't opened.

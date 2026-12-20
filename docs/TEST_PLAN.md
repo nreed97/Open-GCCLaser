@@ -55,7 +55,22 @@ and vectors, after aligning the two jobs.
 | every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. 2a's two files differ only in the start (`PA410` vs `PA411`): **Fixed in 0.3.0.15:** CorelDRAW draws the same pixels on both; GL358's Home offset is 491 dots, ours was 492 (found with `position.pdf`). |
 | every raster test but 2a/3g | GL358 cuts **each row** to its burned bytes. **Fixed in 0.3.0.13**: first to last burned byte on a grid from the drawn area's left edge, runway each side, whole row a multiple of 8 bytes, each row from the end nearer the head. Fits every row of all 25 GL358 captures. |
 
-### Next prints (driver 0.3.0.13)
+## Results: second round, Windows 7, CorelDRAW, 2026-12-19 (driver 0.3.0.15)
+
+| Test | Result |
+|---|---|
+| 1d `matrix7-dot` | **Byte-identical** to GL358. |
+| 1a `floyd` | 927 dots differed at the right edge of the area (our fill bounds were a column wide). **Fixed in 0.3.0.18**: the same squares drawn as polygons now give GL358's file byte for byte. |
+| 3b `stamp03`, 3c `stamp10` | Only shoulder levels differed. **Fixed in 0.3.0.18** with GL358's own rule (`curve[d × 14 / P + 1]`, P in whole dots): re-applied to GL358's files, byte for byte. |
+| 3g `rotary50` | Rows, vectors, Y and `SC0,500,0,280` match. X differs by 473 dots and the design by a fraction of a dot: CorelDRAW maps the page differently on GL358's rotary device. **Open:** tick Rotary in "GL358 (file)" Printing Preferences, run `testrun caps`, send `testrun-caps.txt`. |
+| `position` | Ours 1 dot right; **fixed in 0.3.0.15** (Home offset 491). |
+
+### Next prints (driver 0.3.0.18)
+
+1. Tick **Rotary Fixture** (50 mm) in the Printing Preferences of "GL358 (file)", run `testrun caps`, send `testrun-caps.txt`, then untick it.
+2. `testrun corel 1a 3b 3c`: our files should now be byte-identical to GL358's apart from the job name.
+
+### Earlier: next prints (driver 0.3.0.13)
 
 1. ~~`testrun caps`~~ done; the offset was our Home offset (0.3.0.15).
 2. Reprint 1a, 1d, 3b and 3g (`testrun corel 1a 1d 3b 3g`): with 0.3.0.15 our files should match GL358's byte for byte except the job name and 3b's shoulder levels.

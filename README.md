@@ -42,7 +42,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | 7×7 Dot: byte-identical replay; others: code |
 | B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
 | 3D mode (grey → power level) | Done | capture (encoder); driver print not compared yet |
-| Stamp mode with the shoulder ramp | Done | capture (4 files, encoder); driver print not compared yet |
+| Stamp mode with the shoulder ramp (GL358's rule, from its code) | Done | 4 captures + Win7 3b/3c prints, byte for byte |
 | Rotary fixture (Y scale, offset, no park move, 440 mm × π·d page) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
 | Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture; others: code |
@@ -91,8 +91,7 @@ real captures in `tests/golden/`. The full spec, with GL358's addresses, is
 - **Home X offset:** in Home jobs every X is page X + 25 mm.
 - **Rotary:** `SC0,<dpi>,0,<diameter_um × dpi / 88973>`; the machine scales Y.
 - **Not in the stream:** air assist (manual on this machine).
-- **Still unknown:** the `RS` mask, why PPI 750 was sent as 700, the stamp shoulder at 500 DPI, a
-  custom shoulder curve, and Manual Color Fill. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) §4.
+- **Still unknown:** the `RS` mask, why PPI 750 was sent as 700, a custom shoulder curve, and Manual Color Fill. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) §4.
 
 ## Building
 

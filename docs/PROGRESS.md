@@ -158,12 +158,30 @@ positions, the 1a and 1d replays are again byte-identical to GL358's files, and 
 differs only by the start `PA` that this fixes. Defaulting to the bed paper (0.3.0.14) fixed
 CorelDRAW's "doesn't fit" on a fresh install.
 
+### Second CorelDRAW round: stamp rule from the code, exact fill bounds (Dec 19, driver 0.3.0.18)
+
+Reprints of 1a, 1d, 3b, 3c and 3g with 0.3.0.15 on Windows 7:
+
+- **1d** (7×7 Dot dither): byte-identical to GL358's file.
+- **1a** (Floyd): 927 of 1.1 million dots differed, all at the right edge of the one square that touches
+  the drawn area's right edge. A filled shape's recorded bounds were one column too wide, because GDI
+  reports a path's right edge one FIX unit past the edge. Fixed; replaying the squares as filled
+  polygons (the way CorelDRAW draws them) is now byte-identical to GL358's 1a.
+- **3b, 3c** (stamp, 0.3 and 1.0 mm): GL358's shoulder is `curve[d × 14 / P + 1]` with P the pitch in
+  whole dots (read from its code). Flattening GL358's own 3b and 3c files and re-applying our new rule
+  gives them back byte for byte, as do the four 250 DPI captures.
+- **3g** (rotary): rows, vectors, Y and `SC` match; X is 473.x dots apart and the design is offset by a
+  fraction of a dot, so CorelDRAW maps its page onto GL358's rotary device differently. `testrun caps`
+  now also reads each printer's saved preferences, to see GL358's page with its Rotary box ticked.
+- A printer added before 0.3.0.14 keeps Letter as its saved paper (a new default doesn't change an
+  existing printer): set Paper to the Mercury bed once in Printing Preferences.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- The stamp shoulder at 500 DPI, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- The rotary page offset in CorelDRAW (3g), the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
 - Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.
