@@ -190,6 +190,13 @@ GL358's start X is `x + [+0x1be4] + [+0x1bd0] − 1`: `+0x1bd0` = `[MACHINE] LEN
 fixture. That's 491 in Home (position.pdf) and 472 with the rotary (3g: GL358 473 dots right of ours,
 one of them CorelDRAW's placement). The driver now uses the two parts; `HomeOffsetX` is gone.
 
+### Page size in dots as GL358 rounds it (Dec 19, driver 0.3.0.23)
+
+GL358's printable size is the exact size rounded down (its bed: 12500 × 9015 dots, physical 9016);
+MSPLOT truncated to 0.1 mm first and rounded (9016, and 3091 for the 157.08 mm rotary page where GL358
+has 3092). The rotary page itself (GL358_MERUI.dll 0x40dbf7: diameter × 3.1416, rounded to µm) was
+already the same. 3g with 0.3.0.21 sat within a dot of GL358's; 0.3.0.23 should close that.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

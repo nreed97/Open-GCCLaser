@@ -1262,17 +1262,25 @@ Revision History:
     Scale                = (LONG)pPDev->PlotDM.dm.dmScale;
     pGDIInfo->ulHorzSize = pPDev->PlotForm.LogExt.cx / (Scale * 10);
     pGDIInfo->ulVertSize = pPDev->PlotForm.LogExt.cy / (Scale * 10);
+    //
+    // Open-GCCLaser: the printable size is rounded down from the exact size, as GL358 does
+    // (its bed is 12500 x 9015 dots at 500 DPI; MSPLOT's SPLTOENGUNITS gives 9016, and 3091 for
+    // the 157.08 mm rotary page where GL358 has 3092, which moved CorelDRAW's rotary design).
+    //
+
     pPDev->HorzRes       =
-    pGDIInfo->ulHorzRes  = SPLTOENGUNITS(pPDev, pPDev->PlotForm.LogExt.cx);
+    pGDIInfo->ulHorzRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cx * _CURR_DPI) / 25400);
     pPDev->VertRes       =
-    pGDIInfo->ulVertRes  = SPLTOENGUNITS(pPDev, pPDev->PlotForm.LogExt.cy);
+    pGDIInfo->ulVertRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cy * _CURR_DPI) / 25400);
 
     PLOTDBG(DBG_GDICAPS, ("GDICAPS: H/V Size=%d x %d, H/V Res=%ld x %ld",
                             pGDIInfo->ulHorzSize, pGDIInfo->ulVertSize,
                             pGDIInfo->ulHorzRes, pGDIInfo->ulVertRes));
 
-    pGDIInfo->szlPhysSize.cx  = SPLTOENGUNITS(pPDev,pPDev->PlotForm.LogSize.cx);
-    pGDIInfo->szlPhysSize.cy  = SPLTOENGUNITS(pPDev,pPDev->PlotForm.LogSize.cy);
+    pGDIInfo->szlPhysSize.cx  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cx * _CURR_DPI + 12700) / 25400);
+    pGDIInfo->szlPhysSize.cy  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cy * _CURR_DPI + 12700) / 25400);
+                                // rounded from the exact size (GL358: 9016 for the bed); MSPLOT's
+                                // SPLTOENGUNITS truncates to 0.1 mm first (3091 for the rotary page)
     pGDIInfo->ptlPhysOffset.x = SPLTOENGUNITS(pPDev,pPDev->PlotForm.PhyOrg.x);
     pGDIInfo->ptlPhysOffset.y = SPLTOENGUNITS(pPDev,pPDev->PlotForm.PhyOrg.y);
 

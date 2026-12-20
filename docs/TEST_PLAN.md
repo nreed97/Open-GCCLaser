@@ -77,9 +77,17 @@ and vectors, after aligning the two jobs.
 GL358's Rotary Offset is 0.00 mm. The 473 dots are GL358's `[MACHINE] LEN_MAX` (24 mm = 472 dots), which it
 adds in rotary jobs too; **0.3.0.21** does the same.
 
-### Next prints (driver 0.3.0.21)
+3g with 0.3.0.21: start `PA1720,740` against GL358's `PA1721,741`. Rows, scale and `SC` match; our left and
+top edges are one dot further out (right and bottom identical). GL358 reports the bed even with Rotary saved in
+its Printing Preferences, so its rotary page was read from its code instead: GL358_MERUI.dll 0x40dbf7 makes it
+diameter × 3.1416 rounded to µm (157,080 µm), as ours. GL358's printable size is rounded down from the exact size
+(bed 9015 dots); MSPLOT's conversion truncated to 0.1 mm first (bed 9016, rotary 3091). **0.3.0.23** rounds
+down like GL358: bed 12500 × 9015 (physical 12500 × 9016, exactly GL358's caps), rotary 8661 × 3092. The 1a and
+1d replays stay byte-identical.
 
-1. `testrun corel 3g`: X should now match GL358's within a dot (CorelDRAW places the page a fraction differently).
+### Next prints (driver 0.3.0.23)
+
+1. `testrun corel 3g`: should now be byte-identical to GL358's apart from the job name.
 
 ### Earlier: next prints (driver 0.3.0.18)
 
