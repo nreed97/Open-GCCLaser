@@ -130,7 +130,7 @@ Relative moves continue from wherever the last raster row left the head. The dri
 ### Rotary fixture
 Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERUI.dll:
 - `SC0,<dpi>,0,<Ys>` with Ys = diameter_um × dpi / 88973 (unsigned, rounded down; 0x40cf4f). 50 mm → 280, 75 mm → 421. Row and vector coordinates stay in page dots.
-- Page: GL358 reports the 635 × 458 mm bed whether or not Rotary is ticked (`testrun caps`, Windows 7); the user sets a 440 mm × π·d page in the application.
+- Page: in a CorelDRAW job with Rotary on, GL358's page is 440 mm × π·d (CorelDRAW stretched its page onto our bed when we reported the bed instead). `testrun caps` always sees the bed, because it can't tick GL358's Rotary box.
 - X offset (`+0x1be4`): rotary uses OFFSET_um × dpi × 10 / 254000 (0x40cb5a) instead of the Home X offset. A 10 mm offset moves everything +196 dots.
 - No end move: the job ends `ESC%E;PG;`.
 - UI (0x40db62): page width = `DEFAULT_X` (440 mm), page height = round(diameter × 3.1416). A design centred on that page is centred on the circumference.

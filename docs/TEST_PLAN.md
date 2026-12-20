@@ -72,9 +72,11 @@ and vectors, after aligning the two jobs.
 | 1a `floyd`, 3b `stamp03`, 3c `stamp10` | **Byte-identical** to GL358's files. |
 | `testrun caps` | GL358 reports the 635 × 458 mm bed for bed paper, rotary paper and its saved preferences (Rotary ticked). It never switches to a rotary page. 0.3.0.19 keeps the bed in rotary mode too (`[Rotary] Page=1` brings back the 440 mm × π·d page). |
 
-### Next prints (driver 0.3.0.19)
+3g with 0.3.0.19 (bed page in rotary): CorelDRAW stretched its 440 × 157 mm page onto our bed (ring 1137 × 2298 dots against GL358's 787 × 787), so GL358 does report the rotary page in a real job; caps just can't tick its Rotary box. **0.3.0.20 reports the rotary page again** (as 0.3.0.18). Still open: GL358's 3g sits 473 dots further right, and its design is a fraction of a dot different.
 
-1. 3g (`testrun corel 3g`), with the Offset GL358's Rotary panel shows noted down: the files should now differ only in X, by that offset.
+### Next prints (driver 0.3.0.20)
+
+1. Note the **Offset** in GL358's Rotary panel (a ~24 mm offset would explain the 473 dots).
 
 ### Earlier: next prints (driver 0.3.0.18)
 

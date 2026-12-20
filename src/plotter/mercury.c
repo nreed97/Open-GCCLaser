@@ -48,7 +48,7 @@ typedef struct _MSET {
     int     VectorMode;     /* MERC_VEC_* */
     int     Rotary;         /* rotary fixture on */
     int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
-    int     RotaryPage;     /* rotary: report a 440 mm x pi*d page instead of the bed (GL358 keeps the bed) */
+    int     RotaryPage;     /* rotary: report a 440 mm x pi*d page (default, as GL358 does in a real job) */
     int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
     MPEN    Pen[MERC_PEN_COUNT];
 } MSET;
@@ -228,7 +228,7 @@ static void LoadSettings(MSET *s)
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->Matrix = 8; s->Pattern = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
-    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 0;
+    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 1;
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
@@ -396,8 +396,9 @@ void MercRotaryForm(PPDEV pPDev)
     PMERCPDEV pm = MERC(pPDev);
     LONG cx = 440000, cy;
 
-    /* GL358 reports the bed whatever its Rotary box says (testrun caps on Windows 7), and CorelDRAW
-       maps its page onto that; reporting a smaller page moved the design by fractions of a dot. */
+    /* GL358's job page in rotary mode is 440 mm x pi*d: with the bed instead (0.3.0.19), CorelDRAW
+       stretched its 440 x 157 mm page onto the bed. (testrun caps can't show this: it doesn't tick
+       GL358's Rotary box.) [Rotary] Page=0 reports the bed. */
     if (!pm || !pm->S.Rotary || !pm->S.RotaryPage)
         return;
     cy = (LONG)(((LONGLONG)pm->S.RotaryDia * 31416 + 5000) / 10000);

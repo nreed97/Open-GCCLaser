@@ -180,7 +180,8 @@ Reprints of 1a, 1d, 3b, 3c and 3g with 0.3.0.15 on Windows 7:
 
 With 0.3.0.18 on Windows 7, CorelDRAW's 1a (Floyd), 3b and 3c (stamp) jobs are byte-identical to
 GL358's, as 1d (7×7 Dot dither) already was. `testrun caps` showed GL358 keeps reporting the bed with
-its Rotary box ticked, so 0.3.0.19 does the same (`[Rotary] Page=1` for the old 440 mm × π·d page).
+its Rotary box ticked, so 0.3.0.19 did the same, but CorelDRAW then stretched its rotary page onto the
+bed: in a real job GL358 does report the rotary page. 0.3.0.20 reports it again (`[Rotary] Page=0` for the bed).
 
 ## Still open
 
