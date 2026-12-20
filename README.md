@@ -58,8 +58,10 @@ reports the rotary page (440 mm × π × diameter) itself when Rotary fixture is
 ## Using a test build
 
 1. **Install**
-   - **Windows 10/11 (64- or 32-bit):** extract `build\OpenGCCLaser-test-driver-win10-11.zip` and run
-     `install.cmd` (it asks for administrator rights). It adds "Open-GCCLaser Mercury (file)" (asks
+   - **Windows 10/11 (64- or 32-bit):** extract `build\OpenGCCLaser-test-driver-win10-11.zip` and
+     double-click `install.cmd` (it asks for administrator rights itself). Don't use right-click > Run
+     as administrator if the folder name has parentheses, like a browser's `...win10-11(2)`: Windows
+     then fails to start any .cmd file there. Double-click works, or rename the folder. It adds "Open-GCCLaser Mercury (file)" (asks
      for a file name when you print) and, if you pick a port from its list, "Open-GCCLaser Mercury
      (laser)". A USB-to-parallel cable shows up as `USB001` (`USB002`, …) once Windows has set it up
      as a USB printer port (not every cable works: see
