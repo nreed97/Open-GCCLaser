@@ -618,6 +618,9 @@ Revision History:
                               (PDEVMODE)pPI->pPlotDMIn,
                               (PDEVMODE)pPI->pPlotDMOut);
 
+            if (MercUIIsMercury(pPI))
+                MercUISaveDefault(pPI);
+
             pCPSUICBParam->Result = CPSUI_OK;
             Action                = CPSUICB_ACTION_ITEMS_APPLIED;
             {

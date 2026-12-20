@@ -6,6 +6,7 @@
 
 BOOL MercUIIsMercury(PPRINTERINFO pPI);
 VOID MercUITrace(const char *fmt, ...);
+VOID MercUISaveDefault(PPRINTERINFO pPI);
 const char *MercUIDmInfo(const VOID *pdm, char *buf, size_t cb);
 UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI);    /* pOI NULL: count only */
 LONG MercUICallBack(PPRINTERINFO pPI, PCPSUICBPARAM pCB);

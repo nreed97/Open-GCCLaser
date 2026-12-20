@@ -429,7 +429,7 @@ done:
             s->Pen[0].Power != 37 || s->Pen[1].Power != 0 || s->Pen[0].Ramp || s->Pen[1].Ramp || !s->Pen[2].Ramp)
             Failures++;
         pi9.pDevMode = out;
-        if (!SetPrinterW(h, 9, (LPBYTE)&pi9, 0)) {
+        if (Mode == 0 && !SetPrinterW(h, 9, (LPBYTE)&pi9, 0)) {   /* app: a program doesn't; the driver should */
             wprintf(L"SetPrinter 9 failed %lu\n", GetLastError());
             Failures++;
         }

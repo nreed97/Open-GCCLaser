@@ -4,8 +4,11 @@ From driver 0.3.0.25 every setting below is in **Printing Preferences** (and in 
 printer **Properties**), as one settings tree under "Mercury laser". From 0.3.0.26 the tree is the
 **Advanced** tab, behind GL358-style tabs (Option Setting, Pen Setting, Advance Setting, Raster
 Setting, Stamp Parameter, Paper / Rotary). The tabs and the tree change the same values: a change on
-a tab shows in the tree and the other way round, and OK on any tab saves them. The values are saved with the
-preferences and travel with each job, so CorelDRAW can use different settings per document.
+a tab shows in the tree and the other way round, and OK on any tab saves them. The values travel
+with each job. From 0.3.0.34 they are also **sticky**, like GL358's: OK saves the Mercury settings as
+your default for that printer even when the dialog came from a program's Print dialog (CorelDRAW keeps
+Properties changes for one job only, and asks for the default again next time). Paper size,
+orientation and copies stay per job.
 
 The tree's first item, **Settings from**, picks the source:
 - **These settings**: the tree's values. Changing any value selects this.

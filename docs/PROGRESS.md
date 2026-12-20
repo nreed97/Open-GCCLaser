@@ -289,6 +289,22 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
   tabs only. On 0.3.0.28 it reproduced the bug (nothing saved); on 0.3.0.31 `check` passes, and
   `set` (with the Advanced tab opened) still passes.
 
+### Sticky settings from CorelDRAW's Properties (Dec 20, driver 0.3.0.34)
+
+- On the laptop, CorelDRAW 12 lost tab changes. A trace (0.3.0.32, `%TEMP%\ogl-ui.log` when that
+  file exists) showed the driver saved correctly: CorelDRAW keeps a Properties change for that one
+  Print dialog, then asks for the default again (`fMode 0x2`, no input devmode). That's standard
+  Windows, but GL358 kept its settings in an ini, so they stuck; the user chose sticky.
+- OK (tab or tree) now also writes the Mercury block into the user's default devmode
+  (`SetPrinter` level 9). It patches the current default, so paper, orientation and copies stay per
+  job; a default of an older private layout (whose Mercury block the driver ignores) is replaced
+  with the dialog's whole devmode.
+- uitest: `app` no longer saves the default itself (a program doesn't), and the 32-bit build drives
+  the dialog in splwow64 through the 64-bit one. From a cleared default, the 32-bit `app` run (the
+  CorelDRAW path) and then `check` show every value; `prefs`, `set` and the 64-bit `app` pass;
+  merctest matches. The colour picker can't be driven inside splwow64, so pen colour is only checked
+  in-process.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,

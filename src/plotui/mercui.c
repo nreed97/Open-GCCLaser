@@ -619,3 +619,70 @@ const char *MercUIDmInfo(const VOID *pv, char *buf, size_t cb)
                     m->S.Pen[0].Power, m->S.Pen[0].Speed);
     return buf;
 }
+
+
+/* Sticky settings, like GL358 (which kept them in its ini): OK also stores the Mercury block in the
+   user's default devmode for this printer, so a change made in a program's Properties (CorelDRAW
+   keeps those for the one job only) is there next time. Only the Mercury settings: the default's
+   paper, orientation and copies stay as they were. */
+VOID MercUISaveDefault(PPRINTERINFO pPI)
+{
+    MERCDM *m = &(pPI->PlotDM.merc);
+    size_t off = offsetof(PLOTDEVMODE, merc) - sizeof(DEVMODEW);
+    PRINTER_INFO_9W *p9 = NULL;
+    PRINTER_INFO_2W *p2 = NULL;
+    PRINTER_INFO_9W set;
+    DEVMODEW *base = NULL, *dm = NULL;
+    DWORD cb = 0, size;
+    BOOL ok = FALSE;
+
+    if (!pPI->hPrinter)                 /* m is valid, or all zero for "Settings from: mercury.ini" */
+        return;
+    GetPrinterW(pPI->hPrinter, 9, NULL, 0, &cb);
+    if (cb && (p9 = (PRINTER_INFO_9W *)LocalAlloc(LPTR, cb)) && GetPrinterW(pPI->hPrinter, 9, (LPBYTE)p9, cb, &cb))
+        base = p9->pDevMode;
+    if (!base) {
+        cb = 0;
+        GetPrinterW(pPI->hPrinter, 2, NULL, 0, &cb);
+        if (cb && (p2 = (PRINTER_INFO_2W *)LocalAlloc(LPTR, cb)) && GetPrinterW(pPI->hPrinter, 2, (LPBYTE)p2, cb, &cb))
+            base = p2->pDevMode;
+    }
+    /* patch only a default of the current layout: the driver ignores the Mercury block of an older
+       one (ValidateSetPLOTDM merges private data only when PrivID/PrivVer match) */
+    if (base && (base->dmDriverExtra != PLOTDM_PRIV_SIZE ||
+                 ((PPLOTDEVMODE)base)->PrivID != PLOTDM_PRIV_ID || ((PPLOTDEVMODE)base)->PrivVer != PLOTDM_PRIV_VER ||
+                 base->dmSize != sizeof(DEVMODEW))) {
+        MercUITrace("save default: stored default is an older layout (size %u extra %u), replacing it",
+                    base->dmSize, base->dmDriverExtra);
+        base = NULL;
+    }
+    if (base) {
+        size = base->dmSize + base->dmDriverExtra;
+        if ((dm = (DEVMODEW *)LocalAlloc(LPTR, size)) != NULL) {
+            CopyMemory(dm, base, size);
+            *(MERCDM *)((BYTE *)dm + dm->dmSize + off) = *m;
+        }
+    } else if (pPI->pPlotDMOut) {
+        /* no default to patch: store the whole devmode from this dialog */
+        size = pPI->pPlotDMOut->dm.dmSize + pPI->pPlotDMOut->dm.dmDriverExtra;
+        if ((dm = (DEVMODEW *)LocalAlloc(LPTR, size)) != NULL)
+            CopyMemory(dm, pPI->pPlotDMOut, size);
+    }
+    if (dm) {
+        char b1[96], b2[96];
+        set.pDevMode = dm;
+        ok = SetPrinterW(pPI->hPrinter, 9, (LPBYTE)&set, 0);
+        MercUITrace("save default: wrote %s", MercUIDmInfo(dm, b1, sizeof(b1)));
+        cb = 0;
+        GetPrinterW(pPI->hPrinter, 9, NULL, 0, &cb);
+        if (p9) { LocalFree(p9); p9 = NULL; }
+        if (cb && (p9 = (PRINTER_INFO_9W *)LocalAlloc(LPTR, cb)) && GetPrinterW(pPI->hPrinter, 9, (LPBYTE)p9, cb, &cb))
+            MercUITrace("save default: read back %s", MercUIDmInfo(p9->pDevMode, b2, sizeof(b2)));
+        base = NULL;
+    }
+    MercUITrace("save default: %s (base %s, error %lu)", ok ? "ok" : "FAILED",
+                p2 ? "printer's" : "user's", ok ? 0 : GetLastError());
+    if (dm) LocalFree(dm);
+    if (p9) LocalFree(p9);
+    if (p2) LocalFree(p2);
+}

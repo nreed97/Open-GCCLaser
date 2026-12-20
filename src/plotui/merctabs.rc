@@ -26,7 +26,7 @@ BEGIN
     GROUPBOX        "Settings", -1, 158, 7, 145, 186
     LTEXT           "Settings from :", -1, 165, 20, 132, 8
     COMBOBOX        IDC_SOURCE, 165, 31, 132, 60, CBS_DROPDOWNLIST | WS_TABSTOP | WS_GROUP
-    LTEXT           "These tabs and the Advanced tab change the same settings.\n\nThe Advanced tab also has the paper size, the threshold level, the machine origin and the shoulder curve as numbers.\n\nOK saves the settings with Printing Preferences, and every job uses them.", -1, 165, 52, 132, 110
+    LTEXT           "These tabs and the Advanced tab change the same settings.\n\nThe Advanced tab also has the paper size, the threshold level, the machine origin and the shoulder curve as numbers.\n\nOK saves the settings as this printer's default, also from a program's Print dialog, and every job uses them.", -1, 165, 52, 132, 110
 END
 
 IDD_MERC_PEN DIALOGEX 0, 0, 310, 200

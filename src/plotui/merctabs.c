@@ -842,6 +842,8 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
                    (Printing Preferences saves the devmode only on CPSUI_OK). 0.3.0.29 wrote
                    Result through the PROPSHEETUI_INFO pointer from INIT, which doesn't last, so
                    changes only stuck once the tree had applied. */
+                if (!t->pPI->MercApplied)    /* every visited tab gets PSN_APPLY: save once */
+                    MercUISaveDefault(t->pPI);
                 t->pPI->MercApplied = TRUE;
                 {
                     char b1[96];
