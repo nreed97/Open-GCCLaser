@@ -35,8 +35,12 @@ Start-Transcript -Path $log -Force | Out-Null
 try {
     Write-Host '[1/4] Trusting the Open-GCCLaser test certificate...'
     $cer = Join-Path $pkg 'OpenGCCLaserTest.cer'
-    Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+    # .NET store API, not the Cert: drive: that drive is missing when PowerShell's module path is broken
+    $c = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $cer
+    foreach ($sn in 'Root', 'TrustedPublisher') {
+        $st = New-Object Security.Cryptography.X509Certificates.X509Store $sn, 'LocalMachine'
+        $st.Open('ReadWrite'); $st.Add($c); $st.Close()
+    }
 
     Write-Host '[2/4] Installing the driver...'
     pnputil.exe /add-driver (Join-Path $pkg 'ogl_test.inf') | Out-Host
@@ -85,8 +89,10 @@ try {
 
     $sdir = Join-Path $env:SystemRoot ('System32\spool\drivers\' + $(if ([Environment]::Is64BitOperatingSystem) { 'x64\3' } else { 'W32X86\3' }))
     $adir = if ([Environment]::Is64BitOperatingSystem) { 'amd64' } else { 'x86' }
-    $a = (Get-FileHash (Join-Path $pkg "$adir\oglplot.dll")).Hash
-    $b = (Get-FileHash (Join-Path $sdir 'oglplot.dll') -ErrorAction SilentlyContinue).Hash
+    $hash = { param($f) if (Test-Path $f) { $h = [Security.Cryptography.SHA256]::Create()
+              $fs = [IO.File]::OpenRead($f); try { [BitConverter]::ToString($h.ComputeHash($fs)) } finally { $fs.Close() } } }
+    $a = & $hash (Join-Path $pkg "$adir\oglplot.dll")
+    $b = & $hash (Join-Path $sdir 'oglplot.dll')
     if ($a -ne $b) {
         Write-Host ''
         Write-Host 'WARNING: Windows kept an older oglplot.dll. Close all programs that print, run uninstall.cmd,'
