@@ -65,7 +65,18 @@ and vectors, after aligning the two jobs.
 | 3g `rotary50` | Rows, vectors, Y and `SC0,500,0,280` match. X differs by 473 dots and the design by a fraction of a dot: CorelDRAW maps the page differently on GL358's rotary device. **Open:** tick Rotary in "GL358 (file)" Printing Preferences, run `testrun caps`, send `testrun-caps.txt`. |
 | `position` | Ours 1 dot right; **fixed in 0.3.0.15** (Home offset 491). |
 
-### Next prints (driver 0.3.0.18)
+## Results: third round, Windows 7, CorelDRAW, 2026-12-19 (driver 0.3.0.18)
+
+| Test | Result |
+|---|---|
+| 1a `floyd`, 3b `stamp03`, 3c `stamp10` | **Byte-identical** to GL358's files. |
+| `testrun caps` | GL358 reports the 635 × 458 mm bed for bed paper, rotary paper and its saved preferences (Rotary ticked). It never switches to a rotary page. 0.3.0.19 keeps the bed in rotary mode too (`[Rotary] Page=1` brings back the 440 mm × π·d page). |
+
+### Next prints (driver 0.3.0.19)
+
+1. 3g (`testrun corel 3g`), with the Offset GL358's Rotary panel shows noted down: the files should now differ only in X, by that offset.
+
+### Earlier: next prints (driver 0.3.0.18)
 
 1. Tick **Rotary Fixture** (50 mm) in the Printing Preferences of "GL358 (file)", run `testrun caps`, send `testrun-caps.txt`, then untick it.
 2. `testrun corel 1a 3b 3c`: our files should now be byte-identical to GL358's apart from the job name.

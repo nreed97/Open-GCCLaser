@@ -48,6 +48,7 @@ typedef struct _MSET {
     int     VectorMode;     /* MERC_VEC_* */
     int     Rotary;         /* rotary fixture on */
     int     RotaryDia;      /* cylinder diameter, 0.001 mm (GL358 default 50 mm) */
+    int     RotaryPage;     /* rotary: report a 440 mm x pi*d page instead of the bed (GL358 keeps the bed) */
     int     RotaryOff;      /* rotary: X offset, 0.001 mm; replaces the Home X offset */
     MPEN    Pen[MERC_PEN_COUNT];
 } MSET;
@@ -227,7 +228,7 @@ static void LoadSettings(MSET *s)
     s->Dpi = 500; s->Ppi = 0; s->Mode = MERC_MODE_BW; s->Position = MERC_POS_HOME;
     s->Mirror = 0; s->UseRunway = 1; s->Threshold = 128; s->Dither = 1; s->Contrast = 0; s->Matrix = 8; s->Pattern = 0; s->ParkX = 65994; s->ParkY = 5;
     s->HomeOffX = 2500;
-    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0;
+    s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 0;
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
@@ -290,6 +291,7 @@ static void LoadSettings(MSET *s)
     }
     s->Rotary    = GetPrivateProfileIntW(L"Rotary", L"Enable", s->Rotary, ini);
     s->RotaryDia = GetPrivateProfileIntW(L"Rotary", L"Diameter", s->RotaryDia, ini);
+    s->RotaryPage = GetPrivateProfileIntW(L"Rotary", L"Page", s->RotaryPage, ini);
     s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
@@ -394,7 +396,9 @@ void MercRotaryForm(PPDEV pPDev)
     PMERCPDEV pm = MERC(pPDev);
     LONG cx = 440000, cy;
 
-    if (!pm || !pm->S.Rotary)
+    /* GL358 reports the bed whatever its Rotary box says (testrun caps on Windows 7), and CorelDRAW
+       maps its page onto that; reporting a smaller page moved the design by fractions of a dot. */
+    if (!pm || !pm->S.Rotary || !pm->S.RotaryPage)
         return;
     cy = (LONG)(((LONGLONG)pm->S.RotaryDia * 31416 + 5000) / 10000);
     pPDev->CurForm.Size.cx = pPDev->CurPaper.Size.cx = cx;

@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.18**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.19**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ### Renderer features
 
@@ -43,7 +43,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
 | 3D mode (grey → power level) | Done | capture (encoder); driver print not compared yet |
 | Stamp mode with the shoulder ramp (GL358's rule, from its code) | Done | 4 captures + Win7 3b/3c prints, byte for byte |
-| Rotary fixture (Y scale, offset, no park move, 440 mm × π·d page) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale |
+| Rotary fixture (Y scale, offset, no park move; bed page like GL358, 440 mm × π·d optional) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
 | Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture; others: code |
 | Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up | Not done | — |
