@@ -187,17 +187,39 @@ Each needs only a GL358 print, with the one setting changed.
 - [ ] **Per-pen PPI, Blow, Auto Focus**: change one on pen 1, to find whether the `RS` mask or
   anything else in the header changes.
 
-## 5. First real job on the laser (Phase 6, after sections 0–3 pass)
+## 5. First real job on the laser (Phase 6)
 
-Only once our files match GL358's for the same design:
+Our files are byte-identical to GL358's for every mode compared from CorelDRAW (dither, error diffusion,
+stamp, vector order, start point), so the laser sees the same job GL358 would send. The plan keeps it that
+way: every new job is checked as a file against GL358 first, and power comes up in steps.
 
-1. Connect the laser. The PC needs a real LPT port (onboard or PCIe) or a USB-to-parallel *printer*
-   adapter, which shows up as a `USB00x` port. Check the machine runs a GL358 job from that port
-   first.
-2. Change the "Open-GCCLaser Mercury" printer's port from the file port to that port (printer
-   Properties → Ports).
-3. Dry run: every pen at **Power 0** (in `mercury.ini`), a small box, lid closed, hand on the stop.
-   Check the head moves where expected and stays on the bed.
-4. Then 5–10 % power on scrap: a 20 × 10 mm filled box and a hairline rectangle. Compare with the same
-   job from GL358 on the same material.
-5. Only then real work. Air assist is switched by hand on this machine.
+**Design:** `tools/gditest/lasertest.pdf`: a 20 × 10 mm black box (engraved, pen 1) at 20, 20 mm and a
+30 × 20 mm red hairline rectangle (cut, pen 2) around it at 15, 15 mm. Open it unmoved; set the red
+outline to Hairline.
+
+**A. Set up (once).** GCC's own "Mercury" printer on LPT1 isn't touched.
+1. Check a GL358 job still runs from the "Mercury" printer as usual.
+2. Add a second printer for our driver on the same port (admin Command Prompt):
+   `rundll32 printui.dll,PrintUIEntry /if /b "Open-GCCLaser Mercury (LPT1)" /r "LPT1:" /m "Open-GCCLaser GCC Mercury LaserPro I"`
+   "Open-GCCLaser Mercury (file)" stays for comparisons. Both read the same `mercury.ini`.
+3. Set Paper to "Mercury bed 635 x 458 mm" in the new printer's Printing Preferences.
+
+**B. File check.** Print `lasertest.pdf` to "GL358 (file)" and to "Open-GCCLaser Mercury (file)" with
+GL358's pens set to match `mercury.ini`. `fc /b` the two files: only the job name may differ. If anything
+else differs, stop and send both files.
+
+**C. Dry run, laser off.** In `mercury.ini` set `Power=0` for Pen1 and Pen2 (admin). Material out, lid
+closed, hand on the stop button. Print to "Open-GCCLaser Mercury (LPT1)". Check:
+- the head goes to the box's corner (about 20 mm in from the left of the field, 15 mm down), engraves the
+  box area in rows, traces the rectangle, then parks at the top right;
+- nothing hits a limit, and the machine shows no error.
+
+**D. Low power on scrap.** Pen1 and Pen2 at `Power=10` (speed unchanged, 50 %). Scrap material, focused,
+air assist on by hand. Print to the LPT1 printer, then the same design from GL358 at the same settings
+next to it (move the design 40 mm right in both). The two should look the same: box fill, rectangle,
+position.
+
+**E. Real settings.** Put your usual powers and speeds in `mercury.ini`, check one job as in B, then run it.
+Keep using B for any new mode (3D, stamp, rotary) the first time.
+
+Report: the B comparison (or the two files), what C did, a photo of D.
