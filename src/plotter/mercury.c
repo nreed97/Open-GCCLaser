@@ -133,11 +133,11 @@ void MercTrace(const char *fmt, ...)
 
 /* GL358's ordered dither (Halftone = Dithering; Matrix 2..8, Pattern Dot / Bayer / Corner; defaults
    8x8 Dot). Gl358Screen holds its tables; a dot burns when its cell's bit is set for the level.
-   Cell = ((x + 1) mod n, y mod n) in page dots, the +1 being GL358's driver frame: checked on the
-   8x8 Dot screen against two GL358 captures, assumed for the other sizes (same code path). */
+   Cell = (x mod n, y mod n) in page dots, as in GL358's code (0x40ddb8, absolute x and y). Until
+   0.3.0.15 this was x + 1, which made up for a Home offset one dot too large (see EncodePage). */
 static BOOL DitherBurn(int n, int pattern, int lvl, LONG x, LONG y)
 {
-    return (BOOL)((Gl358Screen[n - 2][pattern][lvl] >> ((y % n) * n + (x + 1) % n)) & 1);
+    return (BOOL)((Gl358Screen[n - 2][pattern][lvl] >> ((y % n) * n + x % n)) & 1);
 }
 
 /* GL358 level (0..n*n) from darkness 0..255 (sub_40db3c, Enhance off): darkness * 1000 / D[n]
@@ -1300,7 +1300,10 @@ static void EncodePage(PPDEV pPDev)
     if (pm->S.Position == MERC_POS_HOME && pm->S.Rotary) /* rotary: Offset replaces the 25 mm (GL358) */
         dx = (LONG)((LONGLONG)pm->S.RotaryOff * pm->S.Dpi * 10 / 254000);
     else if (pm->S.Position == MERC_POS_HOME)           /* machine X origin is 25 mm left of the field */
-        dx = (LONG)(((LONGLONG)pm->S.HomeOffX * pm->S.Dpi + 1270) / 2540);
+        dx = (LONG)(((LONGLONG)pm->S.HomeOffX * pm->S.Dpi + 1270) / 2540) - 1;
+        /* GL358 adds 491 dots at 500 DPI, not 492: CorelDRAW drew position.pdf's square at pixel 393
+           on both drivers, and GL358 put it at file x 884. Its dither phase (x mod n on its own
+           pixels) agrees. Other DPIs aren't checked. */
 
     if (pm->S.Position == MERC_POS_CENTER) {
         minx = miny = 0x7fffffff;

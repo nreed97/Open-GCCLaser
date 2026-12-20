@@ -77,7 +77,8 @@ and the ink size matched. Differences found:
 
 - GL358's default is an ordered dither on an 8 × 8 "Dot" screen, a dot that grows from the cell
   centre over 64 levels. Level = darkness × 1000 / 3984 (0..64), shifted by Contrast. The screen is
-  anchored to the page: cell = ((x + 1) mod 8, y mod 8).
+  anchored to the page: cell = ((x + 1) mod 8, y mod 8). *(Dec 19: x mod 8; the +1 made up for a
+  Home offset one dot too large.)*
 - The screen and phase reproduce every dot of GL358's outline in the Windows 7 capture (64 of 64). On
   Windows 11 a 50 % grey box prints at 48.6 % coverage (level 31), with every dot where the screen puts
   it.
@@ -148,12 +149,21 @@ Still different: in every CorelDRAW print our job sits 1 dot right of GL358's (C
 page differently on the two devices; `testrun caps` collects the page geometry to find out why), and
 the stamp shoulder at 500 DPI.
 
+### Home offset is 491 dots, not 492 (Dec 19, driver 0.3.0.15)
+
+`position.pdf` (a square at exactly 20, 20 mm) showed CorelDRAW draws the same pixels on both drivers
+(square at 393, 392); GL358 writes it at file x 884, so its Home offset is 491 dots at 500 DPI. Our
+dither phase had an x + 1 that made up for the extra dot; both are corrected. With the true pixel
+positions, the 1a and 1d replays are again byte-identical to GL358's files, and the position print
+differs only by the start `PA` that this fixes. Defaulting to the bed paper (0.3.0.14) fixed
+CorelDRAW's "doesn't fit" on a fresh install.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
   cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Raster on several pens in one job.
-- The 1-dot X offset in CorelDRAW prints, the stamp shoulder at 500 DPI, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
+- The stamp shoulder at 500 DPI, the Home offset at other DPIs, `PI700` for 750, the `RS` mask, a
   custom shoulder curve.
 - Phase 4 property pages, Phase 5 installer, Phase 6 laser tests.

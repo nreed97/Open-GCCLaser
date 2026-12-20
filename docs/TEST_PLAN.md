@@ -52,13 +52,13 @@ and vectors, after aligning the two jobs.
 | 1d `matrix7-dot` | Same dot count. 383,590 dots differ as printed, 7,218 after shifting ours 1 dot left: the screen is tied to the bed, and our job sits 1 dot right (next row). **0.3.0.13:** CorelDRAW's 1d pixels replayed into our driver give a file byte-identical to GL358's. |
 | 1a `floyd` | Same dot count within 0.03 %. 1 % of dots differ, starting at shape edges (row 36, the right edge of a square) and spreading. **Fixed in 0.3.0.13** (GL358 diffuses the whole drawn area in one pass; colour → grey rounds): the replay of CorelDRAW's 1a pixels is byte-identical to GL358's file. |
 | 3b `stamp` 0.3 mm | The shoulder steps differ: GL358 19/39/59/79 %, ours 26/39/59/73 %. Our rule was fitted at 250 dpi and still reproduces those captures; it doesn't hold at 500 dpi. Needs 3c (1.0 mm at 500 dpi) to refit. |
-| every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. 2a's two files differ only in the start (`PA410` vs `PA411`): CorelDRAW draws the page 1 dot further left on GL358's device. Open: run `testrun caps` to compare the two devices' page geometry. |
+| every test | Our whole job is **1 dot (0.05 mm) right** of GL358's, vectors included; Y is exact. 2a's two files differ only in the start (`PA410` vs `PA411`): **Fixed in 0.3.0.15:** CorelDRAW draws the same pixels on both; GL358's Home offset is 491 dots, ours was 492 (found with `position.pdf`). |
 | every raster test but 2a/3g | GL358 cuts **each row** to its burned bytes. **Fixed in 0.3.0.13**: first to last burned byte on a grid from the drawn area's left edge, runway each side, whole row a multiple of 8 bytes, each row from the end nearer the head. Fits every row of all 25 GL358 captures. |
 
 ### Next prints (driver 0.3.0.13)
 
-1. `testrun caps` on the Windows 7 machine: send `testrun-caps.txt` (page geometry of both drivers, for the 1-dot offset).
-2. Reprint 1a, 1d, 3b and 3g (`testrun corel 1a 1d 3b 3g`): our files should now match GL358's except the 1-dot offset, and 3b's shoulder levels.
+1. ~~`testrun caps`~~ done; the offset was our Home offset (0.3.0.15).
+2. Reprint 1a, 1d, 3b and 3g (`testrun corel 1a 1d 3b 3g`): with 0.3.0.15 our files should match GL358's byte for byte except the job name and 3b's shoulder levels.
 3. 3c (stamp, pitch 1.0 mm): a second 500 DPI point to refit the shoulder rule.
 4. **Position:** open `tools/gditest/position.pdf` (10 mm square, top-left exactly at 20, 20 mm) and print it unmoved
    to both drivers, B/W defaults, as `pos-gl358.prn` / `pos-ogl.prn`. The square's left edge is at 393.7 dots, so the

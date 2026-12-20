@@ -123,7 +123,7 @@ Relative moves continue from wherever the last raster row left the head. The dri
 `[PU;]PR<x>,<y>;PG;` (`PU;` only after vectors). The final move applies the [POSITION] end rule:
 - Relative / Center (`POS_*_END = 5`, Back Origin Point): back to the job origin (0,0), **not** the start point.
 - Home (`POS_HOME_END = 3`, RightTop): to a fixed park point, (12991, 1) at 500 DPI. That is the 635 mm field's right edge plus the Home X offset below (660 mm = 12992 dots), minus one dot.
-- **Home X offset:** in Home jobs every absolute X is the page X plus 25 mm (492 dots at 500 DPI); Y has no offset. Found in the Win7 side-by-side (`tests/phase3/win7-compare/`): same design, same 635 × 458 mm page, GL358's rows and start are exactly 492 dots right of ours, in every row. The machine's X origin sits 25 mm left of the field.
+- **Home X offset:** in Home jobs every absolute X is the page X plus **491 dots at 500 DPI** (25 mm is 492.1; GL358 is one less); Y has no offset. Found in the Win7 side-by-side (`tests/phase3/win7-compare/`) as 492, corrected Dec 19 by `position.pdf`: CorelDRAW drew its square at pixel 393 on both drivers (Y 392 on both), and GL358 wrote it at file x 884. GL358's ordered dither (x mod n on its own pixels) agrees. The machine's X origin sits about 25 mm left of the field. Other DPIs not checked.
 
 `PG` ends the page. There is no PJL/UEL wrapper.
 
@@ -157,7 +157,7 @@ Implementation status of each rule: [PROGRESS.md](PROGRESS.md) and the README's 
   - Error diffusion (band rasteriser 0x40b06c, `+0x1c20` = 1, kind `+0x1c28`): one pass over the drawn area's rectangle (`+0x1d94..+0x1da0`), every row from top to bottom, blank rows included (so error is never reset), x counted from the rectangle's left edge, and error dropped at its edges. v = pixel darkness − `+0x1c1c` (Contrast), clamped 0..255. Kernels 0x40e0cf Floyd (2 rows, /16: 7 right; 3 5 1 below), 0x40e2af Stucki (3 rows, /42: 8 4; 2 4 8 4 2; 1 2 4 2 1), 0x40e7f0 Jarvis (3 rows, /48: 7 5; 3 5 7 5 3; 1 3 5 3 1). Error buffer = signed bytes, row y mod K; at x = 0 the row furthest ahead is zeroed; burn when cell + v ≥ 127, then e −= 255; each weight truncated with idiv and added with byte wrap; neighbours off the row's ends dropped.
   - Enhance (`+0x1c2c`): sub_40db3c then gives level = (256·v + 127) / 256 (0..255 for 8×8), and NeedFillPattern's second branch spreads levels above n² over an extra table; not implemented.
   - Level divisor D per size (sub_40db3c, Enhance off): 2: 63750, 3: 28333, 4: 15937, 5: 10200, 6: 7083, 7: 5204, 8: 3984 (≈ 255000 / n²); level = value × 1000 / D, clamped to n².
-  - Phase, from both Home captures at 500 DPI: cell column = (page x + 1) mod 8, row = page y mod 8 (page-anchored).
+  - Phase: cell = (page x mod n, page y mod n), page-anchored, as in the code. (Fitted earlier as (x + 1) mod 8 while the Home offset was taken as 492; see Home X offset.)
   - Colour → value: 255 − (31 R + 59 G + 10 B + 50) / 100, rounded. Fitted to a 25-square grey-step print (greys 5–95 % and six muted colours); the Floyd print of the same design pins the rounding (its blue square, 94.5, must be 95). With that, our error diffusion reproduces GL358's 1a print dot for dot.
   - B/W fills: a colour that isn't exactly a pen colour is engraved on pen 1.
 - Modes: B/W, Color-Fill, 3D (grayscale → power), Stamp (shoulder/pitch).
