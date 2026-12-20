@@ -5,8 +5,9 @@
  * Stamp Parameter, Paper / Rotary) go in front of the settings tree, which becomes the "Advanced"
  * tab. The tree's OPTITEMs (mercui.c) hold the settings while the dialog is open, so there is one
  * copy: a tab reads them when it comes to the front (MercUIGet) and writes each change straight
- * back (MercUIPut), and the tree shows the change when it comes to the front. OK on a tab asks
- * CPSUI to apply, so the settings are saved even if the Advanced tab was never opened.
+ * back (MercUIPut), and the tree shows the change when it comes to the front. OK/Apply on a tab
+ * saves and sends CPSUI_OK through CPSFUNC_SET_RESULT, so the settings are saved even if the
+ * Advanced tab was never opened.
  *
  * Layouts are our own, after the control lists in docs/re/GL358_MERUI.dialogs.md (merctabs.rc).
  */
@@ -834,8 +835,15 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 ConvertDevmodeOut((PDEVMODE)&(t->pPI->PlotDM),
                                   (PDEVMODE)t->pPI->pPlotDMIn,
                                   (PDEVMODE)t->pPI->pPlotDMOut);
-                if (t->pPI->pPSUIInfo)
-                    t->pPI->pPSUIInfo->Result = CPSUI_OK;
+                /* Tell CPSUI the way the tree's APPLYNOW does: a result for the tree's handle,
+                   which reaches DrvDocumentPropertySheets (SET_RESULT) and from there the caller
+                   (Printing Preferences saves the devmode only on CPSUI_OK). 0.3.0.29 wrote
+                   Result through the PROPSHEETUI_INFO pointer from INIT, which doesn't last, so
+                   changes only stuck once the tree had applied. */
+                t->pPI->MercApplied = TRUE;
+                if (t->pPI->pfnCPS && t->pPI->hCPSUI)
+                    t->pPI->pfnCPS(t->pPI->hCPS, CPSFUNC_SET_RESULT,
+                                   (LPARAM)t->pPI->hCPSUI, (LPARAM)CPSUI_OK);
             }
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, PSNRET_NOERROR);
             return TRUE;
@@ -888,7 +896,8 @@ VOID MercUIAddPages(PPRINTERINFO pPI, PPROPSHEETUI_INFO pPSUIInfo)
     UINT i;
 
     InitCommonControlsEx(&icc);
-    pPI->pPSUIInfo = pPSUIInfo;
+    pPI->pfnCPS = pPSUIInfo->pfnComPropSheet;
+    pPI->hCPS   = pPSUIInfo->hComPropSheet;
     for (i = 0; i < COUNTOF(Pages); i++) {
         ZeroMemory(&psp, sizeof(psp));
         psp.dwSize      = sizeof(psp);

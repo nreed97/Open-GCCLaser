@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.29**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.31**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -189,7 +189,7 @@ known traps.
 | `gditest.exe "<printer>" [out.prn] [basic\|box\|hair\|grey] [page=bed\|default\|none]` | Print a GDI test design to a printer or file. The Windows 7 zip includes the 32-bit build. |
 | `tools/gditest/greystep.py OURS.prn [GL358.prn]` | Measure the dither level of each square of a grey-step print. |
 | `tools/gditest/greystep.svg` | The grey-step design for printing from CorelDRAW. |
-| `build\x64\release\uitest.exe "<printer>" set\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default, check they show after a reopen, put the old default back. |
+| `build\x64\release\uitest.exe "<printer>" set\|prefs\|check\|restore` | Drive the Mercury's Printing Preferences tabs with window messages: set test values and save them as the user's default (`prefs`: through Printing Preferences itself, tabs only), check they show after a reopen, put the old default back. |
 | `tools/lptdiag/lptdiag.c` → `lptdiag.exe [watch\|send FILE\|reset\|com [COMn]\|comsend COMn FILE]` | Test a USB-to-parallel cable (device ID, status lines, raw send with stall detection) or the serial port (handshake lines, send with a chosen flow control). See [Connecting the laser](#connecting-the-laser-usb-to-parallel-cables-serial-port). |
 | `tools/re/funcmap.py`, `xref.py`, `dialogs.py`, `screens.py` | Read GL358's DLLs: function map, cross-references, dialogs, dither tables. |
 

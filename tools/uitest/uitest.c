@@ -7,6 +7,9 @@
  *                                default goes to uitest-saved.dm
  *   uitest "<printer>" check     open the dialog with the default devmode and print what the tabs show
  *   uitest "<printer>" restore   put uitest-saved.dm back as the user's default
+ *   uitest "<printer>" prefs     the same changes through Printing Preferences itself (printui.dll,
+ *                                as from Settings > Printers), on the tabs only - the Advanced tab is
+ *                                never opened - then OK; printui saves the default. Then run "check".
  *
  * Values set: Option: DPI 250, Mirror on. Pen: pen 1 speed 12.3 %, power 37 %. Raster: contrast +10
  * (setting 51). Pen 2 power 0 (shows OFF). Pens 1-2 Ramp off (a print gives RS65532). Pen 3 colour
@@ -20,7 +23,7 @@
 #include "mercset.h"
 
 static const wchar_t *Printer;
-static int Mode;                            /* 0 set, 1 check */
+static int Mode;                            /* 0 set, 1 check, 2 restore, 3 prefs */
 static int Failures;
 
 static BOOL CALLBACK FindSheet(HWND h, LPARAM lp)
@@ -166,7 +169,7 @@ static DWORD WINAPI Driver(LPVOID unused)
     }
     wprintf(L"\n");
 
-    if (Mode == 0) {
+    if (Mode == 0 || Mode == 3) {
         pg = Page(sheet, 0);                                    /* Option Setting */
         Combo(pg, 3103, 1);                                     /* DPI 250 */
         if (IsDlgButtonChecked(pg, 3106) != BST_CHECKED) {      /* Mirror on */
@@ -193,8 +196,10 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
-        pg = Page(sheet, 6);                                    /* Advanced (tree) */
-        if ((tv = FindWindowExW(pg, NULL, L"SysTreeView32", NULL)) != NULL) {
+        pg = Mode == 3 ? NULL : Page(sheet, 6);                 /* Advanced (tree); not in prefs */
+        if (!pg)
+            wprintf(L"  (Advanced tab not opened)\n");
+        else if ((tv = FindWindowExW(pg, NULL, L"SysTreeView32", NULL)) != NULL) {
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Resolution", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Mirror", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Contrast", &n);
@@ -249,11 +254,11 @@ int wmain(int argc, wchar_t **argv)
     MSET *s;
 
     if (argc < 3) {
-        fwprintf(stderr, L"usage: uitest \"<printer>\" set|check|restore\n");
+        fwprintf(stderr, L"usage: uitest \"<printer>\" set|check|restore|prefs\n");
         return 2;
     }
     Printer = argv[1];
-    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : 0;
+    Mode = !_wcsicmp(argv[2], L"check") ? 1 : !_wcsicmp(argv[2], L"restore") ? 2 : !_wcsicmp(argv[2], L"prefs") ? 3 : 0;
     if (!OpenPrinterW((LPWSTR)Printer, &h, &pd)) {
         wprintf(L"OpenPrinter failed %lu\n", GetLastError());
         return 1;
@@ -276,6 +281,31 @@ int wmain(int argc, wchar_t **argv)
     if (Mode == 0 && (f = _wfopen(L"uitest-saved.dm", L"wb")) != NULL) {
         fwrite(in, 1, n, f);
         fclose(f);
+    }
+    if (Mode == 3) {
+        typedef void (WINAPI *PFNPRINTUI)(HWND, HINSTANCE, LPCWSTR, int);
+        HMODULE pui = LoadLibraryW(L"printui.dll");
+        PFNPRINTUI entry = pui ? (PFNPRINTUI)GetProcAddress(pui, "PrintUIEntryW") : NULL;
+        wchar_t cmd[512];
+
+        if ((f = _wfopen(L"uitest-saved.dm", L"wb")) != NULL) {
+            fwrite(in, 1, n, f);
+            fclose(f);
+        }
+        ClosePrinter(h);
+        if (!entry) {
+            wprintf(L"no PrintUIEntryW\n");
+            return 1;
+        }
+        swprintf(cmd, 512, L"/e /n \"%s\"", Printer);
+        th = CreateThread(NULL, 0, Driver, NULL, 0, NULL);
+        entry(NULL, pui, cmd, SW_SHOWNORMAL);
+        WaitForSingleObject(th, 10000);
+        if (Failures)
+            wprintf(L"FAILED (%d)\n", Failures);
+        else
+            wprintf(L"prefs closed with OK; now run: uitest \"%s\" check\n", Printer);
+        return Failures != 0;
     }
     th = CreateThread(NULL, 0, Driver, NULL, 0, NULL);
     r = DocumentPropertiesW(NULL, h, (LPWSTR)Printer, out, in, DM_IN_BUFFER | DM_OUT_BUFFER | DM_IN_PROMPT);

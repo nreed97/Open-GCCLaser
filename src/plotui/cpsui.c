@@ -516,6 +516,16 @@ Revision History:
 
             if (pPI->hCPSUI == ((PSETRESULT_INFO)lParam)->hSetResult) {
 
+                //
+                // Open-GCCLaser: once a Mercury tab has saved, a later result from the
+                // tree page (cancel, because it was never opened) must not undo it
+                //
+
+                if (pPI->MercApplied) {
+
+                    ((PSETRESULT_INFO)lParam)->Result = CPSUI_OK;
+                }
+
                 pPSUIInfo->Result = ((PSETRESULT_INFO)lParam)->Result;
                 Result = 1;
             }

@@ -8,7 +8,7 @@ Provider=%Provider%
 ClassGUID={4D36E979-E325-11CE-BFC1-08002BE10318}
 Class=Printer
 CatalogFile=ogl_test.cat
-DriverVer=12/19/2026,0.3.0.29
+DriverVer=12/20/2026,0.3.0.31
 PnpLockdown=1
 
 [Manufacturer]

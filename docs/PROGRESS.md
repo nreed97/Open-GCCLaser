@@ -276,6 +276,19 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
   ran on the laser. The laser drives CTS and DSR.
 - The installer no longer uses PowerShell's `Cert:` drive (it was missing on the laptop).
 
+### Tabs really save in Printing Preferences (Dec 20, driver 0.3.0.31)
+
+- 0.3.0.29's fix didn't work from Printing Preferences (Settings > Printers): changes on the tabs
+  only stuck after the Advanced tab had been opened. It wrote CPSUI_OK through the
+  PROPSHEETUI_INFO pointer kept from INIT, which doesn't last; only the tree's own apply reached
+  printui.
+- OK/Apply on a tab now saves and sends CPSUI_OK with CPSFUNC_SET_RESULT for the tree's handle,
+  using the function and sheet handle copied at INIT. A later cancel from the unopened tree can't
+  undo it (`MercApplied`).
+- `uitest "<printer>" prefs` drives the real Printing Preferences (printui.dll in-process) on the
+  tabs only. On 0.3.0.28 it reproduced the bug (nothing saved); on 0.3.0.31 `check` passes, and
+  `set` (with the Advanced tab opened) still passes.
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
