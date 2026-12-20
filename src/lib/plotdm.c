@@ -916,6 +916,36 @@ Revision History:
 
     SetDefaultDMForm(pPlotDM, pCurForm);
 
+    //
+    // Open-GCCLaser: the Mercury model's default paper is its bed (the first form in its PCD,
+    // "Mercury bed 635 x 458 mm"), as GL358's is, instead of Letter/A4. Applications size a new
+    // page from this default, and a 635 x 458 mm design on Letter "doesn't fit".
+    //
+
+    if ((pPlotGPC->Forms.pData) && (pPlotGPC->Forms.Count)) {
+
+        PFORMSRC pFS = (PFORMSRC)pPlotGPC->Forms.pData;
+
+        if (!strncmp(pFS->Name, "Mercury", 7)) {
+
+            pPlotDM->dm.dmFields      &= ~DM_PAPER_FIELDS;
+            pPlotDM->dm.dmFields      |= (DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH);
+            pPlotDM->dm.dmPaperSize    = DMPAPER_USER;
+            pPlotDM->dm.dmPaperWidth   = SPLTODM(pFS->Size.cx);
+            pPlotDM->dm.dmPaperLength  = SPLTODM(pFS->Size.cy);
+            pPlotDM->dm.dmFormName[0]  = L'\0';
+
+            if (pCurForm) {
+
+                pCurForm->Size             = pFS->Size;
+                pCurForm->ImageArea.left   = pFS->Margin.left;
+                pCurForm->ImageArea.top    = pFS->Margin.top;
+                pCurForm->ImageArea.right  = pFS->Size.cx - pFS->Margin.right;
+                pCurForm->ImageArea.bottom = pFS->Size.cy - pFS->Margin.bottom;
+            }
+        }
+    }
+
 }
 
 

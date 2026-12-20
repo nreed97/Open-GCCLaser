@@ -64,6 +64,10 @@ and vectors, after aligning the two jobs.
    to both drivers, B/W defaults, as `pos-gl358.prn` / `pos-ogl.prn`. The square's left edge is at 393.7 dots, so the
    first burned column should be page x 394 (file x 886 in Home mode). Whichever driver is off by one is the one to fix.
 
+Position, first try (Dec 19): GL358 burned the square at page x 392–588, y 392–588 (197 dots, so CorelDRAW
+puts the edge at 392 in both axes). Ours: CorelDRAW said the page doesn't fit and sent nothing. After the
+reinstall the printer's default paper was Letter; 0.3.0.14 defaults to the bed, as GL358 does.
+
 `testrun caps` (Dec 19): both drivers report a 12500-dot printable width with no offset, so page geometry
 doesn't explain the 1-dot X shift. GL358 reports a printable height of 9015 dots (ours 9016); Y already
 matches. GL358 ignores a rotary paper size in the DEVMODE (its rotary page comes from its own Rotary
