@@ -184,8 +184,24 @@ Each needs only a GL358 print, with the one setting changed.
   design. This should show how the sliders map to the 16 `Level` values.
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
   **Bottom Up**: one print each with the basic design, to learn what they send.
-- [ ] **Per-pen PPI, Blow, Auto Focus**: change one on pen 1, to find whether the `RS` mask or
-  anything else in the header changes.
+- [x] **Dec 20 captures (GL358, CorelDRAW, greystep / vectest / rotary50; not in the repo):**
+  - **Without Home:** byte-identical to Home except that the final park move (`PR…;` before `PG`)
+    is left out. The start is still `PA`.
+  - **Bottom Up:** the same rows and dots, sent bottom row first (`PA` at the last row, `PR0,-1`
+    steps); directions follow the usual rule, so the bottom row runs left to right.
+  - **Invert:** the grey levels are inverted (255 − v) inside the bounding box of the raster, then
+    dithered as usual: each bar's density becomes about 1 − its old density, and the blank parts of
+    the box burn solid. Every row of the box is sent.
+  - **Enhance (dithering):** adds dots at fixed 8×8 cell positions in the lighter levels (12,247
+    dots on greystep, none removed): the second branch of NeedFillPattern (REBUILD_SCOPE.md).
+  - **PPI 500** (global, as the Option tab's PPI): `PI500`, `*U284R`, `*U284V`, `*M5791F`, which our
+    encoder already gives.
+  - **Manual Color Fill** on vectest: byte-identical to B/W. vectest has no coloured fills, so this
+    needs another print with filled coloured shapes.
+  - **Rotary field 142.88 mm** (Tumblers.MER, rotary50): `SC0,600,0,577` (diameter only), no park.
+  - The bottomup and penppi prints also had Enhance on; that doesn't change what they show.
+- [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
+  global. Nothing to capture.
 
 ## 5. First real job on the laser (Phase 6)
 
