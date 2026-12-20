@@ -60,6 +60,14 @@ and vectors, after aligning the two jobs.
 1. `testrun caps` on the Windows 7 machine: send `testrun-caps.txt` (page geometry of both drivers, for the 1-dot offset).
 2. Reprint 1a, 1d, 3b and 3g (`testrun corel 1a 1d 3b 3g`): our files should now match GL358's except the 1-dot offset, and 3b's shoulder levels.
 3. 3c (stamp, pitch 1.0 mm): a second 500 DPI point to refit the shoulder rule.
+4. **Position:** open `tools/gditest/position.pdf` (10 mm square, top-left exactly at 20, 20 mm) and print it unmoved
+   to both drivers, B/W defaults, as `pos-gl358.prn` / `pos-ogl.prn`. The square's left edge is at 393.7 dots, so the
+   first burned column should be page x 394 (file x 886 in Home mode). Whichever driver is off by one is the one to fix.
+
+`testrun caps` (Dec 19): both drivers report a 12500-dot printable width with no offset, so page geometry
+doesn't explain the 1-dot X shift. GL358 reports a printable height of 9015 dots (ours 9016); Y already
+matches. GL358 ignores a rotary paper size in the DEVMODE (its rotary page comes from its own Rotary
+setting).
 
 ## 0. Install 0.3.0.12 and check nothing regressed
 
