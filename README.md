@@ -121,7 +121,9 @@ parity (factory: no parity).
 **Confirmed working (2026-12-20):** Windows 11 laptop → USB-to-serial adapter → null modem cable →
 the Mercury's serial port, at **57600 baud, 8 bits, no parity, RTS/CTS flow control** (the installer's
 default, `57600,n,8,1,p`). The laser drives CTS and DSR (both drop when it is switched off) and took
-a whole job from `lptdiag comsend`.
+a whole job from `lptdiag comsend`. A CorelDRAW print through "Open-GCCLaser Mercury (laser)" on
+that COM port, through the Windows print queue, ran on the laser too: Windows 11 drives the Mercury
+end to end.
 
 At 57600 baud about 5.6 KB go out per second: small vector jobs take seconds, a large raster job
 minutes (the laser buffers up to 16 MB).

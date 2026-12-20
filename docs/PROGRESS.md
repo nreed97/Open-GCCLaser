@@ -263,6 +263,19 @@ tabs never told the sheet a value changed, and on OK they left saving to the Adv
 only applies once it has been opened (and only its result reached the caller). Now a changed value
 lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
 
+### Windows 11 laptop drives the laser over serial (Dec 20, driver 0.3.0.29)
+
+- The UGREEN USB-to-CN36 cable (Prolific PL2305) can't drive the Mercury: `tools/lptdiag` showed
+  good status lines (Select on, no fault, no paper-empty) but every send stopped after 256 bytes
+  and the panel never reacted.
+- The manual documents an RS-232C port (9600-57600 baud, factory 57600, 8 bits, no or even parity).
+  `lptdiag` gained `com` / `comsend`, and the installer now offers present COM ports, set to
+  `57600,n,8,1,p`.
+- Through a USB-to-serial adapter and a null modem cable: `lptdiag comsend` at 57600 8N1 RTS/CTS
+  sent the whole test job, and a CorelDRAW print through the Windows print queue on that COM port
+  ran on the laser. The laser drives CTS and DSR.
+- The installer no longer uses PowerShell's `Cert:` drive (it was missing on the laptop).
+
 ## Still open
 
 - GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
