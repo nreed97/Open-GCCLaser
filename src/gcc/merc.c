@@ -132,6 +132,7 @@ int merc_begin(MERC_WRITER *w, int has_raster)
     const MERC_JOB *j = &w->J;
     const char *mv = j->Home ? "PA" : "PR";
     char ppi[16];
+    unsigned ramp;
     int i, r, v, f;
 
     w->HasRaster = has_raster;
@@ -144,7 +145,10 @@ int merc_begin(MERC_WRITER *w, int has_raster)
         sprintf(ppi, "%d", j->Ppi);
     else
         strcpy(ppi, "Auto");
-    putf(w, "RS65535;PI%s;IP0,0,2032,2032;SC0,%d,0,%d;", ppi, j->Dpi, j->ScaleY ? j->ScaleY : j->Dpi);
+    for (i = 0, ramp = 0; i < MERC_PENS; i++)            /* RS: bit i = pen i+1's Ramp checkbox */
+        if (!j->Pens[i].NoRamp)
+            ramp |= 1u << i;
+    putf(w, "RS%u;PI%s;IP0,0,2032,2032;SC0,%d,0,%d;", ramp, ppi, j->Dpi, j->ScaleY ? j->ScaleY : j->Dpi);
     if (has_raster)
         putf(w, "%s%d,%d;SP%d;PR1,0;", mv, j->StartX, j->StartY, j->RasterPen);
     /* The original always counts the PR1,0 nudge, even in vector-only jobs where it never sends it. */

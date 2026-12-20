@@ -36,6 +36,7 @@ typedef struct _MERC_MACHINE {      /* [MACHINE] in GL358_MER.ini */
 typedef struct _MERC_PEN {
     int Speed;                      /* 0.1 % units (VS), 1..1000 */
     int Power;                      /* % (FS), 0..100 */
+    int NoRamp;                     /* 1 = Ramp off: clears this pen's bit in RS (0 = on, GL358's default) */
 } MERC_PEN;
 
 typedef struct _MERC_JOB {

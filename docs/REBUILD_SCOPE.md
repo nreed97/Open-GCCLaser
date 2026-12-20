@@ -39,7 +39,7 @@ Function addresses refer to `GL358_MER.dll`, image base `0x400000`.
 ESC%N<jobname>                    job name (the CorelDRAW document name)
 ESC IN;                           HP-GL/2 init
 VS<speed>;FS<power>;  × 16        pens 1..16 in order. Speed in 0.1 % (VS770 = 77 %), power in % (FS80 = 80 %)
-RS<mask>;                         16-bit mask, bit i = pen i flag (pen+0x20). NOT the Raster or Vector checkbox (stays 65535 with pen 1 Raster off, and with pen 2 Vector off in -6/-8/-stamp)
+RS<mask>;                         16-bit mask, bit i = pen i+1's **Ramp** checkbox (pen+0x20; GL358 labels the control Ramp for the Mercury, Blow in its dialog template). All on = 65535 (default). Checked: Win7 capture with Ramp off on pens 1-2 gives RS65532, the only byte that changes
 PI<ppi>;                          PPI 30..1500 → the number; anything else → "Auto"
 IP0,0,2032,2032; SC0,<dpi>,0,<dpi>;   user unit = 1 dot at job DPI (rotary mode scales the Y value by diameter)
 PA<x>,<y>;  |  PR<dx>,<dy>;       start: Home = absolute PA; Relative / Center = PR from the head's current position
@@ -144,7 +144,7 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
 
 ### Still unknown (needs captures with one setting changed; see [TEST_PLAN.md](TEST_PLAN.md) §4)
 - The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
-- `RS` bit: neither Raster nor Vector. Possibly a per-pen setting that was never changed in the captures (PPI, Blow, Auto Focus), or a constant.
+- ~~`RS` bit~~: solved Dec 19, it is the per-pen Ramp checkbox (see the header table).
 - Why 750 became `PI700`.
 - Stamp shoulder: rule read from the code (see the raster section) and checked at 250 and 500 DPI. Still unchecked: a non-default Adjusting-bar curve.
 - Color-Fill mode, invert, Without Home, Bottom Up, and Home with other end modes.
