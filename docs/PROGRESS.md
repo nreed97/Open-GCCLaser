@@ -304,6 +304,7 @@ lights Apply, and OK/Apply on a tab saves the settings and reports OK itself.
   CorelDRAW path) and then `check` show every value; `prefs`, `set` and the 64-bit `app` pass;
   merctest matches. The colour picker can't be driven inside splwow64, so pen colour is only checked
   in-process.
+- Confirmed on the laptop: settings changed in CorelDRAW 12's Properties stick.
 
 ## Still open
 
