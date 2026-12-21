@@ -115,8 +115,9 @@ against GL358:
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
-Advance Setting → Enhanced Vector and SmartCenter have no setting yet; Border is left out (GL358's
-captures show no visible effect on the Mercury); dual head is out of scope.
+Advance Setting → Scaling X / Y has no setting yet. Border is left out (GL358's captures show no
+visible effect on the Mercury). Enhanced Vector and SmartCenter are hidden on the Mercury in GL358
+(GL358_MER.ini), and dual head is out of scope.
 
 ### Raster passes
 

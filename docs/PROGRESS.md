@@ -415,7 +415,8 @@ same version).
 
 ## Still open
 
-- GL358's Enhanced Vector. (Border is left out; dual head is out of scope: single-head machine.)
+- GL358's Scaling X / Y (Advance Setting). (Border is left out; Enhanced Vector and SmartCenter are
+  hidden on the Mercury; dual head is out of scope: single-head machine.)
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.

@@ -55,7 +55,8 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Manual Color Fill (each fill colour solid on its nearest pen, one pass per pen) | Done (0.3.0.38) | capture (fill-color): driver byte-identical; pen rule from GL358's code; laser ✓ |
 | Cluster (a pen's shapes closer than the distance burn as one block); one raster pass per pen | Done (0.3.0.41) | captures (cluster-off, cluster-on10, fill-color): driver byte-identical |
 | Border | Left out | captures: no visible effect on the Mercury (B/W rows start 0.2 mm earlier; Stamp unchanged) |
-| Enhanced Vector | Not done | — |
+| Scaling X / Y (Advance Setting, ‰ fine-tune) | Not done | — |
+| Enhanced Vector, SmartCenter | Out of scope | hidden on the Mercury (GL358_MER.ini: SmartCenter `SHOW = 0`, no Enhanced Vector section); not on the user's GL358 Advance tab |
 | Geometric thin lines as cuts | Not done | — |
 
 The **rotary fixture is required** in the finished driver. Its job format is done, and the driver
