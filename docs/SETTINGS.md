@@ -113,7 +113,7 @@ against GL358:
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
-Advance Setting → Enhanced Vector, SmartCenter, border, cluster and dual head have no setting yet.
+Advance Setting → Enhanced Vector, SmartCenter, border and cluster have no setting yet (dual head is out of scope).
 
 ### Vector modes
 

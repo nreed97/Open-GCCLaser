@@ -370,7 +370,8 @@ From the user's fill-color / fill-bw prints and GL358_MER.dll:
 
 ## Still open
 
-- GL358's Enhanced Vector, border, cluster, dual head.
+- GL358's Enhanced Vector, border, cluster. (Dual head is out of scope: single-head machine.)
+- Laser test of 0.3.0.36–0.3.0.38: docs/LASER_TEST.md.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.

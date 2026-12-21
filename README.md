@@ -210,6 +210,7 @@ known traps.
 |---|---|
 | [docs/SETTINGS.md](docs/SETTINGS.md) | Every `mercury.ini` setting, its GL358 equivalent and how well it's checked. |
 | [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Prints still to make, the open questions, and the first-laser-run steps. |
+| [docs/LASER_TEST.md](docs/LASER_TEST.md) | Laser test pack for 0.3.0.36–0.3.0.38: four small designs and what to look for. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Architecture, build/test/package workflow, reading GL358, ground rules, known traps. |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What was found when, with the evidence. |
 | [docs/REBUILD_SCOPE.md](docs/REBUILD_SCOPE.md) | GL358 analysis; §2 is the wire protocol and GL358's rendering rules. |

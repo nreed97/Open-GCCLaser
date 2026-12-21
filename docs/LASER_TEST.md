@@ -1,0 +1,66 @@
+# Laser test pack (driver 0.3.0.38)
+
+Checks the features added in 0.3.0.36–0.3.0.38 on the real machine. They match GL358's output in
+every capture, but none has burned yet. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
+All of them are small and sit near the top-left of the bed.
+
+## Before you start
+
+- Install driver 0.3.0.38 and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
+- Use scrap material and powers you'd use for a light mark on it. Stay at the machine for every job.
+- Pen Setting: check the pen colours are GL358's defaults: pen 1 black, 2 red, 3 green, 5 blue,
+  7 cyan. (A pen at 0 % is switched off in this driver, so it doesn't fire.)
+- Open each PDF in CorelDRAW with **File > Open**, so the page size and positions are kept.
+- Start each job from Option Setting with **Black & White** mode and nothing else switched on, unless
+  the step says otherwise.
+
+## 1. Several separate cuts (`laser-cuts.pdf`)
+
+Six red hairline shapes in a row (squares, circles, a triangle). This checks the 0.3.0.36 fix that
+affects every job with more than one cut.
+
+- Set Outline = Hairline on all six after opening. Pen 2 at a light marking power.
+- Print.
+- **Look for:** all six shapes complete and closed, each where it is on the page, no stray lines
+  between them, and the head jumping between shapes with the laser off.
+
+## 2. Manual Color Fill (`laser-fill.pdf`)
+
+Four 15 mm squares: black, green, blue, cyan.
+
+- Option Setting: **Manual Color Fill**.
+- Pen Setting: give the four pens clearly different powers so you can tell them apart, for example
+  pen 1 your normal mark, and pens 3, 5 and 7 low, medium and high.
+- Print.
+- **Look for:** each square engraved solid (no dither pattern), its darkness following its pen's power,
+  and the machine engraving them one pen at a time (pen 1, then 3, 5, 7).
+
+## 3. Raster options (`laser-grey.pdf`)
+
+Five grey squares (20–100 % dark) in a red hairline frame. Set the frame's Outline = Hairline. Print it
+five times, moving the material (or the design on the page) between runs:
+
+| Run | Setting | Look for |
+|---|---|---|
+| a | none (Raster Setting: Dithering on, 8×8 Dot) | five grey steps, frame cut around them; the head parks at the end as usual |
+| b | Option Setting → **Invert** | light and dark swapped: the pale square burns darkest, the black one stays bare, the gaps between squares burn solid; frame unchanged |
+| c | Raster Setting → **Enhance** (Dithering 8×8) | the same steps as run a, a little finer and smoother |
+| d | Advance Setting → **Bottom Up** | the same result as run a, but the engraving starts at the bottom row and works upwards |
+| e | Advance Setting → Position Mode **Without Home** | the same result as run a; at the end the head stays where it finished instead of moving to the park position |
+
+## 4. Rotary field width (`laser-rotary.pdf`)
+
+A black 20 mm box inside a red 40 mm hairline square, on a 142.88 × 157.08 mm page.
+
+- Fit the rotary attachment with a scrap cylinder of about 50 mm diameter.
+- Paper / Rotary: Rotary on, Diameter 50 mm, **Field width 142.88 mm**, and the page box ticked. (Or
+  load your `Tumblers.MER` and set the diameter to 50.)
+- Open the PDF (File > Open), Ctrl+A, P to centre it, set the square's Outline = Hairline, print.
+- **Look for:** the box and the square in proportion (square, not stretched round the cylinder), the
+  box centred in the square, and no move to the park position at the end.
+
+## What to send back
+
+For each test: OK, or what went wrong (a photo helps). If anything looks wrong, print the same job to
+the "Open-GCCLaser Mercury (file)" printer as well and send that `.prn`, so the job can be checked
+exactly.
