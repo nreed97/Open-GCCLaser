@@ -238,6 +238,13 @@ Each needs only a GL358 print, with the one setting changed.
       cluster-off, cluster-on10 and fill-color (after the job name). All Raster hairlines burn solid on
       their pen (`gditest ... pens page=bed allraster`: pens 1, 2, 3, 5 in turn, as vec-allraster).
       Laser checks: docs/LASER_TEST.md tests 5 and 6.
+  - **Scaling (Dec 20, `scaling0` / `scaling +10-10`, stamp.pdf in B/W, Border on):** GL358 doesn't
+    touch the job: ValidatePlotInfo (0x40c5f7) reports ScalRes = ((1000 + scale) x DPI + 500) / 1000 to
+    GDI (505 x 495 dpi for +10 / -10), so the program draws the design 1.01 x 0.99 the size; the job
+    still says 500 DPI. The Home X offset is worked out at ScalRes too (477 + 19 = 496). Check: the
+    square's box at 1394 dots -> 1408 + 496 = 1904, minus Border's 4 = 1900 = GL358's row start; top
+    row 2728 -> 2700; size 1574 x 315 -> 1590 x 312. The page in dots, the Cluster margin (0x40ca2b) and
+    the park move use ScalRes as well.
   - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
     docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is

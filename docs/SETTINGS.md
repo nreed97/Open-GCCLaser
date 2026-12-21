@@ -20,7 +20,7 @@ What the tabs show, and where:
 | Tab | Controls | Settings |
 |---|---|---|
 | Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Invert, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea`, `Invert` |
-| Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: its job format isn't confirmed. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
+| Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: GL358 doesn't show it for the Mercury. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
 | Advance Setting | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Vector Function | `Position`, `BottomUp`, `VectorMode` |
 | Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
 | Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
@@ -174,7 +174,7 @@ Only used with `Mode=STAMP`.
 | `R`, `G`, `B` | GL358's 16 pen colours (pen 1 black, pen 2 red, …) | Pen Setting colour swatch (Color... on our Pen tab) | The colour that selects the pen. |
 
 Fills whose colour isn't exactly one of the 16 pen colours are engraved as grey with **pen 1**, as GL358
-does. Hairlines go to the nearest pen colour. Per-pen PPI and Auto Focus aren't sent yet.
+does. Hairlines go to the nearest pen colour. Per-pen PPI and Auto Focus aren't sent (GL358 doesn't offer them for the Mercury).
 
 ## Debug trace
 
