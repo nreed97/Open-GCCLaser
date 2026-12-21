@@ -220,6 +220,19 @@ Each needs only a GL358 print, with the one setting changed.
     - **Border 10 / 20 mm** on the same design: identical to each other; the dots are the same as
       Border off but every row starts 4 dots earlier (blank in front). Ini: [BORDER] THICK_DEF 10000.
       Needs B/W and Stamp captures (cluster.pdf, stamp.pdf).
+  - **Third batch (Dec 20, cluster.pdf / stamp.pdf, not in the repo):** the encoder replays all five.
+    - **Cluster off** (B/W): squares A, B, C share rows (one block across all three), then D.
+    - **Cluster on, 10 mm:** A + B (5 mm apart) burn as one block, then C (45 mm away) on its own,
+      then D (30 mm below). Each block top to bottom with its byte grid at its own left edge; the
+      head no longer crosses the 45 mm gap.
+    - **Rule (GL358 code):** 0x40ca2b/0x40ca59 set the margin to distance / 2 in dots (X and Y DPI);
+      0x40a3da grows both boxes by it and merges when they overlap (strict), so objects of the same
+      pen closer than the distance join; IsAddNewCluster (0x40a591) re-checks a grown cluster against
+      the rest, so chains merge. Cluster off uses a bed-sized margin: one cluster per pen, which is the
+      per-pen pass seen in Color Fill and All Raster. Passes: pens 1..16 (0x40b492), clusters in order.
+    - **Border:** B/W: the same dots, every row starting 4 dots earlier (as in the Color Fill print).
+      Stamp: byte-identical to Border off. The thickness (10 or 20 mm) changes nothing in any print,
+      so Border has no visible effect on this machine; not worth building beyond, maybe, the shift.
   - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
     docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
