@@ -53,6 +53,7 @@ typedef struct _MUIITEM {
     OPTPARAM    op[MUI_MAXPARAM];
     WCHAR       Name[64];
     int         Pen;                        /* pen headers: 1..16 */
+    LONG        Exact;                      /* ID_ROTWIDTH: the width in 0.001 mm while Sel still shows it */
 } MUIITEM, *PMUIITEM;
 
 static PCWSTR NoYes[]      = { L"No", L"Yes", NULL };
@@ -111,7 +112,8 @@ static const MSPEC Spec[] = {
     { 2, K_LIST, 0, ID_ROTARY,    L"Rotary fixture",              NoYes,      0, 0,     NULL },
     { 2, K_UD,   0, ID_ROTDIA,    L"Diameter",                    NULL,     100, 30000, L"x 0.01 mm" },
     { 2, K_UD,   0, ID_ROTOFF,    L"Offset",                      NULL,       0, 30000, L"x 0.01 mm" },
-    { 2, K_UD,   0, ID_ROTWIDTH,  L"Field width",                 NULL,    1000, 100000, L"x 0.01 mm" },
+    /* x 0.1 mm: an up-down range must fit in 16 bits (x 0.01 mm, 1000 mm = 100000 pinned it at 10 mm) */
+    { 2, K_UD,   0, ID_ROTWIDTH,  L"Field width",                 NULL,     100, 10000, L"x 0.1 mm" },
     { 2, K_LIST, 0, ID_ROTPAGE,   L"Page: field width \x00D7 \x03C0 \x00D7 diameter", NoYes, 0, 0, NULL },
     { 1, K_HDR,  1, ID_NONE,      L"Machine origin (GL358_MER.ini [MACHINE])", NULL, 0, 0, NULL },
     { 2, K_UD,   0, ID_LENMAX,    L"LEN_MAX",                     NULL,       0, 1000,  L"mm" },
@@ -188,7 +190,7 @@ static LONG GetVal(const MSET *s, int id)
     case ID_ROTDIA:    return (s->RotaryDia + 5) / 10;
     case ID_ROTOFF:    return (s->RotaryOff + 5) / 10;
     case ID_ROTPAGE:   return s->RotaryPage;
-    case ID_ROTWIDTH:  return (s->RotaryWidth + 5) / 10;
+    case ID_ROTWIDTH:  return (s->RotaryWidth + 50) / 100;
     case ID_INVERT:    return s->Invert;
     case ID_BOTTOMUP:  return s->BottomUp;
     case ID_ENHANCE:   return s->Enhance;
@@ -237,7 +239,7 @@ static void SetVal(MSET *s, int id, LONG v, LONG halftone)
     case ID_ROTDIA:    s->RotaryDia = v * 10; break;
     case ID_ROTOFF:    s->RotaryOff = v * 10; break;
     case ID_ROTPAGE:   s->RotaryPage = v; break;
-    case ID_ROTWIDTH:  s->RotaryWidth = v * 10; break;
+    case ID_ROTWIDTH:  s->RotaryWidth = v * 100; break;
     case ID_INVERT:    s->Invert = v; break;
     case ID_BOTTOMUP:  s->BottomUp = v; break;
     case ID_ENHANCE:   s->Enhance = v; break;
@@ -351,8 +353,11 @@ UINT MercUICreateItems(PPRINTERINFO pPI, POPTITEM pOI)
                 FillItem(pOI++, &Level, ID_SHOULDER + k, name, s.Shoulder[k]);
             }
         }
-        FillItem(pOI++, &Spec[i], Spec[i].Id, Spec[i].Name,
+        FillItem(pOI, &Spec[i], Spec[i].Id, Spec[i].Name,
                  Spec[i].Id == ID_SOURCE ? (LONG)fromIni : GetVal(&s, Spec[i].Id));
+        if (Spec[i].Id == ID_ROTWIDTH && MuiOf(pOI))
+            MuiOf(pOI)->Exact = s.RotaryWidth;
+        pOI++;
     }
 
     for (k = 0; k < MERC_PEN_COUNT; k++) {
@@ -401,6 +406,8 @@ static VOID ShowIni(PPRINTERINFO pPI)
         if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE) {
             pOI->Sel    = GetVal(&s, p->Id);
             pOI->Flags |= OPTIF_CHANGED;
+            if (p->Id == ID_ROTWIDTH)
+                p->Exact = s.RotaryWidth;
         }
 }
 
@@ -483,8 +490,12 @@ static VOID ItemsToSettings(PPRINTERINFO pPI, MSET *s)
     pOI = FindId(pPI, ID_HALFTONE);
     halftone = pOI ? pOI->Sel : 0;
     for (pOI = pPI->pOptItem, n = pPI->cOptItem; n--; pOI++)
-        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE && p->Id != ID_DIFFUSION)
-            SetVal(s, p->Id, pOI->Sel, halftone);
+        if ((p = MuiOf(pOI)) && p->Id != ID_NONE && p->Id != ID_SOURCE && p->Id != ID_DIFFUSION) {
+            if (p->Id == ID_ROTWIDTH && p->Exact && pOI->Sel == (p->Exact + 50) / 100)
+                s->RotaryWidth = p->Exact;      /* not edited in the tree: keep the exact width */
+            else
+                SetVal(s, p->Id, pOI->Sel, halftone);
+        }
     if ((pOI = FindId(pPI, ID_DIFFUSION)) != NULL)
         SetVal(s, ID_DIFFUSION, pOI->Sel, halftone);
     MercClampSettings(s);
@@ -515,6 +526,8 @@ VOID MercUIPut(PPRINTERINFO pPI, const MSET *s)
         if (p->Id == ID_DIFFUSION && !c.Diffusion)
             continue;                       /* not error diffusion: the type keeps its last choice */
         v = GetVal(&c, p->Id);
+        if (p->Id == ID_ROTWIDTH)
+            p->Exact = c.RotaryWidth;
         if (p->ot.Type == TVOT_UDARROW) {
             LONG lo = (LONG)(LONG_PTR)p->op[1].IconID, hi = (LONG)p->op[1].lParam;
             if (v < lo) v = lo;

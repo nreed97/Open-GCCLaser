@@ -368,6 +368,19 @@ From the user's fill-color / fill-bw prints and GL358_MER.dll:
   (`rpen` lines), and fill-color replays byte for byte. `gditest ... fill page=bed color` draws the
   three squares where the user's print had them.
 
+### Rotary field width fix (Dec 20, driver 0.3.0.39)
+
+The user's laser test found the field width stuck at 10 mm. The Advanced tree's box held it in
+0.01 mm, so its top (1000 mm = 100000) didn't fit the 16-bit up-down range; Windows pinned it to the
+bottom, 10 mm. The tabs and .MER loading save through the same tree items, so every OK in
+0.3.0.36–0.3.0.38 saved 10 mm, the default included. The tree now uses 0.1 mm (100–10000) and keeps
+the exact value next to the item, so 142.88 mm stays 142.88 mm unless the tree's own box is edited;
+a saved width of exactly 10 mm is read as the 440 mm default. `uitest set` now types 142.88 on the
+Paper / Rotary tab, opens the tree and checks the saved devmode (it failed on 0.3.0.38).
+
+Laser test (docs/LASER_TEST.md) on the user's machine: tests 1, 2 and 3a–3e passed; test 4 (rotary)
+waits for this fix.
+
 ## Still open
 
 - GL358's Enhanced Vector, border, cluster. (Dual head is out of scope: single-head machine.)

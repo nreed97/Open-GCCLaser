@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.38**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.39**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -90,7 +90,7 @@ reports the rotary page (field width, 440 mm by default, × π × diameter) itse
    printer's default even from a program's Print dialog, so they stick like GL358's (0.3.0.34).
    **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
    0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width; 0.3.0.38 adds
-   Manual Color Fill.
+   Manual Color Fill; 0.3.0.39 fixes the rotary field width, which 0.3.0.36–0.3.0.38 saved as 10 mm.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 

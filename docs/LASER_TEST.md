@@ -6,7 +6,7 @@ All of them are small and sit near the top-left of the bed.
 
 ## Before you start
 
-- Install driver 0.3.0.38 and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
+- Install driver 0.3.0.38 (0.3.0.39 for test 4: earlier versions save the field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
 - Use scrap material and powers you'd use for a light mark on it. Stay at the machine for every job.
 - Pen Setting: check the pen colours are GL358's defaults: pen 1 black, 2 red, 3 green, 5 blue,
   7 cyan. (A pen at 0 % is switched off in this driver, so it doesn't fire.)

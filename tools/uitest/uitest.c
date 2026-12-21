@@ -316,6 +316,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
+        pg = Page(sheet, 5);                                    /* Paper / Rotary: field width over */
+        SetDlgItemTextW(pg, 3604, L"142.88");                   /* the tree's old 16-bit range */
         pg = Mode >= 3 ? NULL : Page(sheet, 6);                 /* Advanced (tree); not in prefs */
         if (!pg)
             wprintf(L"  (Advanced tab not opened)\n");
@@ -326,6 +328,7 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Power", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Ramp", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Pen 3", &n);
+            n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Field width", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
         pg = Page(sheet, 1);                                    /* back to Pen: still there? */
@@ -345,6 +348,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 2, 1, buf); Expect(L"pen 3 colour", buf, L"R10 G20 B30");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
+        pg = Page(sheet, 5);
+        GetDlgItemTextW(pg, 3604, buf, 64); Expect(L"field width", buf, L"142.88");
         PropSheet_PressButton(sheet, PSBTN_CANCEL);
     }
     return 0;
@@ -496,7 +501,10 @@ done:
         wprintf(L"devmode: Dpi %d Mirror %d Contrast %d Pen1 speed %d power %d Pen2 power %d Ramp %d%d%d\n",
                 s->Dpi, s->Mirror, s->Contrast, s->Pen[0].Speed, s->Pen[0].Power, s->Pen[1].Power,
                 s->Pen[0].Ramp, s->Pen[1].Ramp, s->Pen[2].Ramp);
-        wprintf(L"devmode: Pen3 colour R%u G%u B%u\n", s->Pen[2].R, s->Pen[2].G, s->Pen[2].B);
+        wprintf(L"devmode: Pen3 colour R%u G%u B%u, field width %d\n", s->Pen[2].R, s->Pen[2].G, s->Pen[2].B,
+                s->RotaryWidth);
+        if (s->RotaryWidth != 142880)
+            Failures++;
         if (s->Pen[2].R != 10 || s->Pen[2].G != 20 || s->Pen[2].B != 30)
             Failures++;
         if (s->Dpi != 250 || !s->Mirror || s->Contrast != 51 || s->Pen[0].Speed != 123 ||

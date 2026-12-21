@@ -144,7 +144,7 @@ Only used with `Mode=STAMP`.
 | `Enable` | `0` | Paper → Rotary Fixture | capture | 1 = rotary job: Y is scaled for the cylinder (`SC0,dpi,0,Ys`), X offset = `Offset`, no park move at the end. |
 | `Diameter` | `50000` (0.001 mm) | Paper → Rotary Parameter → Diameter | capture (50, 75 mm) | Cylinder diameter. |
 | `Offset` | `0` (0.001 mm) | Paper → Rotary Parameter → Offset | capture (10 mm) | X offset; replaces the 25 mm Home offset. |
-| `Width` | `440000` (0.001 mm) | GL358's field width (`FIELD_X` in its .MER files) | code | Width of the rotary page. |
+| `Width` | `440000` (0.001 mm) | GL358's field width (`FIELD_X` in its .MER files) | code | Width of the rotary page, 10–1000 mm. The Advanced tree shows it in 0.1 mm; the Paper / Rotary tab in 0.01 mm. Exactly 10 mm is read as 440 mm (0.3.0.36–0.3.0.38 saved 10 mm by mistake). |
 | `Page` | `1` | none | ours | 1 = the driver reports the page as `Width` × π × diameter, as GL358 does; 0 = the bed. |
 
 ## `[Pen1]` .. `[Pen16]`

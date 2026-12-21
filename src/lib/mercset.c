@@ -156,6 +156,8 @@ void MercClampSettings(MSET *s)
     s->Rotary    = !!s->Rotary;
     s->RotaryDia = Clamp(s->RotaryDia, 1000, 1000000);
     s->RotaryPage = !!s->RotaryPage;
+    if (s->RotaryWidth == 10000)        /* 10 mm exactly: what 0.3.0.36-38's tree pinned it to (a bug) */
+        s->RotaryWidth = 440000;
     s->RotaryWidth = Clamp(s->RotaryWidth, 10000, 1000000);
     s->BottomUp  = !!s->BottomUp;
     s->Invert    = !!s->Invert;
