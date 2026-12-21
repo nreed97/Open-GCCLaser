@@ -1,12 +1,12 @@
-# Laser test pack (driver 0.3.0.38)
+# Laser test pack (driver 0.3.0.39)
 
-Checks the features added in 0.3.0.36–0.3.0.38 on the real machine. They match GL358's output in
-every capture, but none has burned yet. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
+Checks the features added in 0.3.0.36–0.3.0.39 on the real machine. They match GL358's output in
+every capture. **Result (Dec 20, user's machine): every test passed**; see the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
 All of them are small and sit near the top-left of the bed.
 
 ## Before you start
 
-- Install driver 0.3.0.38 (0.3.0.39 for test 4: earlier versions save the field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
+- Install driver 0.3.0.39 (earlier versions save the rotary field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
 - Use scrap material and powers you'd use for a light mark on it. Stay at the machine for every job.
 - Pen Setting: check the pen colours are GL358's defaults: pen 1 black, 2 red, 3 green, 5 blue,
   7 cyan. (A pen at 0 % is switched off in this driver, so it doesn't fire.)
@@ -50,14 +50,34 @@ five times, moving the material (or the design on the page) between runs:
 
 ## 4. Rotary field width (`laser-rotary.pdf`)
 
-A black 20 mm box inside a red 40 mm hairline square, on a 142.88 × 157.08 mm page.
+A black 20 mm box inside a red 40 mm hairline square. The PDF's page is 142.88 × 157.08 mm (a 50 mm
+cylinder); the driver's page follows the diameter you set, so the design is re-centred on it.
 
-- Fit the rotary attachment with a scrap cylinder of about 50 mm diameter.
-- Paper / Rotary: Rotary on, Diameter 50 mm, **Field width 142.88 mm**, and the page box ticked. (Or
-  load your `Tumblers.MER` and set the diameter to 50.)
-- Open the PDF (File > Open), Ctrl+A, P to centre it, set the square's Outline = Hairline, print.
+- Fit the rotary attachment with a scrap cylinder (a glass or tumbler works).
+- **Measure its diameter** where the design will go: wrap a paper strip round it, mark the overlap,
+  and divide that length by 3.14. Tapered items: measure at the engraving height.
+- Paper / Rotary: Rotary on, **Diameter = the measured diameter**, **Field width 142.88 mm**, and the
+  page box ticked. (Or load your `Tumblers.MER` and then set the diameter.) Reopen the dialog and check
+  the field width still says 142.88.
+- Open the PDF (File > Open), Ctrl+A, P to centre it on the driver's page, set the square's Outline =
+  Hairline, print.
+- A wrong diameter stretches only the direction around the cylinder, by real ÷ set diameter: the
+  first run used 50 mm on an 88.4 mm (3.48 in) glass and came out 1.77 times too long around it.
 - **Look for:** the box and the square in proportion (square, not stretched round the cylinder), the
   box centred in the square, and no move to the park position at the end.
+
+## Results (Dec 20, driver 0.3.0.38 / 0.3.0.39)
+
+| Test | Result |
+|---|---|
+| 1 Several cuts | Pass |
+| 2 Manual Color Fill | Pass |
+| 3a Grey steps | Pass |
+| 3b Invert | Pass: one continuous strip with light and dark swapped and the gaps solid, as GL358's own Invert output |
+| 3c Enhance | Pass |
+| 3d Bottom Up | Pass |
+| 3e Without Home | Pass |
+| 4 Rotary field width | Pass with 0.3.0.39 (0.3.0.36–0.3.0.38 saved the field width as 10 mm) and the glass's real diameter (88.4 mm) |
 
 ## What to send back
 

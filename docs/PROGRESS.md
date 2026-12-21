@@ -378,13 +378,22 @@ the exact value next to the item, so 142.88 mm stays 142.88 mm unless the tree's
 a saved width of exactly 10 mm is read as the 440 mm default. `uitest set` now types 142.88 on the
 Paper / Rotary tab, opens the tree and checks the saved devmode (it failed on 0.3.0.38).
 
-Laser test (docs/LASER_TEST.md) on the user's machine: tests 1, 2 and 3a–3e passed; test 4 (rotary)
-waits for this fix.
+### Laser test (Dec 20, drivers 0.3.0.38 and 0.3.0.39)
+
+docs/LASER_TEST.md on the user's machine, every test passed: several separate cuts, Manual Color Fill
+(each square solid at its own pen's power), grey steps, Invert (one continuous strip, gaps solid, as
+GL358's output), Enhance, Bottom Up, Without Home, and rotary with a 142.88 mm field width on an 18 oz
+glass. The rotary run first came out 1.77 times too long around the glass: the Diameter was 50 mm and
+the glass 88.4 mm (3.48 in). With the real diameter it came out square, so the rotary Y scale is right.
+The test step now says to measure the item's diameter.
+
+Also seen on the laptop: CorelDRAW 12 crashing at startup in `kodakcms.dll` (its colour management),
+a threading bug in that 2003 DLL, not the driver. Turning colour management off in CorelDRAW 12 fixes
+it, and also keeps the RGB values that Manual Color Fill and the grey weights rely on.
 
 ## Still open
 
 - GL358's Enhanced Vector, border, cluster. (Dual head is out of scope: single-head machine.)
-- Laser test of 0.3.0.36–0.3.0.38: docs/LASER_TEST.md.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.

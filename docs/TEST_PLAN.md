@@ -205,6 +205,8 @@ Each needs only a GL358 print, with the one setting changed.
     0.297 dark) are those of green, blue and cyan. Each burns solid on the nearest default pen colour
     (3 green, 5 blue, 7 cyan), one pass per pen in pen order, one `%A` block with `SP` before each
     pass. Implemented in 0.3.0.38; the encoder replays fill-color byte for byte.
+  - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
+    docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
   global. Nothing to capture.
 

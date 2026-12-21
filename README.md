@@ -39,20 +39,20 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Feature | Status | Checked |
 |---|---|---|
 | Job header, pens, pulse frequencies, acceleration runway, RLE rows both ways, head moves, cuts, job end | Done | capture (16 files) |
-| Home / Without Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print; Without Home: byte-identical replay |
-| Bottom Up (rows sent bottom first) | Done | byte-identical replay of GL358's print |
-| B/W: Invert (level n² − level inside the drawn area; blank dots burn) | Done | 8×8 Dot: dot for dot on GL358's greystep; with error diffusion or Enhance: code |
-| B/W: Enhance dithering (2×2 Bayer between levels, from GL358's code) | Done | 8×8 Dot: dot for dot on six bars of GL358's greystep; other sizes: code |
+| Home / Without Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print; Without Home: byte-identical replay, laser ✓ |
+| Bottom Up (rows sent bottom first) | Done | byte-identical replay of GL358's print, laser ✓ |
+| B/W: Invert (level n² − level inside the drawn area; blank dots burn) | Done | 8×8 Dot: dot for dot on GL358's greystep, laser ✓; with error diffusion or Enhance: code |
+| B/W: Enhance dithering (2×2 Bayer between levels, from GL358's code) | Done | 8×8 Dot: dot for dot on six bars of GL358's greystep, laser ✓; other sizes: code |
 | Row cutting (first to last burned byte, 8-byte rows), row direction (nearer end) | Done | every row of 25 captures; 1a/1d replays byte-identical |
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |
 | B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | 7×7 Dot: byte-identical replay; others: code |
 | B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
 | 3D mode (grey → power level) | Done | capture (encoder); driver print not compared yet |
 | Stamp mode with the shoulder ramp (GL358's rule, from its code) | Done | 4 captures + Win7 3b/3c prints, byte for byte |
-| Rotary fixture (Y scale, offset, no park move; field width (440 mm) × π·d page like GL358) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open |
+| Rotary fixture (Y scale, offset, no park move; field width (440 mm) × π·d page like GL358) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open; laser ✓ (0.3.0.39, 142.88 mm field on an 88.4 mm glass) |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
-| Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture (several paths: 0.3.0.36); others: code |
-| Manual Color Fill (each fill colour solid on its nearest pen, one pass per pen) | Done (0.3.0.38) | capture (fill-color): encoder byte-identical; pen rule from GL358's code |
+| Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture (several paths: 0.3.0.36, laser ✓); others: code |
+| Manual Color Fill (each fill colour solid on its nearest pen, one pass per pen) | Done (0.3.0.38) | capture (fill-color): driver byte-identical; pen rule from GL358's code; laser ✓ |
 | Enhanced Vector | Not done | — |
 | Geometric thin lines as cuts; raster on several pens in one job | Not done | — |
 
@@ -210,7 +210,7 @@ known traps.
 |---|---|
 | [docs/SETTINGS.md](docs/SETTINGS.md) | Every `mercury.ini` setting, its GL358 equivalent and how well it's checked. |
 | [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Prints still to make, the open questions, and the first-laser-run steps. |
-| [docs/LASER_TEST.md](docs/LASER_TEST.md) | Laser test pack for 0.3.0.36–0.3.0.38: four small designs and what to look for. |
+| [docs/LASER_TEST.md](docs/LASER_TEST.md) | Laser test pack for 0.3.0.36–0.3.0.39: four small designs, what to look for, and the results (all passed). |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Architecture, build/test/package workflow, reading GL358, ground rules, known traps. |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What was found when, with the evidence. |
 | [docs/REBUILD_SCOPE.md](docs/REBUILD_SCOPE.md) | GL358 analysis; §2 is the wire protocol and GL358's rendering rules. |
