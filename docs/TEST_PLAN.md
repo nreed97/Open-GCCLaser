@@ -205,6 +205,21 @@ Each needs only a GL358 print, with the one setting changed.
     0.297 dark) are those of green, blue and cyan. Each burns solid on the nearest default pen colour
     (3 green, 5 blue, 7 cyan), one pass per pen in pen order, one `%A` block with `SP` before each
     pass. Implemented in 0.3.0.38; the encoder replays fill-color byte for byte.
+  - **Second batch (Dec 20, not in the repo):** Border, Cluster and the vector modes.
+    - **Vector Sorting** (vectest): inside first: green, blue, outer red square, circle. Matches our
+      rule (a path goes in front of the first earlier path whose box contains it).
+    - **Optimization Sorting:** nearest start from where the raster leaves the head: blue, green,
+      outer red, circle. Matches our greedy rule.
+    - **All Raster:** the hairlines become 1-dot raster lines on their own pens: one pass per pen
+      (1 black square, then 2, 3, 5), each pass's byte grid at its own left edge, as in Manual Color
+      Fill. Our driver puts the whole page on one pen, so this differs.
+    - **Cluster 10 / 20 mm** on the three-square Color Fill design: byte-identical to Cluster off.
+      GL358's IsAddNewCluster (0x40a591) merges an object into an existing cluster of the same pen when
+      0x40a3da says they're close, else starts a new one; one object per pen gives nothing to merge.
+      The per-pen passes are those clusters. Needs a B/W capture with spaced objects (cluster.pdf).
+    - **Border 10 / 20 mm** on the same design: identical to each other; the dots are the same as
+      Border off but every row starts 4 dots earlier (blank in front). Ini: [BORDER] THICK_DEF 10000.
+      Needs B/W and Stamp captures (cluster.pdf, stamp.pdf).
   - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
     docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
