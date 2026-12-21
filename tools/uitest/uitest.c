@@ -314,6 +314,12 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 2, 1, buf); Expect(L"pen 3 colour in list", buf, L"R10 G20 B30");
         Row(list, 0, 3, buf); Expect(L"pen 1 power in list", buf, L"37 %");
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
+        pg = Page(sheet, 2);                                    /* Advance Setting: Cluster 15.5 mm */
+        if (IsDlgButtonChecked(pg, 3305) != BST_CHECKED) {
+            CheckDlgButton(pg, 3305, BST_CHECKED);
+            Click(pg, 3305);
+        }
+        SetDlgItemTextW(pg, 3306, L"15.50");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
         pg = Page(sheet, 5);                                    /* Paper / Rotary: field width over */
@@ -329,6 +335,7 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Ramp", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Pen 3", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Field width", &n);
+            n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Cluster", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
         pg = Page(sheet, 1);                                    /* back to Pen: still there? */
@@ -346,6 +353,9 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 6, buf); Expect(L"pen 2 ramp", buf, L"-");
         Row(list, 2, 6, buf); Expect(L"pen 3 ramp", buf, L"Yes");
         Row(list, 2, 1, buf); Expect(L"pen 3 colour", buf, L"R10 G20 B30");
+        pg = Page(sheet, 2);
+        Expect(L"Cluster", IsDlgButtonChecked(pg, 3305) == BST_CHECKED ? L"on" : L"off", L"on");
+        GetDlgItemTextW(pg, 3306, buf, 64); Expect(L"cluster distance", buf, L"15.50");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
         pg = Page(sheet, 5);
@@ -503,7 +513,8 @@ done:
                 s->Pen[0].Ramp, s->Pen[1].Ramp, s->Pen[2].Ramp);
         wprintf(L"devmode: Pen3 colour R%u G%u B%u, field width %d\n", s->Pen[2].R, s->Pen[2].G, s->Pen[2].B,
                 s->RotaryWidth);
-        if (s->RotaryWidth != 142880)
+        wprintf(L"devmode: Cluster %d distance %d\n", s->Cluster, s->ClusterDist);
+        if (s->RotaryWidth != 142880 || !s->Cluster || s->ClusterDist != 15500)
             Failures++;
         if (s->Pen[2].R != 10 || s->Pen[2].G != 20 || s->Pen[2].B != 30)
             Failures++;

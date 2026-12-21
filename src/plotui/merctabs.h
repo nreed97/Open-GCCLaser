@@ -50,6 +50,8 @@
 #define IDC_POS_CENTER      3302
 #define IDC_POS_NOHOME      3303    /* "Without Home" */
 #define IDC_BOTTOMUP        3304
+#define IDC_CLUSTER         3305
+#define IDC_CLUSTER_DIST    3306
 #define IDC_VEC_NORMAL      3310    /* + MERC_VEC_* */
 #define IDC_VEC_ALLRASTER   3311
 #define IDC_VEC_VECTOR      3312

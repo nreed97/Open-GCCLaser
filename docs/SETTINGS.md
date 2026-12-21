@@ -33,7 +33,7 @@ saved by GL358 load here and files saved here load in GL358.
 
 - **Save** writes the current settings to a `.MER` file. **Load** reads one: the file's settings go
   into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (scaling,
-  border, cluster, …) are listed in a message and left out; everything else is
+  border, …) are listed in a message and left out; everything else is
   applied.
 - **History Files** lists the last ten files saved or loaded; double-click one to load it.
   **Delete** takes the selected file off the list (the file stays, as in GL358).
@@ -48,7 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (scaling, border, cluster, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
+setting behind them (scaling, border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
@@ -101,6 +101,8 @@ against GL358:
 | `Mirror` | `0`, 1 | Option Setting → Mirror | capture | Mirrors the job in X. |
 | `UseAccelerationArea` | `1`, 0 | Option Setting → Use Acceleration Area | capture | Adds the blank acceleration runway to both ends of each raster row. |
 | `VectorMode` | `NORMAL`, `ALLRASTER`, `VECTOR`, `OPTIMIZED` | Advance Setting → Vector Function: Normal / All Raster / Vector Sorting / Optimization Sorting | code (NORMAL: capture) | How hairlines are handled; see [Vector modes](#vector-modes). |
+| `Cluster` | `0`, 1 | Advance Setting → Cluster | capture (10 mm) | B/W (without error diffusion or Invert) and Manual Color Fill: a pen's raster shapes closer together than `ClusterDistance` burn as one block, and blocks one after another, so the head doesn't sweep across the gaps. Off: one block per pen. See [Raster passes](#raster-passes). |
+| `ClusterDistance` | `10000` (0.001 mm), 100..635000 | Advance Setting → Cluster → Distance (mm; the tree: 0.1 mm) | capture (10 mm) | GL358 `[CLUSTER] DIST_DEF`. |
 | `Halftone` | `DITHER`, `ERRDIF`, `THRESHOLD` | Raster Setting → Halftone: Dithering / Error Diffusion | DITHER 8×8 Dot: print. ERRDIF: code. THRESHOLD: ours | How grey becomes on/off dots in B/W mode. THRESHOLD is a plain cut-off for testing (`Threshold` below). |
 | `Matrix` | `8`, 2..7 | Raster Setting → Dithering Matrix | 8: print. Others: code | Ordered-dither cell size, n × n (n² + 1 grey levels). |
 | `Pattern` | `DOT`, `BAYER`, `CORNER` | Raster Setting → Pattern Type | DOT: print. Others: code | Ordered-dither screen shape. Dot grows from the cell centre, Bayer spreads the dots out, Corner grows from a corner. |
@@ -113,7 +115,18 @@ against GL358:
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
-Advance Setting → Enhanced Vector, SmartCenter, border and cluster have no setting yet (dual head is out of scope).
+Advance Setting → Enhanced Vector and SmartCenter have no setting yet; Border is left out (GL358's
+captures show no visible effect on the Mercury); dual head is out of scope.
+
+### Raster passes
+
+GL358 (and this driver from 0.3.0.41) burns the raster pen by pen, pens 1 to 16, in B/W without error
+diffusion or Invert and in Manual Color Fill. Each pen's shapes form one block, or with Cluster on,
+several: shapes whose bounding boxes, each grown by half the distance, overlap join a block, and a
+block that grows takes in the blocks it then reaches (GL358 0x40a3da, 0x40a591). Blocks go in the
+order they were started, each top to bottom (Bottom Up: bottom first). In B/W a fill goes to a pen
+only when its colour is exactly that pen's colour (otherwise pen 1); error diffusion, Invert, 3D and
+Stamp burn one block on one pen.
 
 ### Vector modes
 
@@ -121,7 +134,8 @@ A cosmetic (hairline) stroke is a cut on the pen whose colour is nearest; anythi
 raster. Cuts are sent after the raster, in this order:
 
 - `NORMAL`: grouped by pen (pen 1 first), drawing order kept within a pen.
-- `ALLRASTER`: hairlines are engraved as raster too; no cuts at all.
+- `ALLRASTER`: hairlines are engraved as raster too, as solid one-dot lines on their nearest pen (each
+  pen its own pass, GL358's vec-allraster capture); no cuts at all.
 - `VECTOR`: an inner shape is cut before the shape around it. A path moves in front of the first
   earlier path whose bounding box contains its own. Pen order isn't kept.
 - `OPTIMIZED`: from where the raster leaves the head, always cut the nearest path next. A path is cut

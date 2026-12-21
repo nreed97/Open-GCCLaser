@@ -133,7 +133,8 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
     Unsupported(&r, L"ADVANCE", L"SCALING_X", L"X scaling isn't supported");
     Unsupported(&r, L"ADVANCE", L"SCALING_Y", L"Y scaling isn't supported");
     Unsupported(&r, L"ADVANCE", L"BORDER_CHECK", L"Border isn't supported");
-    Unsupported(&r, L"ADVANCE", L"CLUSTER_CHECK", L"Cluster isn't supported");
+    if (Get(&r, L"ADVANCE", L"CLUSTER_CHECK", &v)) s->Cluster = v != 0;
+    if (Get(&r, L"ADVANCE", L"CLUSTER_DIST", &v)) s->ClusterDist = v;
     Unsupported(&r, L"ADVANCE", L"NO_SKIP_WHITE", L"No Skip White isn't supported");
     Unsupported(&r, L"ADVANCE", L"LOW_SPEED", L"Low Speed isn't supported");
     Unsupported(&r, L"ADVANCE", L"USE_ORIGINAL", L"Original point isn't supported");
@@ -238,8 +239,8 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
     Put(path, L"ADVANCE", L"POSITION", s->Position);
     Put(path, L"ADVANCE", L"VECTOR_FUNCTION", s->VectorMode);
     Put(path, L"ADVANCE", L"BOTTOM_UP", s->BottomUp);
-    Put(path, L"ADVANCE", L"CLUSTER_CHECK", 0);
-    Put(path, L"ADVANCE", L"CLUSTER_DIST", 10000);
+    Put(path, L"ADVANCE", L"CLUSTER_CHECK", s->Cluster);
+    Put(path, L"ADVANCE", L"CLUSTER_DIST", s->ClusterDist);
     Put(path, L"ADVANCE", L"NO_SKIP_WHITE", 0);
     Put(path, L"ADVANCE", L"LOW_SPEED", 0);
     Put(path, L"ADVANCE", L"USE_ORIGINAL", 0);

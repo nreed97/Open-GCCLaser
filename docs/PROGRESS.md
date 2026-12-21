@@ -391,9 +391,31 @@ Also seen on the laptop: CorelDRAW 12 crashing at startup in `kodakcms.dll` (its
 a threading bug in that 2003 DLL, not the driver. Turning colour management off in CorelDRAW 12 fixes
 it, and also keeps the RGB values that Manual Color Fill and the grey weights rely on.
 
+### Cluster and raster passes (Dec 20, driver 0.3.0.41)
+
+New GL358 captures (Border, Cluster, the vector modes) showed:
+
+- Vector Sorting and Optimization Sorting follow the rules the driver already had.
+- GL358 burns the raster one pen at a time, each pen's byte grid starting at its own left edge; this
+  is its cluster code (IsAddNewCluster 0x40a591) with Cluster off. With Cluster on, a pen's shapes
+  closer than the distance form a block (0x40a3da: boxes grown by half the distance overlap); the
+  head no longer crosses the gaps between blocks.
+- All Raster engraves hairlines as solid one-dot lines, each on its nearest pen.
+- Border changes nothing visible (B/W rows start 4 dots earlier, Stamp is unchanged, the thickness
+  does nothing), so it's left out.
+
+The driver now keeps the page's objects with the pens of their dots, builds GL358's clusters at the
+end of the page and sends one pass per cluster (`MakePasses`, `BuildRows`). All Raster hairlines are
+drawn in a marker colour (R 1, G 0, B pen) so they burn solid on their pen. Cluster is on Advance
+Setting, in the tree, in mercury.ini (`[Job] Cluster`, `ClusterDistance`) and in .MER files
+(`CLUSTER_CHECK`, `CLUSTER_DIST`); devmodes from 0.3.0.36–0.3.0.39 are upgraded. `gditest ... cluster
+page=bed [cluster]` and `fill ... color` come out byte-identical to GL358's cluster-off, cluster-on10
+and fill-color captures. 0.3.0.40 was only installed here (Windows doesn't replace a driver of the
+same version).
+
 ## Still open
 
-- GL358's Enhanced Vector, border, cluster. (Dual head is out of scope: single-head machine.)
+- GL358's Enhanced Vector. (Border is left out; dual head is out of scope: single-head machine.)
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.

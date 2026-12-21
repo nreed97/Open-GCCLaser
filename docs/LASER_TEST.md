@@ -1,12 +1,13 @@
-# Laser test pack (driver 0.3.0.39)
+# Laser test pack (driver 0.3.0.41)
 
-Checks the features added in 0.3.0.36–0.3.0.39 on the real machine. They match GL358's output in
-every capture. **Result (Dec 20, user's machine): every test passed**; see the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
+Checks the features added in 0.3.0.36–0.3.0.41 on the real machine. They match GL358's output in
+every capture. **Result (Dec 20, user's machine): tests 1–4 passed**; tests 5 and 6 (0.3.0.41) are
+new. See the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
 All of them are small and sit near the top-left of the bed.
 
 ## Before you start
 
-- Install driver 0.3.0.39 (earlier versions save the rotary field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
+- Install driver 0.3.0.41 (0.3.0.36–0.3.0.38 save the rotary field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
 - Use scrap material and powers you'd use for a light mark on it. Stay at the machine for every job.
 - Pen Setting: check the pen colours are GL358's defaults: pen 1 black, 2 red, 3 green, 5 blue,
   7 cyan. (A pen at 0 % is switched off in this driver, so it doesn't fire.)
@@ -66,6 +67,24 @@ cylinder); the driver's page follows the diameter you set, so the design is re-c
 - **Look for:** the box and the square in proportion (square, not stretched round the cylinder), the
   box centred in the square, and no move to the park position at the end.
 
+## 5. Cluster (`cluster.pdf`, 0.3.0.41)
+
+Four black 10 mm squares: A, B 5 mm to its right, C 45 mm further right, D 30 mm below A.
+
+- Advance Setting: tick **Cluster**, Distance 10 mm. Print.
+- **Look for:** A and B engraved together first, then C on its own, then D. The head shouldn't sweep
+  across the 45 mm gap between B and C on every line.
+- Optional: print again with Cluster off: A, B and C engrave together, row by row across all three
+  (GL358 does the same).
+
+## 6. All Raster (`laser-allraster.pdf`, 0.3.0.41)
+
+A black 10 mm square and three nested hairline squares: red (pen 2), blue (pen 5), green (pen 3).
+
+- Set the three outlines to Outline = Hairline. Advance Setting: Vector Function **All Raster**. Print.
+- **Look for:** no cuts. The black square engraves first (pen 1), then the red outline, then green,
+  then blue, each a solid engraved line at its own pen's power (the green one too, not dotted).
+
 ## Results (Dec 20, driver 0.3.0.38 / 0.3.0.39)
 
 | Test | Result |
@@ -78,6 +97,8 @@ cylinder); the driver's page follows the diameter you set, so the design is re-c
 | 3d Bottom Up | Pass |
 | 3e Without Home | Pass |
 | 4 Rotary field width | Pass with 0.3.0.39 (0.3.0.36–0.3.0.38 saved the field width as 10 mm) and the glass's real diameter (88.4 mm) |
+| 5 Cluster | not run yet (0.3.0.41) |
+| 6 All Raster | not run yet (0.3.0.41) |
 
 ## What to send back
 

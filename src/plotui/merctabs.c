@@ -678,14 +678,26 @@ static void AdvanceLoad(HWND hDlg, const MSET *s)
                      s->Position == MERC_POS_NOHOME ? IDC_POS_NOHOME : IDC_POS_HOME);
     Check(hDlg, IDC_BOTTOMUP, s->BottomUp);
     CheckRadioButton(hDlg, IDC_VEC_NORMAL, IDC_VEC_OPTIMIZED, IDC_VEC_NORMAL + s->VectorMode);
+    Check(hDlg, IDC_CLUSTER, s->Cluster);
+    SetFixed(hDlg, IDC_CLUSTER_DIST, (s->ClusterDist + 5) / 10, 2);
 }
 
 static BOOL AdvanceChange(HWND hDlg, int id, int code, MSET *s)
 {
-    int i;
+    int i, v;
 
+    if (id == IDC_CLUSTER_DIST) {
+        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_CLUSTER_DIST, 2, &v) || v < 10 || v > 63500)
+            return FALSE;
+        s->ClusterDist = v * 10;
+        return TRUE;
+    }
     if (code != BN_CLICKED)
         return FALSE;
+    if (id == IDC_CLUSTER) {
+        s->Cluster = IsOn(hDlg, IDC_CLUSTER);
+        return TRUE;
+    }
     if (id >= IDC_POS_HOME && id <= IDC_POS_NOHOME) {
         s->Position = IsOn(hDlg, IDC_POS_RELATIVE) ? MERC_POS_RELATIVE :
                       IsOn(hDlg, IDC_POS_CENTER) ? MERC_POS_CENTER :

@@ -136,6 +136,9 @@ int wmain(int argc, wchar_t **argv)
                     else if (!_wcsicmp(argv[k], L"nohome")) s->Position = MERC_POS_NOHOME;
                     else if (!_wcsicmp(argv[k], L"errdif")) { s->Dither = 1; s->Diffusion = 1; }
                     else if (!_wcsicmp(argv[k], L"color")) s->Mode = MERC_MODE_COLOR;
+                    else if (!_wcsicmp(argv[k], L"cluster")) { s->Cluster = 1; s->ClusterDist = 10000; }
+                    else if (!_wcsicmp(argv[k], L"allraster")) s->VectorMode = MERC_VEC_ALLRASTER;
+                    else if (!_wcsicmp(argv[k], L"mirror")) s->Mirror = 1;
                     else fwprintf(stderr, L"unknown setting %s\n", argv[k]);
                     wprintf(L"setting: %s\n", argv[k]);
                 }
@@ -190,6 +193,25 @@ int wmain(int argc, wchar_t **argv)
             FillRect(dc, &r, b);
             DeleteObject(b);
         }
+    } else if (!wcscmp(design, L"cluster")) {
+        /* cluster.pdf as GL358 printed it (cluster-off / cluster-on10 captures, X minus 347): four black
+           10 mm squares; A and B 5 mm apart, C 45 mm right of B, D 30 mm below A */
+        static const RECT Q[4] = {
+            { 2600, 1678, 2796, 1874 }, { 2895, 1678, 3092, 1874 },
+            { 3978, 1678, 4174, 1874 }, { 2600, 2465, 2796, 2662 },
+        };
+        int i;
+        for (i = 0; i < 4; i++)
+            FillRect(dc, &Q[i], (HBRUSH)GetStockObject(BLACK_BRUSH));
+    } else if (!wcscmp(design, L"pens")) {
+        /* All Raster / one pass per pen: a black square (pen 1) and hairlines in pen 2, 3 and 5 colours */
+        Box(dc, RGB(0, 0, 0), 10, 10, 20, 20);
+        Hairline(dc, RGB(255, 0, 0));
+        Rectangle(dc, X(40), Y(10), X(80), Y(40));
+        Hairline(dc, RGB(0, 255, 0));
+        Rectangle(dc, X(50), Y(20), X(60), Y(30));
+        Hairline(dc, RGB(0, 0, 255));
+        Rectangle(dc, X(45), Y(15), X(75), Y(35));
     } else if (!wcscmp(design, L"hair")) {
         Hairline(dc, RGB(255, 0, 0));
         Rectangle(dc, X(10), Y(10), X(40), Y(25));

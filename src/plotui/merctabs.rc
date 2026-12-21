@@ -73,8 +73,12 @@ BEGIN
     AUTORADIOBUTTON "All Raster", IDC_VEC_ALLRASTER, 170, 35, 126, 10
     AUTORADIOBUTTON "Vector Sorting", IDC_VEC_VECTOR, 170, 49, 126, 10
     AUTORADIOBUTTON "Optimization Sorting", IDC_VEC_OPTIMIZED, 170, 63, 126, 10
-    LTEXT           "Home: from the machine's home corner, parking at the end. Without Home: the same, without the park move.\nRelative: from where the head is now. Center: the head marks the job's centre.\nBottom Up engraves the bottom row first.", -1, 7, 104, 296, 50
-    LTEXT           "Normal cuts hairlines pen by pen. All Raster engraves hairlines instead of cutting them. Vector Sorting cuts shapes inside others first. Optimization Sorting cuts the nearest shape next.", -1, 7, 158, 296, 34
+    GROUPBOX        "Cluster", -1, 163, 84, 140, 30
+    AUTOCHECKBOX    "Distance :", IDC_CLUSTER, 170, 97, 50, 10, WS_GROUP | WS_TABSTOP
+    EDITTEXT        IDC_CLUSTER_DIST, 222, 95, 44, 14, ES_AUTOHSCROLL
+    LTEXT           "mm", -1, 270, 98, 20, 8
+    LTEXT           "Home: from the machine's home corner, parking at the end. Without Home: the same, without the park move. Relative: from where the head is now. Center: the head marks the job's centre. Bottom Up engraves the bottom row first.", -1, 7, 120, 296, 34
+    LTEXT           "Normal cuts hairlines pen by pen. All Raster engraves them. Vector Sorting cuts shapes inside others first; Optimization Sorting the nearest next. Cluster engraves a pen's shapes closer than the distance as one block, so the head skips the gaps between blocks.", -1, 7, 158, 296, 36
 END
 
 IDD_MERC_RASTER DIALOGEX 0, 0, 310, 200

@@ -43,6 +43,7 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     s->MachOff = 1000;
     s->Rotary = 0; s->RotaryDia = 50000; s->RotaryOff = 0; s->RotaryPage = 1;
     s->BottomUp = 0; s->Invert = 0; s->Enhance = 0; s->RotaryWidth = 440000;
+    s->Cluster = 0; s->ClusterDist = 10000;
     s->Pitch = 300;
     s->VectorMode = MERC_VEC_NORMAL;
     for (i = 0; i < 16; i++)
@@ -115,6 +116,8 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     s->BottomUp  = GetPrivateProfileIntW(L"Job", L"BottomUp", s->BottomUp, ini);
     s->Invert    = GetPrivateProfileIntW(L"Job", L"Invert", s->Invert, ini);
     s->Enhance   = GetPrivateProfileIntW(L"Job", L"Enhance", s->Enhance, ini);
+    s->Cluster   = GetPrivateProfileIntW(L"Job", L"Cluster", s->Cluster, ini);
+    s->ClusterDist = GetPrivateProfileIntW(L"Job", L"ClusterDistance", s->ClusterDist, ini);
     s->RotaryOff = GetPrivateProfileIntW(L"Rotary", L"Offset", s->RotaryOff, ini);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         StringCchPrintfW(sec, 16, L"Pen%d", i + 1);
@@ -162,6 +165,8 @@ void MercClampSettings(MSET *s)
     s->BottomUp  = !!s->BottomUp;
     s->Invert    = !!s->Invert;
     s->Enhance   = !!s->Enhance;
+    s->Cluster   = !!s->Cluster;
+    s->ClusterDist = Clamp(s->ClusterDist, 100, 635000);
     for (i = 0; i < MERC_PEN_COUNT; i++) {
         s->Pen[i].Speed  = Clamp(s->Pen[i].Speed, 1, 1000);
         s->Pen[i].Power  = Clamp(s->Pen[i].Power, 0, 100);
@@ -175,11 +180,15 @@ BOOL MercUpgradeSettings(MSET *s, DWORD size)
 {
     if (size == sizeof(MSET))
         return TRUE;
-    if (size != MSET_V1_SIZE)
+    if (size != MSET_V1_SIZE && size != MSET_V2_SIZE)
         return FALSE;
-    s->BottomUp = 0;
-    s->Invert = 0;
-    s->Enhance = 0;
-    s->RotaryWidth = 440000;
+    if (size == MSET_V1_SIZE) {
+        s->BottomUp = 0;
+        s->Invert = 0;
+        s->Enhance = 0;
+        s->RotaryWidth = 440000;
+    }
+    s->Cluster = 0;
+    s->ClusterDist = 10000;
     return TRUE;
 }

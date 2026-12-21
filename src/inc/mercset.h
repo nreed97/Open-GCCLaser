@@ -64,9 +64,13 @@ typedef struct _MSET {
     int     Invert;         /* GL358 Invert: grey levels inverted inside the raster's box */
     int     Enhance;        /* GL358 Enhance (dithering) */
     int     RotaryWidth;    /* rotary field width (GL358 FIELD_X), 0.001 mm, default 440 mm */
+    /* 0.3.0.40 */
+    int     Cluster;        /* GL358 Cluster: a pen's raster objects closer than ClusterDist burn as one block */
+    int     ClusterDist;    /* 0.001 mm (GL358 [CLUSTER] DIST_DEF = 10000) */
 } MSET;
 
 #define MSET_V1_SIZE        ((DWORD)(size_t)&((MSET *)0)->BottomUp)   /* MSET up to 0.3.0.35 */
+#define MSET_V2_SIZE        ((DWORD)(size_t)&((MSET *)0)->Cluster)    /* 0.3.0.36 - 0.3.0.39 */
 
 #define MERCDM_MAGIC        0x4352454DUL    /* 'MERC' */
 

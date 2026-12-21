@@ -138,6 +138,7 @@ typedef struct _PLOTDEVMODE {
 #define PLOTDM_PRIV_VER             0x0002000     // 2: + merc
 #define PLOTDM_PRIV_SIZE            (sizeof(PLOTDEVMODE) - sizeof(DEVMODE))
 #define PLOTDM_PRIV_SIZE_V1         (PLOTDM_PRIV_SIZE - (sizeof(MSET) - MSET_V1_SIZE))   // up to 0.3.0.35
+#define PLOTDM_PRIV_SIZE_V2         (PLOTDM_PRIV_SIZE - (sizeof(MSET) - MSET_V2_SIZE))   // 0.3.0.36 - 0.3.0.39
 
 
 #endif  // _PLOTPLOTDM_

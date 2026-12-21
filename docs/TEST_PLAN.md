@@ -233,6 +233,11 @@ Each needs only a GL358 print, with the one setting changed.
     - **Border:** B/W: the same dots, every row starting 4 dots earlier (as in the Color Fill print).
       Stamp: byte-identical to Border off. The thickness (10 or 20 mm) changes nothing in any print,
       so Border has no visible effect on this machine; not worth building beyond, maybe, the shift.
+    - **Built in 0.3.0.41:** Cluster and one pass per pen. `gditest ... cluster page=bed` (Cluster off),
+      `... cluster page=bed cluster` (10 mm) and `... fill page=bed color` are byte-identical to
+      cluster-off, cluster-on10 and fill-color (after the job name). All Raster hairlines burn solid on
+      their pen (`gditest ... pens page=bed allraster`: pens 1, 2, 3, 5 in turn, as vec-allraster).
+      Laser checks: docs/LASER_TEST.md tests 5 and 6.
   - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
     docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
