@@ -1368,7 +1368,8 @@ Revision History:
 
     if (((PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE) ||
          (PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE_V1) ||
-         (PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE_V2)) &&
+         (PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE_V2) ||
+         (PlotDMIn.dm.dmDriverExtra == PLOTDM_PRIV_SIZE_V3)) &&
         (PlotDMIn.PrivID == PLOTDM_PRIV_ID)             &&
         (PlotDMIn.PrivVer == PLOTDM_PRIV_VER)) {
 

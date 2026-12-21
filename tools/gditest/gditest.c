@@ -139,6 +139,8 @@ int wmain(int argc, wchar_t **argv)
                     else if (!_wcsicmp(argv[k], L"cluster")) { s->Cluster = 1; s->ClusterDist = 10000; }
                     else if (!_wcsicmp(argv[k], L"allraster")) s->VectorMode = MERC_VEC_ALLRASTER;
                     else if (!_wcsicmp(argv[k], L"mirror")) s->Mirror = 1;
+                    else if (!_wcsnicmp(argv[k], L"sx=", 3)) s->ScaleX = _wtoi(argv[k] + 3);
+                    else if (!_wcsnicmp(argv[k], L"sy=", 3)) s->ScaleY = _wtoi(argv[k] + 3);
                     else fwprintf(stderr, L"unknown setting %s\n", argv[k]);
                     wprintf(L"setting: %s\n", argv[k]);
                 }

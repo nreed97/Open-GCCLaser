@@ -1237,6 +1237,7 @@ Revision History:
 {
     PDRVHTINFO  pDrvHTInfo;
     LONG        Scale;
+    LONG        ResX, ResY;                 // Open-GCCLaser: GL358 Scaling (MercScaledRes)
 
 
     //
@@ -1268,17 +1269,18 @@ Revision History:
     // the 157.08 mm rotary page where GL358 has 3092, which moved CorelDRAW's rotary design).
     //
 
+    MercScaledRes(pPDev, &ResX, &ResY);
     pPDev->HorzRes       =
-    pGDIInfo->ulHorzRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cx * _CURR_DPI) / 25400);
+    pGDIInfo->ulHorzRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cx * ResX) / 25400);
     pPDev->VertRes       =
-    pGDIInfo->ulVertRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cy * _CURR_DPI) / 25400);
+    pGDIInfo->ulVertRes  = (ULONG)(((LONGLONG)pPDev->PlotForm.LogExt.cy * ResY) / 25400);
 
     PLOTDBG(DBG_GDICAPS, ("GDICAPS: H/V Size=%d x %d, H/V Res=%ld x %ld",
                             pGDIInfo->ulHorzSize, pGDIInfo->ulVertSize,
                             pGDIInfo->ulHorzRes, pGDIInfo->ulVertRes));
 
-    pGDIInfo->szlPhysSize.cx  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cx * _CURR_DPI + 12700) / 25400);
-    pGDIInfo->szlPhysSize.cy  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cy * _CURR_DPI + 12700) / 25400);
+    pGDIInfo->szlPhysSize.cx  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cx * ResX + 12700) / 25400);
+    pGDIInfo->szlPhysSize.cy  = (LONG)(((LONGLONG)pPDev->PlotForm.LogSize.cy * ResY + 12700) / 25400);
                                 // rounded from the exact size (GL358: 9016 for the bed); MSPLOT's
                                 // SPLTOENGUNITS truncates to 0.1 mm first (3091 for the rotary page)
     pGDIInfo->ptlPhysOffset.x = SPLTOENGUNITS(pPDev,pPDev->PlotForm.PhyOrg.x);
@@ -1292,14 +1294,14 @@ Revision History:
     // Assume the device has a 1:1 aspect ratio
     //
 
-    pGDIInfo->ulLogPixelsX =
-    pGDIInfo->ulLogPixelsY = (pPDev->lCurResolution * Scale / 100);
+    pGDIInfo->ulLogPixelsX = (ResX * Scale / 100);
+    pGDIInfo->ulLogPixelsY = (ResY * Scale / 100);
 
     PLOTDBG(DBG_GDICAPS, ("GDICAPS: LogPixelsX/Y = %d x %d",
                 pGDIInfo->ulLogPixelsX, pGDIInfo->ulLogPixelsY));
 
-    pGDIInfo->ulAspectX    =
-    pGDIInfo->ulAspectY    = pPDev->lCurResolution;
+    pGDIInfo->ulAspectX    = ResY;          // a dot's width : height = 1/ResX : 1/ResY
+    pGDIInfo->ulAspectY    = ResX;
     pGDIInfo->ulAspectXY   = hypot(pGDIInfo->ulAspectX, pGDIInfo->ulAspectY);
 
 

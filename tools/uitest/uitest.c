@@ -320,6 +320,8 @@ static DWORD WINAPI Driver(LPVOID unused)
             Click(pg, 3305);
         }
         SetDlgItemTextW(pg, 3306, L"15.50");
+        SetDlgItemTextW(pg, 3307, L"10");                       /* Scaling X +10, Y -10 */
+        SetDlgItemTextW(pg, 3308, L"-10");
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
         pg = Page(sheet, 5);                                    /* Paper / Rotary: field width over */
@@ -336,6 +338,7 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Pen 3", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Field width", &n);
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Cluster", &n);
+            n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Scaling", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
         pg = Page(sheet, 1);                                    /* back to Pen: still there? */
@@ -356,6 +359,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         pg = Page(sheet, 2);
         Expect(L"Cluster", IsDlgButtonChecked(pg, 3305) == BST_CHECKED ? L"on" : L"off", L"on");
         GetDlgItemTextW(pg, 3306, buf, 64); Expect(L"cluster distance", buf, L"15.50");
+        GetDlgItemTextW(pg, 3307, buf, 64); Expect(L"scaling X", buf, L"10");
+        GetDlgItemTextW(pg, 3308, buf, 64); Expect(L"scaling Y", buf, L"-10");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
         pg = Page(sheet, 5);
@@ -513,8 +518,8 @@ done:
                 s->Pen[0].Ramp, s->Pen[1].Ramp, s->Pen[2].Ramp);
         wprintf(L"devmode: Pen3 colour R%u G%u B%u, field width %d\n", s->Pen[2].R, s->Pen[2].G, s->Pen[2].B,
                 s->RotaryWidth);
-        wprintf(L"devmode: Cluster %d distance %d\n", s->Cluster, s->ClusterDist);
-        if (s->RotaryWidth != 142880 || !s->Cluster || s->ClusterDist != 15500)
+        wprintf(L"devmode: Cluster %d distance %d, scaling %d %d\n", s->Cluster, s->ClusterDist, s->ScaleX, s->ScaleY);
+        if (s->RotaryWidth != 142880 || !s->Cluster || s->ClusterDist != 15500 || s->ScaleX != 10 || s->ScaleY != -10)
             Failures++;
         if (s->Pen[2].R != 10 || s->Pen[2].G != 20 || s->Pen[2].B != 30)
             Failures++;

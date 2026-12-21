@@ -130,8 +130,16 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
         s->Position = v;                            /* same values; MercClampSettings checks it */
     if (Get(&r, L"ADVANCE", L"BOTTOM_UP", &v)) s->BottomUp = v != 0;
     if (Get(&r, L"ADVANCE", L"VECTOR_FUNCTION", &v)) s->VectorMode = v;
-    Unsupported(&r, L"ADVANCE", L"SCALING_X", L"X scaling isn't supported");
-    Unsupported(&r, L"ADVANCE", L"SCALING_Y", L"Y scaling isn't supported");
+    if (Get(&r, L"ADVANCE", L"SCALING_X", &v)) {
+        if (v < -MERC_SCALE_MAX || v > MERC_SCALE_MAX)
+            Note(&r, L"X scaling %d/1000 is outside %d..%d here (SCALING_X)", v, -MERC_SCALE_MAX, MERC_SCALE_MAX);
+        s->ScaleX = Clamp(v, -MERC_SCALE_MAX, MERC_SCALE_MAX);
+    }
+    if (Get(&r, L"ADVANCE", L"SCALING_Y", &v)) {
+        if (v < -MERC_SCALE_MAX || v > MERC_SCALE_MAX)
+            Note(&r, L"Y scaling %d/1000 is outside %d..%d here (SCALING_Y)", v, -MERC_SCALE_MAX, MERC_SCALE_MAX);
+        s->ScaleY = Clamp(v, -MERC_SCALE_MAX, MERC_SCALE_MAX);
+    }
     Unsupported(&r, L"ADVANCE", L"BORDER_CHECK", L"Border isn't supported");
     if (Get(&r, L"ADVANCE", L"CLUSTER_CHECK", &v)) s->Cluster = v != 0;
     if (Get(&r, L"ADVANCE", L"CLUSTER_DIST", &v)) s->ClusterDist = v;
@@ -232,8 +240,8 @@ BOOL MercFileWrite(PCWSTR path, const MSET *s, int fieldX, int fieldY)   /* fiel
         Put(path, L"PEN", k, 0);
     }
 
-    Put(path, L"ADVANCE", L"SCALING_X", 0);
-    Put(path, L"ADVANCE", L"SCALING_Y", 0);
+    Put(path, L"ADVANCE", L"SCALING_X", s->ScaleX);
+    Put(path, L"ADVANCE", L"SCALING_Y", s->ScaleY);
     Put(path, L"ADVANCE", L"BORDER_CHECK", 0);
     Put(path, L"ADVANCE", L"BORDER_THICK", 10000);
     Put(path, L"ADVANCE", L"POSITION", s->Position);

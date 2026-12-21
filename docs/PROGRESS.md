@@ -413,10 +413,21 @@ page=bed [cluster]` and `fill ... color` come out byte-identical to GL358's clus
 and fill-color captures. 0.3.0.40 was only installed here (Windows doesn't replace a driver of the
 same version).
 
+### Scaling (Dec 20, driver 0.3.0.42)
+
+GL358's Scaling sliders don't change the job: ValidatePlotInfo (0x40c5f7) reports the resolution
+((1000 + n) × DPI + 500) / 1000 to Windows, so the program draws the design n/1000 bigger, and the
+job still says 500 DPI. The Home X offset is worked out at that resolution too. The user's +10 / −10
+capture fits exactly (row start 1900, top row 2700, 1590 × 312 dots against 1574 × 315). The driver
+now does the same (`MercScaledRes` in FillDeviceCaps: page size, LogPixels, aspect), with ScaleX /
+ScaleY on Advance Setting, in the tree, mercury.ini (`[Job] ScaleX`, `ScaleY`) and .MER files
+(`SCALING_X`, `SCALING_Y`). `gditest ... box page=bed sx=10 sy=-10` reports 505 x 495 dpi and a 20 x 10
+mm box as 397 x 195 dots. GL358 also moves its park point oddly under Scaling; ours stays put.
+
 ## Still open
 
-- GL358's Scaling X / Y (Advance Setting): rule found (TEST_PLAN, scaling captures), not built yet. (Border is left out; Enhanced Vector and SmartCenter are
-  hidden on the Mercury; dual head is out of scope: single-head machine.)
+- Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto
+  Focus are hidden on the Mercury; dual head is out of scope: single-head machine.)
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.

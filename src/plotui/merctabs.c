@@ -680,12 +680,24 @@ static void AdvanceLoad(HWND hDlg, const MSET *s)
     CheckRadioButton(hDlg, IDC_VEC_NORMAL, IDC_VEC_OPTIMIZED, IDC_VEC_NORMAL + s->VectorMode);
     Check(hDlg, IDC_CLUSTER, s->Cluster);
     SetFixed(hDlg, IDC_CLUSTER_DIST, (s->ClusterDist + 5) / 10, 2);
+    SetDlgItemInt(hDlg, IDC_SCALE_X, (UINT)s->ScaleX, TRUE);
+    SetDlgItemInt(hDlg, IDC_SCALE_Y, (UINT)s->ScaleY, TRUE);
 }
 
 static BOOL AdvanceChange(HWND hDlg, int id, int code, MSET *s)
 {
     int i, v;
 
+    if (id == IDC_SCALE_X || id == IDC_SCALE_Y) {
+        BOOL ok;
+        if (code != EN_CHANGE)
+            return FALSE;
+        v = GetInt(hDlg, id, &ok);
+        if (!ok || v < -MERC_SCALE_MAX || v > MERC_SCALE_MAX)
+            return FALSE;
+        if (id == IDC_SCALE_X) s->ScaleX = v; else s->ScaleY = v;
+        return TRUE;
+    }
     if (id == IDC_CLUSTER_DIST) {
         if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_CLUSTER_DIST, 2, &v) || v < 10 || v > 63500)
             return FALSE;

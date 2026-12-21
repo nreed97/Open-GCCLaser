@@ -1,13 +1,13 @@
-# Laser test pack (driver 0.3.0.41)
+# Laser test pack (driver 0.3.0.42)
 
-Checks the features added in 0.3.0.36–0.3.0.41 on the real machine. They match GL358's output in
+Checks the features added in 0.3.0.36–0.3.0.42 on the real machine. They match GL358's output in
 every capture. **Result (Dec 20, user's machine): tests 1–4 passed**; tests 5 and 6 (0.3.0.41) are
-new. See the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
+new, and test 7 (0.3.0.42). See the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
 All of them are small and sit near the top-left of the bed.
 
 ## Before you start
 
-- Install driver 0.3.0.41 (0.3.0.36–0.3.0.38 save the rotary field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
+- Install driver 0.3.0.42 (0.3.0.36–0.3.0.38 save the rotary field width as 10 mm) and print to the **Open-GCCLaser** printer (not GCC's own "Mercury" one).
 - Use scrap material and powers you'd use for a light mark on it. Stay at the machine for every job.
 - Pen Setting: check the pen colours are GL358's defaults: pen 1 black, 2 red, 3 green, 5 blue,
   7 cyan. (A pen at 0 % is switched off in this driver, so it doesn't fire.)
@@ -85,6 +85,12 @@ A black 10 mm square and three nested hairline squares: red (pen 2), blue (pen 5
 - **Look for:** no cuts. The black square engraves first (pen 1), then the red outline, then green,
   then blue, each a solid engraved line at its own pen's power (the green one too, not dotted).
 
+## 7. Scaling (`laser-cuts.pdf`, 0.3.0.42)
+
+- Use test 1's six red hairline shapes. Advance Setting: Scaling X **+50**, Y **0** (5 % wider). Print.
+- **Look for:** each 15 mm square measures about 15.75 mm across and still 15 mm top to bottom; the
+  row of shapes is about 5 % longer than in test 1. Set Scaling back to 0 afterwards.
+
 ## Results (Dec 20, driver 0.3.0.38 / 0.3.0.39)
 
 | Test | Result |
@@ -99,6 +105,7 @@ A black 10 mm square and three nested hairline squares: red (pen 2), blue (pen 5
 | 4 Rotary field width | Pass with 0.3.0.39 (0.3.0.36–0.3.0.38 saved the field width as 10 mm) and the glass's real diameter (88.4 mm) |
 | 5 Cluster | not run yet (0.3.0.41) |
 | 6 All Raster | not run yet (0.3.0.41) |
+| 7 Scaling | not run yet (0.3.0.42) |
 
 ## What to send back
 

@@ -52,6 +52,8 @@
 #define IDC_BOTTOMUP        3304
 #define IDC_CLUSTER         3305
 #define IDC_CLUSTER_DIST    3306
+#define IDC_SCALE_X         3307
+#define IDC_SCALE_Y         3308
 #define IDC_VEC_NORMAL      3310    /* + MERC_VEC_* */
 #define IDC_VEC_ALLRASTER   3311
 #define IDC_VEC_VECTOR      3312

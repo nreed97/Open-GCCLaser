@@ -33,7 +33,7 @@ enum {
     ID_HALFTONE, ID_MATRIX, ID_PATTERN, ID_DIFFUSION, ID_CONTRAST, ID_THRESHOLD,
     ID_PITCH,
     ID_ROTARY, ID_ROTDIA, ID_ROTOFF, ID_ROTPAGE,
-    ID_INVERT, ID_BOTTOMUP, ID_ENHANCE, ID_ROTWIDTH, ID_CLUSTER, ID_CLUSTDIST,
+    ID_INVERT, ID_BOTTOMUP, ID_ENHANCE, ID_ROTWIDTH, ID_CLUSTER, ID_CLUSTDIST, ID_SCALEX, ID_SCALEY,
     ID_LENMAX, ID_MACHOFF,
     ID_SHOULDER = 100,                      /* + 0..15 */
     ID_PEN      = 200                       /* + pen * PF_COUNT + PF_* */
@@ -99,6 +99,8 @@ static const MSPEC Spec[] = {
     { 2, K_LIST, 0, ID_VECTOR,    L"Vector function",             Vectors,    0, 0,     NULL },
     { 2, K_LIST, 0, ID_CLUSTER,   L"Cluster",                     NoYes,      0, 0,     NULL },
     { 2, K_UD,   0, ID_CLUSTDIST, L"Cluster distance",            NULL,       1, 6350,  L"x 0.1 mm" },
+    { 2, K_UD,   0, ID_SCALEX,    L"Scaling X",                   NULL,    -100, 100,   L"/ 1000" },
+    { 2, K_UD,   0, ID_SCALEY,    L"Scaling Y",                   NULL,    -100, 100,   L"/ 1000" },
     { 1, K_HDR,  0, ID_NONE,      L"Raster (Black & White)",      NULL,       0, 0,     NULL },
     { 2, K_LIST, 0, ID_HALFTONE,  L"Halftone",                    Halftones,  0, 0,     NULL },
     { 2, K_UD,   0, ID_MATRIX,    L"Dithering matrix",            NULL,       2, 8,     L"x n" },
@@ -124,7 +126,7 @@ static const MSPEC Spec[] = {
 };
 
 #define SPEC_COUNT      (sizeof(Spec) / sizeof(Spec[0]))
-#define IDX_AFTER_PITCH 24                  /* shoulder header goes before Spec[24] ("Rotary fixture") */
+#define IDX_AFTER_PITCH 26                  /* shoulder header goes before Spec[26] ("Rotary fixture") */
 #define ITEM_COUNT      (SPEC_COUNT + 1 + 16 + MERC_PEN_COUNT * (1 + PF_COUNT))
 
 static const MSPEC ShoulderHdr = { 2, K_HDR, 1, ID_NONE, L"Shoulder level curve", NULL, 0, 0, NULL };
@@ -198,6 +200,8 @@ static LONG GetVal(const MSET *s, int id)
     case ID_ENHANCE:   return s->Enhance;
     case ID_CLUSTER:   return s->Cluster;
     case ID_CLUSTDIST: return (s->ClusterDist + 50) / 100;
+    case ID_SCALEX:    return s->ScaleX;
+    case ID_SCALEY:    return s->ScaleY;
     case ID_LENMAX:    return s->LenMax;
     case ID_MACHOFF:   return s->MachOff;
     }
@@ -249,6 +253,8 @@ static void SetVal(MSET *s, int id, LONG v, LONG halftone)
     case ID_ENHANCE:   s->Enhance = v; break;
     case ID_CLUSTER:   s->Cluster = v; break;
     case ID_CLUSTDIST: s->ClusterDist = v * 100; break;
+    case ID_SCALEX:    s->ScaleX = v; break;
+    case ID_SCALEY:    s->ScaleY = v; break;
     case ID_LENMAX:    s->LenMax = v; break;
     case ID_MACHOFF:   s->MachOff = v; break;
     }

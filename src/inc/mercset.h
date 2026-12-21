@@ -67,10 +67,18 @@ typedef struct _MSET {
     /* 0.3.0.40 */
     int     Cluster;        /* GL358 Cluster: a pen's raster objects closer than ClusterDist burn as one block */
     int     ClusterDist;    /* 0.001 mm (GL358 [CLUSTER] DIST_DEF = 10000) */
+    /* 0.3.0.42 */
+    int     ScaleX, ScaleY; /* GL358 Scaling: the job n/1000 bigger in X / Y (-100..100); see MercScaledDpi */
 } MSET;
 
 #define MSET_V1_SIZE        ((DWORD)(size_t)&((MSET *)0)->BottomUp)   /* MSET up to 0.3.0.35 */
 #define MSET_V2_SIZE        ((DWORD)(size_t)&((MSET *)0)->Cluster)    /* 0.3.0.36 - 0.3.0.39 */
+#define MSET_V3_SIZE        ((DWORD)(size_t)&((MSET *)0)->ScaleX)     /* 0.3.0.40 - 0.3.0.41 */
+#define MERC_SCALE_MAX      100
+
+/* GL358 Scaling (ValidatePlotInfo 0x40c5f7): the resolution reported to Windows, so programs draw the
+   design n/1000 bigger; the job itself still says dpi. */
+#define MercScaledDpi(dpi, n)   ((((1000 + (n)) * (dpi)) + 500) / 1000)
 
 #define MERCDM_MAGIC        0x4352454DUL    /* 'MERC' */
 

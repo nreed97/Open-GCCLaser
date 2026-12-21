@@ -245,6 +245,8 @@ Each needs only a GL358 print, with the one setting changed.
     square's box at 1394 dots -> 1408 + 496 = 1904, minus Border's 4 = 1900 = GL358's row start; top
     row 2728 -> 2700; size 1574 x 315 -> 1590 x 312. The page in dots, the Cluster margin (0x40ca2b) and
     the park move use ScalRes as well.
+    - **Built in 0.3.0.42** (park move left unscaled). `gditest ... box page=bed sx=10 sy=-10`: 505 x 495
+      dpi, page 12625 x 8925, the box 397 x 195 dots; Scaling 0 unchanged (cluster / fill still match).
   - **Burned on the laser (Dec 20):** all of these plus the rotary field width passed
     docs/LASER_TEST.md on the user's machine (0.3.0.38 / 0.3.0.39).
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is

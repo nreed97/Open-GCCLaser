@@ -303,6 +303,20 @@ void MercDestroy(PPDEV pPDev)
     pPDev->pMerc = NULL;
 }
 
+/* GL358 Scaling (ValidatePlotInfo 0x40c5f7): Windows is told ScalRes = ((1000 + n) x dpi + 500) / 1000
+   in each direction, so programs draw the design n/1000 bigger, while the job still says dpi
+   ("scaling +10-10" capture: 505 x 495 at 500 DPI). Without Mercury settings: the plain resolution. */
+void MercScaledRes(PPDEV pPDev, LONG *prx, LONG *pry)
+{
+    PMERCPDEV pm = MERC(pPDev);
+
+    *prx = *pry = pPDev->lCurResolution;
+    if (pm) {
+        *prx = MercScaledDpi(pPDev->lCurResolution, pm->S.ScaleX);
+        *pry = MercScaledDpi(pPDev->lCurResolution, pm->S.ScaleY);
+    }
+}
+
 LONG MercDpi(PPDEV pPDev)
 {
     return MERC(pPDev) ? MERC(pPDev)->S.Dpi : 0;
@@ -1230,10 +1244,10 @@ typedef struct _OROW {
     BYTE   *D;
 } OROW;
 
-/* Two boxes are near when, each grown by m dots, they overlap (GL358 0x40a3da). */
-static BOOL Near(const MPASS *a, const MOBJ *o, LONG m)
+/* Two boxes are near when, each grown by mx, my dots, they overlap (GL358 0x40a3da). */
+static BOOL Near(const MPASS *a, const MOBJ *o, LONG mx, LONG my)
 {
-    return a->l - m < o->r + m && o->l - m < a->r + m && a->t - m < o->b + m && o->t - m < a->b + m;
+    return a->l - mx < o->r + mx && o->l - mx < a->r + mx && a->t - my < o->b + my && o->t - my < a->b + my;
 }
 
 /* GL358's clusters (IsAddNewCluster, 0x40a591): each object with dots for a pen joins the first cluster
@@ -1245,7 +1259,9 @@ static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp)
 {
     MPASS *c = NULL, *ps = NULL;
     ULONG nc = 0, cc = 0, np = 0, k, q, d;
-    LONG m = pm->S.Cluster ? (LONG)((LONGLONG)(pm->S.ClusterDist / 2) * pm->S.Dpi / 25400) : 0x10000000;
+    /* the margin in dots at the resolution the page was drawn at (0x40ca2b / 0x40ca59: ScalRes) */
+    LONG m = pm->S.Cluster ? (LONG)((LONGLONG)(pm->S.ClusterDist / 2) * MercScaledDpi(pm->S.Dpi, pm->S.ScaleX) / 25400) : 0x10000000;
+    LONG my = pm->S.Cluster ? (LONG)((LONGLONG)(pm->S.ClusterDist / 2) * MercScaledDpi(pm->S.Dpi, pm->S.ScaleY) / 25400) : 0x10000000;
     int pen;
 
     *pnp = 0;
@@ -1263,7 +1279,7 @@ static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp)
         for (pen = 0; pen < MERC_PEN_COUNT; pen++) {
             if (!(o->Pens & (1u << pen)))
                 continue;
-            for (q = 0; q < nc && !(c[q].Pen == pen + 1 && Near(&c[q], o, m)); q++)
+            for (q = 0; q < nc && !(c[q].Pen == pen + 1 && Near(&c[q], o, m, my)); q++)
                 ;
             if (q == nc) {
                 if (!Grow((void **)&c, &cc, nc + 1, sizeof(MPASS)))
@@ -1283,7 +1299,7 @@ static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp)
                 if (d == q || c[d].Pen != pen + 1)
                     continue;
                 ob.l = c[d].l; ob.t = c[d].t; ob.r = c[d].r; ob.b = c[d].b;
-                if (!Near(&c[q], &ob, m))
+                if (!Near(&c[q], &ob, m, my))
                     continue;
                 if (ob.l < c[q].l) c[q].l = ob.l;
                 if (ob.t < c[q].t) c[q].t = ob.t;
@@ -1543,9 +1559,11 @@ static void EncodePage(PPDEV pPDev)
     /* Home: GL358 adds LEN_MAX mm + OFFSET um to every X (0x40cb31 / 0x40cb8d, used at 0x4110ea),
        each converted to dots and truncated: 472 + 19 = 491 at 500 DPI (position.pdf). With the
        rotary fixture, its Offset replaces OFFSET but LEN_MAX stays (CorelDRAW 3g: 472). */
-    if (j.Home)
-        dx = (LONG)((LONGLONG)pm->S.LenMax * pm->S.Dpi * 10 / 254) +
-             (LONG)((LONGLONG)(pm->S.Rotary ? pm->S.RotaryOff : pm->S.MachOff) * pm->S.Dpi / 25400);
+    if (j.Home) {                                       /* at the Scaling resolution, as GL358 (scaling capture) */
+        LONG rx = MercScaledDpi(pm->S.Dpi, pm->S.ScaleX);
+        dx = (LONG)((LONGLONG)pm->S.LenMax * rx * 10 / 254) +
+             (LONG)((LONGLONG)(pm->S.Rotary ? pm->S.RotaryOff : pm->S.MachOff) * rx / 25400);
+    }
 
     if (pm->S.Position == MERC_POS_CENTER) {
         minx = miny = 0x7fffffff;

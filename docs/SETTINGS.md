@@ -33,7 +33,7 @@ saved by GL358 load here and files saved here load in GL358.
 
 - **Save** writes the current settings to a `.MER` file. **Load** reads one: the file's settings go
   into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (scaling,
-  border, …) are listed in a message and left out; everything else is
+  border) are listed in a message and left out; everything else is
   applied.
 - **History Files** lists the last ten files saved or loaded; double-click one to load it.
   **Delete** takes the selected file off the list (the file stays, as in GL358).
@@ -48,7 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (scaling, border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
+setting behind them (border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
@@ -103,6 +103,7 @@ against GL358:
 | `VectorMode` | `NORMAL`, `ALLRASTER`, `VECTOR`, `OPTIMIZED` | Advance Setting → Vector Function: Normal / All Raster / Vector Sorting / Optimization Sorting | code (NORMAL: capture) | How hairlines are handled; see [Vector modes](#vector-modes). |
 | `Cluster` | `0`, 1 | Advance Setting → Cluster | capture (10 mm) | B/W (without error diffusion or Invert) and Manual Color Fill: a pen's raster shapes closer together than `ClusterDistance` burn as one block, and blocks one after another, so the head doesn't sweep across the gaps. Off: one block per pen. See [Raster passes](#raster-passes). |
 | `ClusterDistance` | `10000` (0.001 mm), 100..635000 | Advance Setting → Cluster → Distance (mm; the tree: 0.1 mm) | capture (10 mm) | GL358 `[CLUSTER] DIST_DEF`. |
+| `ScaleX`, `ScaleY` | `0`, −100..100 (/ 1000) | Advance Setting → Scaling X / Y | capture (+10 / −10) | Makes the job n/1000 bigger (+) or smaller (−) in X / Y. As GL358 (0x40c5f7): Windows is told the resolution ((1000 + n) × DPI + 500) / 1000, so the program draws the design that much bigger; the job still says DPI, and the Home offset and Cluster margin use the scaled resolution. GL358's slider range isn't known; .MER values outside ±100 are clamped with a note. The park move isn't scaled (GL358's is, oddly). |
 | `Halftone` | `DITHER`, `ERRDIF`, `THRESHOLD` | Raster Setting → Halftone: Dithering / Error Diffusion | DITHER 8×8 Dot: print. ERRDIF: code. THRESHOLD: ours | How grey becomes on/off dots in B/W mode. THRESHOLD is a plain cut-off for testing (`Threshold` below). |
 | `Matrix` | `8`, 2..7 | Raster Setting → Dithering Matrix | 8: print. Others: code | Ordered-dither cell size, n × n (n² + 1 grey levels). |
 | `Pattern` | `DOT`, `BAYER`, `CORNER` | Raster Setting → Pattern Type | DOT: print. Others: code | Ordered-dither screen shape. Dot grows from the cell centre, Bayer spreads the dots out, Corner grows from a corner. |
@@ -115,8 +116,7 @@ against GL358:
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |
 | `HomeParkX`, `HomeParkY` | `65994`, `5` (0.01 mm) | none (fixed in GL358) | capture (500 DPI) | Home jobs: where the head parks at the end (bed's right edge + 25 mm). |
 
-Advance Setting → Scaling X / Y has no setting yet. Border is left out (GL358's captures show no
-visible effect on the Mercury). Enhanced Vector and SmartCenter are hidden on the Mercury in GL358
+Border is left out (GL358's captures show no visible effect on the Mercury). Enhanced Vector and SmartCenter are hidden on the Mercury in GL358
 (GL358_MER.ini), and dual head is out of scope.
 
 ### Raster passes
