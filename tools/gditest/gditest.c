@@ -14,13 +14,15 @@
  *            Row 3 (y = 50): muted colours of mid darkness, for the colour -> grey weights:
  *            (200,100,50) (50,100,200) (100,200,50) (150,150,50) (50,150,150) (150,50,150).
  *            Analyse the output with tools/gditest/greystep.py.
+ *   fill     green, blue and cyan solid rectangles, in dots at 500 DPI, where the user's GL358
+ *            Manual Color Fill print (fill-color) burned them; for comparing with that print.
  *
  * A 4th argument picks the page settings handed to the driver:
  *   page=bed      (default) the printer's settings with the page set to 635 x 458 mm
  *   page=default  the printer's settings unchanged (whatever its Printing Preferences say)
  *   page=none     no settings at all (CreateDC with no DEVMODE)
  * Further arguments switch Mercury settings on in that DEVMODE (Open-GCCLaser driver only):
- *   invert enhance bottomup nohome errdif
+ *   invert enhance bottomup nohome errdif color
  */
 #include <windows.h>
 #include <winspool.h>
@@ -110,7 +112,7 @@ int wmain(int argc, wchar_t **argv)
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
 
     if (argc < 2) {
-        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey] [page=bed|default|none] [invert|enhance|bottomup|nohome|errdif ...]\n");
+        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey|fill] [page=bed|default|none] [invert|enhance|bottomup|nohome|errdif|color ...]\n");
         return 2;
     }
     {
@@ -133,6 +135,7 @@ int wmain(int argc, wchar_t **argv)
                     else if (!_wcsicmp(argv[k], L"bottomup")) s->BottomUp = 1;
                     else if (!_wcsicmp(argv[k], L"nohome")) s->Position = MERC_POS_NOHOME;
                     else if (!_wcsicmp(argv[k], L"errdif")) { s->Dither = 1; s->Diffusion = 1; }
+                    else if (!_wcsicmp(argv[k], L"color")) s->Mode = MERC_MODE_COLOR;
                     else fwprintf(stderr, L"unknown setting %s\n", argv[k]);
                     wprintf(L"setting: %s\n", argv[k]);
                 }
@@ -173,6 +176,20 @@ int wmain(int argc, wchar_t **argv)
         }
         for (i = 0; i < 6; i++)
             Box(dc, Tint[i], 10 + 20 * i, 50, 15, 15);
+    } else if (!wcscmp(design, L"fill")) {
+        /* device dots = the capture's job dots minus 347 (a box at x = 10 mm, 197 dots, comes out at 544) */
+        static const struct { COLORREF c; int l, t, r, b; } F[3] = {
+            { RGB(0, 255, 0),   5223, 1761, 6268, 2816 },
+            { RGB(0, 0, 255),   3116, 2296, 4674, 3293 },
+            { RGB(0, 255, 255), 1061, 2050, 2318, 3033 },
+        };
+        int i;
+        for (i = 0; i < 3; i++) {
+            RECT r = { F[i].l, F[i].t, F[i].r, F[i].b };
+            HBRUSH b = CreateSolidBrush(F[i].c);
+            FillRect(dc, &r, b);
+            DeleteObject(b);
+        }
     } else if (!wcscmp(design, L"hair")) {
         Hairline(dc, RGB(255, 0, 0));
         Rectangle(dc, X(10), Y(10), X(40), Y(25));

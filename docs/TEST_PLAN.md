@@ -201,8 +201,10 @@ Each needs only a GL358 print, with the one setting changed.
   - **Rotary field 142.88 mm** (Tumblers.MER, rotary50): `SC0,600,0,577` (diameter only), no park.
   - The bottomup and penppi prints also had Enhance on; that doesn't change what they show.
   - **Implemented in 0.3.0.36** (all but Manual Color Fill); see PROGRESS.md.
-  - **Manual Color Fill** (fill-bw / fill-color, black, red and green squares): each fill is solid on
-    its own pen (3, 5, 7), one `%A` block with `SP` between pens. Pen choice still unknown.
+  - **Manual Color Fill** (fill-bw / fill-color): three squares whose B/W grey levels (0.406, 0.891,
+    0.297 dark) are those of green, blue and cyan. Each burns solid on the nearest default pen colour
+    (3 green, 5 blue, 7 cyan), one pass per pen in pen order, one `%A` block with `SP` before each
+    pass. Implemented in 0.3.0.38; the encoder replays fill-color byte for byte.
 - [x] **Per-pen PPI, Blow, Auto Focus**: not in GL358's Mercury dialog (the user checked); PPI is
   global. Nothing to capture.
 

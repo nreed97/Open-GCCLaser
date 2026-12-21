@@ -29,6 +29,7 @@
 #define IDC_FILE_SAVEDEF    3113
 #define IDC_FILE_DELETE     3114
 #define IDC_FILE_HISTORY    3115
+#define IDC_MODE_COLOR      3116
 
 /* Pen Setting */
 #define IDC_PENLIST         3200

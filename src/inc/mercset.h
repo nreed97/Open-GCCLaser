@@ -12,6 +12,7 @@
 #define MERC_PEN_COUNT      16
 
 #define MERC_MODE_BW        0
+#define MERC_MODE_COLOR     1   /* GL358 Manual Color Fill: each fill solid on its nearest pen */
 #define MERC_MODE_3D        2
 #define MERC_MODE_STAMP     3
 

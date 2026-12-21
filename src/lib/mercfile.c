@@ -97,9 +97,7 @@ int MercFileRead(PCWSTR path, MSET *s, PWSTR notes, size_t cch)
 
     /* [OPTION] */
     if (Get(&r, L"OPTION", L"MARK_MODE", &v)) {
-        if (v == 2)
-            Note(&r, L"Manual Color Fill mode isn't supported yet: Black & White is used");
-        s->Mode = v == 3 ? MERC_MODE_3D : v == 4 ? MERC_MODE_STAMP : MERC_MODE_BW;
+        s->Mode = v == 2 ? MERC_MODE_COLOR : v == 3 ? MERC_MODE_3D : v == 4 ? MERC_MODE_STAMP : MERC_MODE_BW;
     }
     if (Get(&r, L"OPTION", L"RESOLUTION", &v)) s->Dpi = v;
     if (Get(&r, L"OPTION", L"PPI", &v)) s->Ppi = v;

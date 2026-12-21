@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.36**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.38**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -52,7 +52,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Rotary fixture (Y scale, offset, no park move; field width (440 mm) × π·d page like GL358) | Done | capture (3 files, encoder); CorelDRAW 3g: same rows and scale, X offset open |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
 | Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture (several paths: 0.3.0.36); others: code |
-| Manual Color Fill (each fill colour solid on its own pen) | Not done | capture (Dec 20): pen choice not worked out |
+| Manual Color Fill (each fill colour solid on its nearest pen, one pass per pen) | Done (0.3.0.38) | capture (fill-color): encoder byte-identical; pen rule from GL358's code |
 | Enhanced Vector | Not done | — |
 | Geometric thin lines as cuts; raster on several pens in one job | Not done | — |
 
@@ -89,7 +89,8 @@ reports the rotary page (field width, 440 mm by default, × π × diameter) itse
    driver folder is still used when "Settings from" says so. OK saves the laser settings as the
    printer's default even from a program's Print dialog, so they stick like GL358's (0.3.0.34).
    **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
-   0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width.
+   0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width; 0.3.0.38 adds
+   Manual Color Fill.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 
@@ -170,7 +171,7 @@ real captures in `tests/golden/`. The full spec, with GL358's addresses, is
 - **Home X offset:** in Home jobs every X is page X + 25 mm.
 - **Rotary:** `SC0,<dpi>,0,<diameter_um × dpi / 88973>`; the machine scales Y.
 - **Not in the stream:** air assist (manual on this machine).
-- **Still unknown:** why PPI 750 was sent as 700, a custom shoulder curve, and Manual Color Fill. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) §4.
+- **Still unknown:** why PPI 750 was sent as 700, and a custom shoulder curve. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) §4.
 
 ## Building
 

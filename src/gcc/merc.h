@@ -9,6 +9,7 @@
  *   merc_init(&w, &machine, &job, sink, ctx)
  *   merc_begin(&w, has_raster)          header, start move, raster setup
  *   merc_row(&w, y, left, dir, obj, n)  zero or more rows, top to bottom (or bottom to top)
+ *   merc_raster_pen(&w, pen)            between rows: the following rows burn with another pen
  *   merc_end_raster(&w)                 ESC%E (also needed when there are no rows)
  *   merc_path(&w, pen, pts, n)          zero or more vector paths, in output order
  *   merc_finish(&w)                     end move + PG
@@ -71,6 +72,7 @@ typedef struct _MERC_WRITER {
     int             CurPen;         /* last SP in the vector section, 0 = none yet */
     int             Paths;
     int             HasRaster;
+    int             RasPen;         /* pen the raster rows burn with now */
     unsigned char  *Buf;            /* row scratch: padded row + RLE output */
     unsigned long   BufSize;
 } MERC_WRITER;
@@ -98,6 +100,9 @@ unsigned long merc_rle(const unsigned char *in, unsigned long n, unsigned char *
 int  merc_init(MERC_WRITER *w, const MERC_MACHINE *m, const MERC_JOB *j, MERC_SINK sink, void *ctx);
 int  merc_begin(MERC_WRITER *w, int has_raster);
 int  merc_row(MERC_WRITER *w, int y, int left, int dir, const unsigned char *obj, unsigned long n);
+/* Manual Color Fill: GL358 keeps one raster block and sends SP<pen>; before the move to the first row
+   of each pen's pass (fill-color capture). Does nothing if pen is already the raster pen. */
+int  merc_raster_pen(MERC_WRITER *w, int pen);
 int  merc_end_raster(MERC_WRITER *w);
 int  merc_path(MERC_WRITER *w, int pen, const int *xy, unsigned long npts);
 int  merc_finish(MERC_WRITER *w);

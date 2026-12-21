@@ -141,8 +141,10 @@ static void OptionLoad(PMTAB t, HWND hDlg, const MSET *s)
     for (i = 0; i < (int)COUNTOF(DpiVal); i++)
         if (DpiVal[i] == s->Dpi)
             d = i;
-    CheckRadioButton(hDlg, IDC_MODE_BW, IDC_MODE_STAMP,
-                     s->Mode == MERC_MODE_3D ? IDC_MODE_3D : s->Mode == MERC_MODE_STAMP ? IDC_MODE_STAMP : IDC_MODE_BW);
+    CheckDlgButton(hDlg, IDC_MODE_BW, s->Mode == MERC_MODE_BW ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_MODE_COLOR, s->Mode == MERC_MODE_COLOR ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_MODE_3D, s->Mode == MERC_MODE_3D ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(hDlg, IDC_MODE_STAMP, s->Mode == MERC_MODE_STAMP ? BST_CHECKED : BST_UNCHECKED);
     ComboSet(hDlg, IDC_DPI, d);
     SetDlgItemInt(hDlg, IDC_PPI, (UINT)s->Ppi, FALSE);
     Check(hDlg, IDC_MIRROR, s->Mirror);
@@ -158,11 +160,13 @@ static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
 
     switch (id) {
     case IDC_MODE_BW:
+    case IDC_MODE_COLOR:
     case IDC_MODE_3D:
     case IDC_MODE_STAMP:
         if (code != BN_CLICKED)
             return FALSE;
-        s->Mode = IsOn(hDlg, IDC_MODE_3D) ? MERC_MODE_3D : IsOn(hDlg, IDC_MODE_STAMP) ? MERC_MODE_STAMP : MERC_MODE_BW;
+        s->Mode = IsOn(hDlg, IDC_MODE_3D) ? MERC_MODE_3D : IsOn(hDlg, IDC_MODE_STAMP) ? MERC_MODE_STAMP :
+                  IsOn(hDlg, IDC_MODE_COLOR) ? MERC_MODE_COLOR : MERC_MODE_BW;
         return TRUE;
     case IDC_DPI:
         if (code != CBN_SELCHANGE || (v = ComboSel(hDlg, IDC_DPI)) < 0)

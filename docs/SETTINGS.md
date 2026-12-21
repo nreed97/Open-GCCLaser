@@ -32,8 +32,8 @@ As GL358's box on the Option Setting tab (0.3.0.35). The files are GL358's param
 saved by GL358 load here and files saved here load in GL358.
 
 - **Save** writes the current settings to a `.MER` file. **Load** reads one: the file's settings go
-  into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (Manual
-  Color Fill, scaling, border, cluster, …) are listed in a message and left out; everything else is
+  into the tabs (and are kept on OK, like any change). Settings this driver doesn't do yet (scaling,
+  border, cluster, …) are listed in a message and left out; everything else is
   applied.
 - **History Files** lists the last ten files saved or loaded; double-click one to load it.
   **Delete** takes the selected file off the list (the file stays, as in GL358).
@@ -48,8 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (Manual Color Fill, scaling, border, cluster, enhanced
-vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
+setting behind them (scaling, border, cluster, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
@@ -96,7 +95,7 @@ against GL358:
 |---|---|---|---|---|
 | `Dpi` | `500`, 1000, 600, 300, 250, 200 | Option Setting → DPI | capture (250, 500) | Job resolution. Out of range (100..1200) → 500. |
 | `Ppi` | `AUTO`, 30..1500 | Option Setting → PPI | capture | Pulses per inch, used in the pulse-frequency formula. `AUTO` (or anything outside 30..1500) sends `PIAuto` and the fixed maximum frequencies. |
-| `Mode` | `BW`, `3D`, `STAMP` | Option Setting → Black & White / 3D Mode / Stamp Mode | capture | B/W = 1-bit dithered raster. 3D = 8-bit power levels from grey. Stamp = full power with a shoulder ramp at the edges (see `[Stamp]`). Manual Color Fill isn't implemented. |
+| `Mode` | `BW`, `COLOR`, `3D`, `STAMP` | Option Setting → Black & White / Manual Color Fill / 3D Mode / Stamp Mode | capture | B/W = 1-bit dithered raster. Manual Color Fill = each filled colour burns solid with the pen whose colour is nearest (white burns nothing), one pass per pen, lowest pen first, all in one raster block; dithering, error diffusion and Invert don't apply. 3D = 8-bit power levels from grey. Stamp = full power with a shoulder ramp at the edges (see `[Stamp]`). |
 | `Position` | `HOME`, `NOHOME`, `RELATIVE`, `CENTER` | Advance Setting → Position Mode | capture | Home = absolute from the machine origin, parking at the end. NOHOME ("Without Home") = the same without the park move. Relative = from where the head is, design's top-left there. Center = design centred on the head. |
 | `BottomUp` | `0`, 1 | Advance Setting → Bottom Up | capture | Raster rows are sent bottom row first. |
 | `Mirror` | `0`, 1 | Option Setting → Mirror | capture | Mirrors the job in X. |

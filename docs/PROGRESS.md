@@ -340,18 +340,38 @@ repo) and GL358_MER.dll:
 - **Rotary field width** (GL358's `FIELD_X`): the rotary page is width × π·d; the job header doesn't
   change (`SC` depends on the diameter only).
 - **PPI** is a single job setting in GL358 (not per pen) and already matched.
-- **Manual Color Fill:** fills go solid on separate pens (pens 3, 5, 7 for the user's black, red and
-  green squares) in one raster block with `SP` between them. How GL358 picks the pen isn't known yet.
+- **Manual Color Fill:** fills go solid on separate pens in one raster block with `SP` between them
+  (done in 0.3.0.38, below).
 - New settings: `Invert`, `Enhance`, `BottomUp`, `Position=NOHOME`, `[Rotary] Width`; on the tabs, in the
   tree and in .MER files. A devmode saved by 0.3.0.35 or earlier is upgraded (new fields at defaults).
 - `gditest` takes `invert enhance bottomup nohome errdif` to print with those settings.
 
+### Manual Color Fill (Dec 20, driver 0.3.0.38)
+
+From the user's fill-color / fill-bw prints and GL358_MER.dll:
+
+- **Pen choice:** GCCBitBlt (0x405cf6) gives a fill to the pen whose colour is nearest
+  (0x405ff3: squared RGB distance, pens in order, first nearest wins; white gets no pen). The three
+  squares' grey levels in the B/W print (0.406, 0.891, 0.297 dark) are exactly green, blue and cyan
+  with GL358's 31/59/10 weights, and GL358's default pen colours put those on pens 3, 5 and 7: what
+  the colour print shows.
+- **Level:** 0x405cb8 maps the colour to a level, n − 1 − round(lum·(n − 1) / 25500) with
+  lum = 31R + 59G + 10B; with a 1-bit raster that is always 1, so every fill burns solid (each
+  square in the print is solid).
+- **Order:** 0x40b492 runs one pass per pen, pen 1 to 16, skipping pens with nothing; the stream
+  keeps one `%A` block and sends `SP<pen>;` before the move to each pass's first row. Each pass runs
+  top to bottom and the row direction rule carries on across passes.
+- **Driver:** a new mode `COLOR` (Option Setting → Manual Color Fill, the tree, `.MER` MARK_MODE 2).
+  Each dot goes to its nearest pen, so a photo is split by colour too (GL358 decides per drawn object;
+  for flat fills the two agree). Dithering, error diffusion and Invert don't apply in this mode.
+- `merc_raster_pen()` in the encoder; `mercref.py` / `merctest` replay raster pen switches
+  (`rpen` lines), and fill-color replays byte for byte. `gditest ... fill page=bed color` draws the
+  three squares where the user's print had them.
+
 ## Still open
 
-- GL358's Enhance Dithering, Enhanced Vector, Manual Color Fill, Without Home, Bottom Up, border,
-  cluster, dual head.
+- GL358's Enhanced Vector, border, cluster, dual head.
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
-- Raster on several pens in one job.
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
   custom shoulder curve.
 - Phase 5 installer, more laser tests. Auto Focus on the Pen tab once its job format is known.

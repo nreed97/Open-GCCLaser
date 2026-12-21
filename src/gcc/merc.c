@@ -136,6 +136,7 @@ int merc_begin(MERC_WRITER *w, int has_raster)
     int i, r, v, f;
 
     w->HasRaster = has_raster;
+    w->RasPen = j->RasterPen;
     put(w, "\x1b%N", 3);
     put(w, j->Name, (unsigned long)strlen(j->Name));
     put(w, "\x1bIN;", 4);
@@ -209,6 +210,15 @@ int merc_row(MERC_WRITER *w, int y, int left, int dir, const unsigned char *obj,
     w->HeadX += dir >= 0 ? px : -px;
     w->PrevY = y;
     w->Rows++;
+    return w->Ok;
+}
+
+int merc_raster_pen(MERC_WRITER *w, int pen)
+{
+    if (pen != w->RasPen) {
+        putf(w, "SP%d;", pen);
+        w->RasPen = pen;
+    }
     return w->Ok;
 }
 

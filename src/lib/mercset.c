@@ -69,6 +69,8 @@ void MercLoadSettings(MSET *s, HMODULE hMod)
     IniStr(L"Job", L"Mode", L"BW", buf, 32, ini);
     if (!_wcsicmp(buf, L"3D"))
         s->Mode = MERC_MODE_3D;
+    else if (!_wcsicmp(buf, L"COLOR"))
+        s->Mode = MERC_MODE_COLOR;
     else if (!_wcsicmp(buf, L"STAMP"))
         s->Mode = MERC_MODE_STAMP;
     IniStr(L"Job", L"Position", L"HOME", buf, 32, ini);
@@ -136,7 +138,7 @@ void MercClampSettings(MSET *s)
 
     if (s->Dpi < 100 || s->Dpi > 1200) s->Dpi = 500;
     if (s->Ppi < 0 || s->Ppi > 1500) s->Ppi = 0;
-    if (s->Mode != MERC_MODE_3D && s->Mode != MERC_MODE_STAMP) s->Mode = MERC_MODE_BW;
+    if (s->Mode != MERC_MODE_3D && s->Mode != MERC_MODE_STAMP && s->Mode != MERC_MODE_COLOR) s->Mode = MERC_MODE_BW;
     if (s->Position != MERC_POS_NOHOME && s->Position != MERC_POS_RELATIVE && s->Position != MERC_POS_CENTER)
         s->Position = MERC_POS_HOME;
     s->Mirror    = !!s->Mirror;

@@ -129,7 +129,9 @@ int main(int argc, char **argv)
             merc_begin(&w, nrows > 0);
             begun = 1;
         }
-        if (!strncmp(line, "row ", 4)) {
+        if (!strncmp(line, "rpen ", 5)) {
+            merc_raster_pen(&w, atoi(line + 5));
+        } else if (!strncmp(line, "row ", 4)) {
             int y, left, dir, pos;
             unsigned long n, i;
             const char *h;

@@ -59,7 +59,7 @@ static PCWSTR NoYes[]      = { L"No", L"Yes", NULL };
 static PCWSTR Source[]     = { L"These settings", L"mercury.ini (driver folder)", NULL };
 static PCWSTR Dpis[]       = { L"200", L"250", L"300", L"500", L"600", L"1000", NULL };
 static const int DpiVal[]  = { 200, 250, 300, 500, 600, 1000 };
-static PCWSTR Modes[]      = { L"Black & White", L"3D", L"Stamp", NULL };
+static PCWSTR Modes[]      = { L"Black & White", L"Manual Color Fill", L"3D", L"Stamp", NULL };   /* = MERC_MODE_* */
 static PCWSTR Positions[]  = { L"Home", L"Without Home", L"Relative", L"Center", NULL };
 static PCWSTR Vectors[]    = { L"Normal", L"All Raster", L"Vector Sorting", L"Optimization Sorting", NULL };
 static PCWSTR Halftones[]  = { L"Dithering", L"Error Diffusion", L"Threshold", NULL };
@@ -172,7 +172,7 @@ static LONG GetVal(const MSET *s, int id)
     switch (id) {
     case ID_DPI:       return ListIndex(DpiVal, 6, s->Dpi);
     case ID_PPI:       return s->Ppi;
-    case ID_MODE:      return s->Mode == MERC_MODE_3D ? 1 : s->Mode == MERC_MODE_STAMP ? 2 : 0;
+    case ID_MODE:      return s->Mode;
     case ID_POSITION:  return s->Position;     /* list = MERC_POS_*: Home, Without Home, Relative, Center */
     case ID_MIRROR:    return s->Mirror;
     case ID_RUNWAY:    return s->UseRunway;
@@ -221,7 +221,7 @@ static void SetVal(MSET *s, int id, LONG v, LONG halftone)
     switch (id) {
     case ID_DPI:       s->Dpi = DpiVal[(v >= 0 && v < 6) ? v : 3]; break;
     case ID_PPI:       s->Ppi = v; break;
-    case ID_MODE:      s->Mode = v == 1 ? MERC_MODE_3D : v == 2 ? MERC_MODE_STAMP : MERC_MODE_BW; break;
+    case ID_MODE:      s->Mode = (v >= MERC_MODE_BW && v <= MERC_MODE_STAMP) ? v : MERC_MODE_BW; break;
     case ID_POSITION:  s->Position = v; break;   /* MercClampSettings checks it */
     case ID_MIRROR:    s->Mirror = v; break;
     case ID_RUNWAY:    s->UseRunway = v; break;

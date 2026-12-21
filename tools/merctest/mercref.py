@@ -32,7 +32,7 @@ class Spec:
                                   # Park at (12991, 1) at 500 DPI: bed right edge 635 mm + the 25 mm Home X offset, minus 1 dot
         self.depth = 1            # 1 = ESC%A, 8 = ESC%D
         self.raster_pen = 1
-        self.rows = []            # (y, left, dir, objbytes) with objbytes left-to-right
+        self.rows = []            # (y, left, dir, objbytes, pen) with objbytes left-to-right
         self.vectors = []         # (pen, [(x, y), ...]) absolute dots
         self.vector_pen0 = None   # pen selected before ESC%E in vector-only jobs
         self.nopark = False       # Home "Without Home": no park move at the end
@@ -73,7 +73,11 @@ def encode(s):
         pad = g.expected_pad_bytes(s.pens[0][0], s.dpi, s.depth)
         w(ESC + (b"%A;" if s.depth == 1 else b"%D;"))
         prev_y = None
-        for k, (y, left, d, obj) in enumerate(s.rows):
+        cur = s.raster_pen
+        for k, (y, left, d, obj, pen) in enumerate(s.rows):
+            if pen != cur:                  # Manual Color Fill: next pen's pass
+                w(b"SP%d;" % pen)
+                cur = pen
             data = bytes(pad) + obj + bytes(pad)
             px = len(data) * 8 // s.depth
             if k:
@@ -147,11 +151,21 @@ def extract(data):
     if job.rows:
         s.depth = job.rows[0][4]
         pad = g.expected_pad_bytes(s.pens[0][0], s.dpi, s.depth)
-        for x, y, d, row, depth in job.rows:
+        # raster pen of each row: SP between ESC%A/%D and ESC%E switches it (Manual Color Fill)
+        rpens, pen, inr = [], s.raster_pen, False
+        for kind, val in toks:
+            if kind == "hpgl" and val[0] == "SP" and val[1] and inr:
+                pen = int(val[1][0])
+            elif kind == "row":
+                inr = True
+                rpens.append(pen)
+            elif kind == "esc" and val.startswith(b"%E"):
+                inr = False
+        for (x, y, d, row, depth), rp in zip(job.rows, rpens + [s.raster_pen] * len(job.rows)):
             ltr = row if d > 0 else (row[::-1].translate(BITREV) if depth == 1 else row[::-1])
             px = len(row) * 8 // depth
             left = x if d > 0 else x - px
-            s.rows.append((y, left, d, ltr[pad:len(ltr) - pad]))
+            s.rows.append((y, left, d, ltr[pad:len(ltr) - pad], rp))
     # gccview tracks the head as sent; the driver's frame is one dot right in vector-only jobs
     dx = 0 if job.rows else 1
     s.vectors = [(pen, [(x + dx, y) for x, y in pts]) for pen, pts in job.vectors]
@@ -190,7 +204,11 @@ def dump_spec(s, out):
     p("depth %d\nrasterpen %d\n" % (s.depth, s.raster_pen))
     if not s.rows and s.vector_pen0:
         p("vectorpen0 %d\n" % s.vector_pen0)
-    for y, left, d, obj in s.rows:
+    cur = s.raster_pen
+    for y, left, d, obj, pen in s.rows:
+        if pen != cur:
+            p("rpen %d\n" % pen)
+            cur = pen
         p("row %d %d %d %s\n" % (y, left, d, obj.hex()))
     for pen, pts in s.vectors:
         p("vec %d %d %s\n" % (pen, len(pts), " ".join("%d %d" % xy for xy in pts)))

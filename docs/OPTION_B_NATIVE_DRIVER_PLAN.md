@@ -108,7 +108,7 @@ Each item is checked against the Phase 0 golden captures, byte for byte where th
 | Coordinate transform, vector resolution, mirror / invert | `TransVectorPoint` |
 | Position modes (Home / Without / Relative / Center), end moves, rotary, dual-head | `[POSITION]`, `[ROTARY]`, `[DUALHEAD]` |
 
-**Status (2026-12-19):** done: banding surface, header and footer, raster block, row RLE, every ordered dither screen (2×2–8×8 Dot/Bayer/Corner), error diffusion, B/W, 3D, Stamp with shoulder, pen-colour mapping, hairline capture with all four vector modes, mirror, the Home/Relative/Center positions and rotary. Not done: Enhance, Manual Color Fill, clustering, Without Home, Bottom Up, dual head, invert, border, geometric thin lines as cuts, raster on several pens. Which done items are proven against GL358, and how, is in the README's feature table.
+**Status (2026-12-19):** done: banding surface, header and footer, raster block, row RLE, every ordered dither screen (2×2–8×8 Dot/Bayer/Corner), error diffusion, B/W, 3D, Stamp with shoulder, pen-colour mapping, hairline capture with all four vector modes, mirror, the Home/Relative/Center positions and rotary. Not done: clustering, dual head, border, geometric thin lines as cuts (Enhance, Manual Color Fill, Without Home, Bottom Up and Invert followed in 0.3.0.36–38). Which done items are proven against GL358, and how, is in the README's feature table.
 
 ### Phase 4 — UI DLL (≈2–3 weeks)
 - Port `plotui` to x64. Add CPSUI pages that match the GCC dialogs:
