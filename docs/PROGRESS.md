@@ -543,6 +543,11 @@ strip are byte-identical to GL358's, all 20 levels included.
 Invert + Cluster check (Dec 21, 0.3.0.52): the same unmoved page printed again is byte-identical to
 GL358's 358-cluster-invert, all 24,349 bytes.
 
+### Release 1.0.0 (Dec 21)
+
+Driver version 1.0.0.0: the code of 0.3.0.52 with only the INF's DriverVer changed (gditest output
+identical). README gains a trademark disclaimer and a note on the self-signed certificate.
+
 ## Still open
 
 See [TEST_PLAN.md](TEST_PLAN.md) for what is still to check. Not built: geometric (non-hairline) thin

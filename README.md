@@ -7,12 +7,15 @@ GL358 is a GDI plotter driver built on Microsoft's MSPLOT sample. This project t
 MSPLOT (MIT-licensed, `src/LICENSE-MSPLOT.txt`) and re-implements GCC's laser layer on top, matching
 GL358's output byte for byte wherever it can be checked.
 
+> Not affiliated with or endorsed by GCC (Great Computer Corp.). GCC, LaserPro and Mercury are GCC's
+> trademarks, used here only to say which machine this driver works with.
+
 **Status:** in daily use on a Mercury from Windows 11, over the serial port (see
 [Connecting the laser](#connecting-the-laser)). Every mode and option on GL358's Mercury tabs is
 built, and its output matches GL358's in every capture and side-by-side print made
 ([docs/TEST_PLAN.md](docs/TEST_PLAN.md)). The builds are test-signed; there is no release installer yet.
 
-Current test driver: **0.3.0.52**. What changed in each build is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current release: **1.0.0** (driver version 1.0.0.0, the same code as test build 0.3.0.52), on the [Releases](https://github.com/nreed97/Open-GCCLaser/releases) page. What changed in each build is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -70,6 +73,13 @@ reports the rotary page (field width, 440 mm by default, × π × diameter) itse
 
    Both trust a local self-signed test certificate ("Open-GCCLaser Test Signing") on that machine. The
    scripts only touch `Open-GCCLaser…` printers and drivers, never GCC's own.
+
+   **About the certificate:** Windows only installs signed printer drivers, and a commercial
+   code-signing certificate isn't worth it for a hobby driver, so the package is signed with the
+   project's own certificate. The installer adds its public part (`OpenGCCLaserTest.cer`) to the PC's
+   Trusted Root and Trusted Publishers stores. It is limited to code signing (it can't vouch for
+   websites), expires in 2031, and its private key stays with the maintainer. Installing it means
+   trusting code signed with that key; `uninstall.cmd` removes it again.
 2. **Set the job up** in the printer's **Printing Preferences** (or **Properties** in the program's
    print dialog). The tabs follow GL358's dialogs: Option, Pens (16-pen list with Speed, Power,
    Raster, Vector, Ramp, and each pen's colour; power 0 shows as OFF), Advance, Raster (Black & White
