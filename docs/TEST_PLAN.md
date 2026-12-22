@@ -161,12 +161,19 @@ directions.
 
 ## 3. Modes through the driver (the encoder is proven; the render path isn't)
 
-- [ ] `3d`: `gradient3d.svg` (21 bars, 0–100 % black) in 3D Mode at 80 % power. Levels should match GL358 row by
-  row (level = 2 × black %, capped at 199, × power / 100).
+- [~] `3d`: Dec 21 prints, 20 grey bars (5–100 %) from CorelDRAW in 3D Mode, pen power 50 %; GL358's at
+  500 DPI, ours at 1000 DPI. Bars, widths and edges match (ours at half scale, to 1 dot). Levels:
+  GL358 5 10 15 20 25 29 34 40 45 49 54 59 65 69 74 79 84 89 94 99; ours the same except 9, 14, 60, 80,
+  85 for GL358's 10, 15, 59, 79, 84. Ours is `floor(d × 200 / 255)` (d = 255 − grey) × power / 100;
+  `round(d × 199 / 255)` × power / 100 (GL358's 200 levels, 0..199, nearest) gives GL358's 20 exactly
+  with the same greys, as do a few close variants. Not changed yet.
 - [ ] `stamp`: `stamp.svg` (square, ring, thin bar, triangle) in Stamp Mode, Pitch 0.3 mm, then 1.0 mm. Compare the shoulder
   on every edge.
 - [ ] `mirror`: `vectest.svg` with Mirror on.
-- [ ] `relative` and `center`: `vectest.svg` in Relative and Center position modes.
+- [x] `relative` and `center`: Dec 21 3D prints (3d-rel, 3d-ctr, each driver). Within each driver the rows are
+  the same in all three modes; only the start differs. GL358 (500 DPI) rel 622, 351 and center −1123,
+  −197; ours (1000 DPI) 1246, 703 and −2245, −393: twice GL358's, to 1–2 dots. Home: GL358 1113 = 622
+  + 491 (LEN_MAX 24 mm + OFFSET 1 mm at 500 DPI), ours 2229 = 1246 + 983.
 - [ ] `rotary50`: `rotary50.svg` (page 440 × 157.08 mm, design centred), Rotary Fixture on, diameter
   50 mm. Compare with GL358 (`SC0,500,0,280`, no park move at the end).
 
