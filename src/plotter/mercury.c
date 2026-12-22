@@ -977,8 +977,9 @@ static void ProcessBand(PMERCPDEV pm)
                     pm->Line[i] = (BYTE)(lvl ? lvl : 1);
                     pm->PenHits[pen]++;
                 } else {
-                    lvl = (255 - lum) * 200 / 255;
-                    if (lvl > 199) lvl = 199;
+                    /* GL358's 200 levels (0..199): the nearest to the darkness, then x power. Dec 21
+                       3d-gl358 (20 bars, power 50): all 20 levels; floor(d x 200 / 255) was 1 off on 5. */
+                    lvl = ((255 - lum) * 199 + 127) / 255;
                     lvl = lvl * pw1 / 100;
                     if (lvl) {
                         pm->Line[i] = (BYTE)lvl;

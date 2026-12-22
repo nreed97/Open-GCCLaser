@@ -161,12 +161,13 @@ directions.
 
 ## 3. Modes through the driver (the encoder is proven; the render path isn't)
 
-- [~] `3d`: Dec 21 prints, 20 grey bars (5–100 %) from CorelDRAW in 3D Mode, pen power 50 %; GL358's at
+- [x] `3d`: Dec 21 prints, 20 grey bars (5–100 %) from CorelDRAW in 3D Mode, pen power 50 %; GL358's at
   500 DPI, ours at 1000 DPI. Bars, widths and edges match (ours at half scale, to 1 dot). Levels:
   GL358 5 10 15 20 25 29 34 40 45 49 54 59 65 69 74 79 84 89 94 99; ours the same except 9, 14, 60, 80,
   85 for GL358's 10, 15, 59, 79, 84. Ours is `floor(d × 200 / 255)` (d = 255 − grey) × power / 100;
   `round(d × 199 / 255)` × power / 100 (GL358's 200 levels, 0..199, nearest) gives GL358's 20 exactly
-  with the same greys, as do a few close variants. Not changed yet.
+  with the same greys, as do a few close variants. **0.3.0.50 uses it**: with CorelDRAW's greys for
+  5 % steps (d = 13, 25, 38 … 255) it gives GL358's 20 levels, and the old rule gives our print's.
 - [ ] `stamp`: `stamp.svg` (square, ring, thin bar, triangle) in Stamp Mode, Pitch 0.3 mm, then 1.0 mm. Compare the shoulder
   on every edge.
 - [ ] `mirror`: `vectest.svg` with Mirror on.

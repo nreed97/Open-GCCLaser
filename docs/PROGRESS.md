@@ -498,3 +498,11 @@ stops the Advanced tab's paper list from applying over it unless a paper is pick
 Rotary Fixture and Page on, the boxes show the rotary page (field width × π × diameter), greyed.
 Loading a GL358 .MER file now applies its FIELD_X / FIELD_Y as the page (rotary off). Unit changes how
 the tab shows lengths (inch with 3 decimals) and is kept per user in prefs.ini, not in the job.
+
+### 3D levels rounded as GL358 (Dec 21, driver 0.3.0.50)
+
+A 3D print of 20 grey bars (5–100 %, pen power 50 %) from each driver had the same bars and edges, but
+5 levels 1 off: GL358 10, 15, 59, 79, 84 where we sent 9, 14, 60, 80, 85. GL358 takes the nearest of
+its 200 levels, `round(d × 199 / 255)` (d = 255 − grey), where we rounded `d × 200 / 255` down; then
+× power / 100 as before. With CorelDRAW's greys for the bars the new rule gives GL358's 20 levels.
+Relative and Center were compared on the same page: same rows as Home, starts as GL358's.
