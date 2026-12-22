@@ -12,7 +12,7 @@ GL358's output byte for byte wherever it can be checked.
 built, and its output matches GL358's in every capture and side-by-side print made
 ([docs/TEST_PLAN.md](docs/TEST_PLAN.md)). The builds are test-signed; there is no release installer yet.
 
-Current test driver: **0.3.0.51**. What changed in each build is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.52**. What changed in each build is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -28,7 +28,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Job header, pens, pulse frequencies, acceleration runway, RLE rows both ways, head moves, cuts, job end | Done | capture (16 files) |
 | Home / Without Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print (250, 500, 1000 DPI); Without Home: byte-identical replay, laser ✓ |
 | Bottom Up (rows sent bottom first) | Done | byte-identical replay of GL358's print, laser ✓ |
-| B/W: Invert (level n² − level inside the drawn area, or inside each cluster's box with Cluster on; blank dots burn) | Done | 8×8 Dot: dot for dot on GL358's greystep, laser ✓; with Cluster: print (0.3.0.51); with error diffusion or Enhance: code |
+| B/W: Invert (the grey inverted, 255 − v, then halftoned as usual, inside the drawn area or inside each cluster's box with Cluster on; blank dots burn) | Done (levels fixed in 0.3.0.52) | 8×8 Dot: every level of GL358's Dec 20 greystep print and of its Dec 21 cluster strip; Invert + Cluster: rows byte-identical to GL358's apart from those levels (0.3.0.51 print); laser ✓; with error diffusion or Enhance: code |
 | B/W: Enhance dithering (2×2 Bayer between levels, from GL358's code) | Done | 8×8 Dot: dot for dot on six bars of GL358's greystep, laser ✓; other sizes: code |
 | Row cutting (first to last burned byte, 8-byte rows), row direction (nearer end) | Done | every row of 25 captures; 1a/1d replays byte-identical |
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |

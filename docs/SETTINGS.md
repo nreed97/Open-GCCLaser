@@ -109,7 +109,7 @@ against GL358:
 | `Diffusion` | `FLOYD`, `STUCKI`, `JARVIS` | Raster Setting → Diffusion Type | code | Error-diffusion kernel, used only with `Halftone=ERRDIF`. |
 | `Contrast` | `0`, signed | Raster Setting → Contrast | code (0: print) | Shifts grey before halftoning. Dithering: level += (−8 − c) / 16 for c ≥ 0, (c + 8) / −16 for c < 0. Error diffusion: darkness − c. GL358's slider range hasn't been checked; our Raster Setting bar maps −50 … +50 onto −255 … 255. |
 | `Threshold` | `128`, 0..256 | none | ours | `Halftone=THRESHOLD` only: pixels with luminance below this are burned. |
-| `Invert` | `0`, 1 | Option Setting → Invert | capture (8×8 Dot) | B/W: the whole drawn area is halftoned at level n² − the usual level, so light parts burn and dark parts don't; blank dots in the area burn solid. |
+| `Invert` | `0`, 1 | Option Setting → Invert | capture, print (8×8 Dot) | B/W: each grey in the drawn area is inverted (255 − v) and then halftoned as usual, so light parts burn and dark parts don't; blank dots in the area burn solid. With Cluster on, only inside each cluster's box. |
 | `Enhance` | `0`, 1 | Raster Setting → Enhance | capture (8×8 Dot) | Dithering only: finer grey steps, a small Bayer screen (2×2 for 6×6–8×8) between the main screen's levels (GL358 0x40ddb8). |
 | `OriginLenMax` | `24` (mm) | GL358_MER.ini `[MACHINE] LEN_MAX` | print (500 DPI) | Home jobs: part of the X origin, added to every X, also with the rotary fixture. |
 | `OriginOffset` | `1000` (0.001 mm) | GL358_MER.ini `[MACHINE] OFFSET` | print (500 DPI) | Home jobs: the rest of the X origin; the rotary Offset replaces it. Together: 472 + 19 = 491 dots at 500 DPI. |

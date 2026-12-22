@@ -40,14 +40,14 @@ Nothing here goes to the laser: every comparison is a file. The laser checks are
 | Raster-to-cut spacing at 250 and 1000 DPI | To 1 dot (moved page) | print (Dec 21) |
 | B/W 8×8 Dot dither, colour → grey weights | 25/25 grey squares | print |
 | 7×7 Dot dither, Floyd error diffusion | Byte for byte | print (CorelDRAW pixels replayed) |
-| Invert, Enhance, Bottom Up | Dot for dot on GL358's greystep | capture, laser |
+| Invert (levels: 0.3.0.52), Enhance, Bottom Up | Every level of GL358's greystep | capture, laser |
 | PPI 350 … 800 | Every value and frequency | capture (Dec 21) |
 | 3D levels (nearest of 200 levels × power) | All 20 bars (0.3.0.50) | print (Dec 21) |
 | Stamp shoulder (GL358's rule), Adjusting bars (Curve, Length) | Byte for byte; every pixel on GL358's level | capture, print (Dec 19, Dec 21) |
 | Vector modes: Normal, Vector Sorting, Optimization Sorting, All Raster | Same order and pens | capture, print, laser |
 | Manual Color Fill | Byte for byte | capture, laser |
 | Cluster: B/W, Color Fill, Stamp, 3D, Error Diffusion | Same blocks and order | capture, print, laser |
-| Invert with Cluster (each cluster's own box, 0.3.0.51) | Matches gditest's version of GL358's page | print (Dec 21) |
+| Invert with Cluster (each cluster's own box, 0.3.0.51) | Same 591 rows and start as GL358's print of the same page; the A–B gap rows byte-identical, the strip one level darker, fixed in 0.3.0.52 | print (Dec 21) |
 | Scaling X / Y | Position and size as GL358 | capture, laser |
 | Rotary (Y scale, offset, field width, page) | Rows, scale and `SC` match | capture, print, laser |
 | Mirror | Same job, mirrored | capture |
@@ -60,9 +60,10 @@ Scaling is left unscaled.
 
 ## Still to check
 
-- [ ] **3D bars at 500 DPI** (Dec 21 page, unmoved, 0.3.0.51): should be byte-identical to `3d-gl358.prn`.
-- [ ] **Invert + Cluster** on the user's own page (0.3.0.51): GL358 burns only the gap inside the A + B
-  cluster.
+- [ ] **3D bars at 500 DPI** (Dec 21 page, unmoved, **3D Mode** on the Option tab): should be
+  byte-identical to `3d-gl358.prn`. The first try (`3d-ogl.prn`, Dec 21) came out in Black & White mode.
+- [ ] **Invert + Cluster with 0.3.0.52** (the same unmoved page as 358-cluster-invert, 500 DPI): should be
+  byte-identical to GL358's file apart from the job name.
 - [ ] **Code only, low priority:** the dither screens other than 7×7 and 8×8 Dot (Bayer, Corner, other
   sizes), Stucki and Jarvis error diffusion, Enhance at sizes other than 8×8, and Invert with error
   diffusion. They come from GL358's own tables and code; one greystep print each would confirm them.

@@ -137,7 +137,7 @@ static int DitherLevel(int n, int dark, int contrast)
    NeedFillPattern (0x40ddb8, second branch) turns it into a screen level with an m x m Bayer screen
    between levels: level = L / m^2, plus 1 where the Bayer cell for L mod m^2 is set (always once
    L >= n^2 m^2). Checked dot for dot on six bars of GL358's greystep print with Enhance on. */
-static BOOL EnhanceBurn(int n, int pattern, int dark, int contrast, BOOL invert, LONG x, LONG y)
+static BOOL EnhanceBurn(int n, int pattern, int dark, int contrast, LONG x, LONG y)
 {
     static const int D[9] = { 0, 0, 256, 225, 256, 225, 144, 196, 256 };
     static const int M[9] = { 0, 0, 8, 5, 4, 3, 2, 2, 2 };
@@ -145,8 +145,6 @@ static BOOL EnhanceBurn(int n, int pattern, int dark, int contrast, BOOL invert,
 
     L = (D[n] * dark + 127) / 256 + ((contrast >= 0) ? (-8 - contrast) / 16 : (contrast + 8) / -16);
     L = L < 0 ? 0 : (L > mx ? mx : L);
-    if (invert)
-        L = mx - L;                                     /* not checked against GL358 */
     if (L <= 0)
         lvl = 0;
     else {
@@ -963,7 +961,7 @@ static void ProcessBand(PMERCPDEV pm)
                     pm->PenHits[pen]++;
                 } else if (depth == 1) {
                     BOOL burn = !pm->S.Dither ? lum < pm->S.Threshold
-                        : pm->S.Enhance ? EnhanceBurn(pm->S.Matrix, pm->S.Pattern, 255 - lum, pm->S.Contrast, FALSE, x, y)
+                        : pm->S.Enhance ? EnhanceBurn(pm->S.Matrix, pm->S.Pattern, 255 - lum, pm->S.Contrast, x, y)
                         : DitherBurn(pm->S.Matrix, pm->S.Pattern,
                                      DitherLevel(pm->S.Matrix, 255 - lum, pm->S.Contrast), x, y);
                     if (burn) {
@@ -1250,15 +1248,19 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
                 burn = ErrDiffuse(pm, x, y, v);
             else if (!v)                                /* Invert: blank (and white) dots burn */
                 burn = !cl || InCluster(cl, ncl, Ul + x, y);
-            else if (pm->S.Diffusion) {                 /* not checked against GL358 */
-                int dv = v - pm->S.Contrast;
+            /* GL358 inverts the grey (darkness 255 - v), then halftones as usual: the 8x8 levels
+               of the Dec 20 invert print (21 greys) and the Dec 21 358-cluster-invert strip (20 bars)
+               are level(255 - v), mostly one below n^2 - level(v). Error diffusion and Enhance
+               follow the same order (code only). */
+            else if (pm->S.Diffusion) {
+                int dv = 255 - v - pm->S.Contrast;
                 dv = dv < 0 ? 0 : dv > 255 ? 255 : dv;
-                burn = ErrDiffuse(pm, x, y, 255 - dv);
+                burn = ErrDiffuse(pm, x, y, dv);
             } else if (pm->S.Dither && pm->S.Enhance)
-                burn = EnhanceBurn(pm->S.Matrix, pm->S.Pattern, v, pm->S.Contrast, TRUE, Ul + x, y);
-            else if (pm->S.Dither)                      /* GL358: level n^2 - the usual level (invert.prn) */
+                burn = EnhanceBurn(pm->S.Matrix, pm->S.Pattern, 255 - v, pm->S.Contrast, Ul + x, y);
+            else if (pm->S.Dither)
                 burn = DitherBurn(pm->S.Matrix, pm->S.Pattern,
-                                  pm->S.Matrix * pm->S.Matrix - DitherLevel(pm->S.Matrix, v, pm->S.Contrast), Ul + x, y);
+                                  DitherLevel(pm->S.Matrix, 255 - v, pm->S.Contrast), Ul + x, y);
             else
                 burn = 255 - v >= pm->S.Threshold;
             if (burn)

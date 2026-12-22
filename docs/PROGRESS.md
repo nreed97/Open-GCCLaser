@@ -525,6 +525,17 @@ gditest `cluster invert cluster` now burns just the A–B gap.
   modes; ours at 1000 DPI start at twice GL358's 500 DPI starts, to 1–2 dots (rel 1246, 703 against
   622, 351; center −2245, −393 against −1123, −197).
 
+### Invert levels (Dec 21, driver 0.3.0.52)
+
+Our Invert + Cluster print at 500 DPI on the same unmoved page as GL358's 358-cluster-invert had the
+same start and 591 rows, and the rows through the A–B gap were byte-identical. The grey strip was
+one dither level darker in every bar (61 against 60 dots of 64 in the lightest, and so on). GL358
+inverts the grey first and then takes the usual level, `level(255 − v)`; we took `64 − level(v)`,
+which comes out one higher for almost every grey. The Dec 20 invert print agrees: its 21 levels are
+exactly `63 − level` of the same design's base-grey print, so the earlier "dot for dot" note was wrong.
+0.3.0.52 inverts the grey before halftoning for dither, Enhance and error diffusion (the last two code
+only). gditest's grey design inverted now gives `63 − level` for all 21 greys, as GL358's print does.
+
 ## Still open
 
 See [TEST_PLAN.md](TEST_PLAN.md) for what is still to check. Not built: geometric (non-hairline) thin
