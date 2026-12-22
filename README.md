@@ -28,7 +28,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Job header, pens, pulse frequencies, acceleration runway, RLE rows both ways, head moves, cuts, job end | Done | capture (16 files) |
 | Home / Without Home / Relative / Center start, mirror, Home X offset (25 mm = 491 dots at 500 DPI) | Done | capture + print (250, 500, 1000 DPI); Without Home: byte-identical replay, laser ✓ |
 | Bottom Up (rows sent bottom first) | Done | byte-identical replay of GL358's print, laser ✓ |
-| B/W: Invert (the grey inverted, 255 − v, then halftoned as usual, inside the drawn area or inside each cluster's box with Cluster on; blank dots burn) | Done (levels fixed in 0.3.0.52) | 8×8 Dot: every level of GL358's Dec 20 greystep print and of its Dec 21 cluster strip; Invert + Cluster: rows byte-identical to GL358's apart from those levels (0.3.0.51 print); laser ✓; with error diffusion or Enhance: code |
+| B/W: Invert (the grey inverted, 255 − v, then halftoned as usual, inside the drawn area or inside each cluster's box with Cluster on; blank dots burn) | Done (levels fixed in 0.3.0.52) | 8×8 Dot: every level of GL358's Dec 20 greystep print and of its Dec 21 cluster strip; Invert + Cluster: byte-identical to GL358's file (0.3.0.52); laser ✓; with error diffusion or Enhance: code |
 | B/W: Enhance dithering (2×2 Bayer between levels, from GL358's code) | Done | 8×8 Dot: dot for dot on six bars of GL358's greystep, laser ✓; other sizes: code |
 | Row cutting (first to last burned byte, 8-byte rows), row direction (nearer end) | Done | every row of 25 captures; 1a/1d replays byte-identical |
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |

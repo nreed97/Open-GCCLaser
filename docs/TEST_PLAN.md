@@ -47,7 +47,7 @@ Nothing here goes to the laser: every comparison is a file. The laser checks are
 | Vector modes: Normal, Vector Sorting, Optimization Sorting, All Raster | Same order and pens | capture, print, laser |
 | Manual Color Fill | Byte for byte | capture, laser |
 | Cluster: B/W, Color Fill, Stamp, 3D, Error Diffusion | Same blocks and order | capture, print, laser |
-| Invert with Cluster (each cluster's own box, 0.3.0.51) | Same 591 rows and start as GL358's print of the same page; the A–B gap rows byte-identical, the strip one level darker, fixed in 0.3.0.52 | print (Dec 21) |
+| Invert with Cluster (each cluster's own box, 0.3.0.51; levels 0.3.0.52) | Byte-identical to GL358's file (358-cluster-invert, 500 DPI) | print (Dec 21) |
 | Scaling X / Y | Position and size as GL358 | capture, laser |
 | Rotary (Y scale, offset, field width, page) | Rows, scale and `SC` match | capture, print, laser |
 | Mirror | Same job, mirrored | capture |
@@ -60,8 +60,6 @@ Scaling is left unscaled.
 
 ## Still to check
 
-- [ ] **Invert + Cluster with 0.3.0.52** (the same unmoved page as 358-cluster-invert, 500 DPI): should be
-  byte-identical to GL358's file apart from the job name.
 - [ ] **Code only, low priority:** the dither screens other than 7×7 and 8×8 Dot (Bayer, Corner, other
   sizes), Stucki and Jarvis error diffusion, Enhance at sizes other than 8×8, and Invert with error
   diffusion. They come from GL358's own tables and code; one greystep print each would confirm them.

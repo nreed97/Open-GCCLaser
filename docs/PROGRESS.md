@@ -540,6 +540,9 @@ only). gditest's grey design inverted now gives `63 − level` for all 21 greys,
 Mode, Cluster off, has the same start (`PA1113,351`) as GL358's 3d-gl358, and the 394 rows of the grey
 strip are byte-identical to GL358's, all 20 levels included.
 
+Invert + Cluster check (Dec 21, 0.3.0.52): the same unmoved page printed again is byte-identical to
+GL358's 358-cluster-invert, all 24,349 bytes.
+
 ## Still open
 
 See [TEST_PLAN.md](TEST_PLAN.md) for what is still to check. Not built: geometric (non-hairline) thin
