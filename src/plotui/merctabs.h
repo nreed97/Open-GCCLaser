@@ -96,5 +96,12 @@
 #define IDC_ROTOFF          3602
 #define IDC_ROTPAGE         3603
 #define IDC_ROTWIDTH        3604
+#define IDC_PAPER_X         3605
+#define IDC_PAPER_Y         3606
+#define IDC_UNIT_MM         3607
+#define IDC_UNIT_INCH       3608
+#define IDC_UNIT_L1         3610    /* the five "mm" / "inch" labels: Paper X, Y, Diameter, Offset, Field width */
+#define IDC_UNIT_L5         3614
+#define IDC_PAPER_HELP      3615
 
 #endif

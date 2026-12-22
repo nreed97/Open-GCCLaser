@@ -215,6 +215,9 @@ static BOOL OptionChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
    last files, and a default file. GL358 kept the history in System32\<name>.HIS; ours, and the
    default file, are in %APPDATA%\Open-GCCLaser, which the dialog can write as the user. */
 
+static void PageSize(PPRINTERINFO pPI, int *cx, int *cy);
+static BOOL SetPageSize(PPRINTERINFO pPI, int cx, int cy);
+
 #define HIS_MAX 10
 
 static BOOL AppDir(PWSTR dir, size_t cch)
@@ -334,6 +337,12 @@ static void FileLoad(PMTAB t, HWND hDlg, PCWSTR path)
         HisFill(hDlg);
         return;
     }
+    if (!s.Rotary) {                        /* GL358's FIELD_X / FIELD_Y: the page (rotary: field width) */
+        int fx = (int)GetPrivateProfileIntW(L"PAPER", L"FIELD_X", 0, path);
+        int fy = (int)GetPrivateProfileIntW(L"PAPER", L"FIELD_Y", 0, path);
+        if (fx > 0 && fy > 0)
+            SetPageSize(t->pPI, fx, fy);
+    }
     ApplySettings(t, hDlg, &s);
     HisUpdate(path, TRUE);
     HisFill(hDlg);
@@ -378,14 +387,7 @@ static BOOL FileName(HWND hDlg, PWSTR path, BOOL save)
 /* The page for the file: the job's paper, or the bed. */
 static void FieldSize(PMTAB t, int *fx, int *fy)
 {
-    const DEVMODEW *dm = &(t->pPI->PlotDM.dm);
-
-    *fx = 635000;
-    *fy = 458000;
-    if ((dm->dmFields & DM_PAPERWIDTH) && (dm->dmFields & DM_PAPERLENGTH) && dm->dmPaperWidth > 0 && dm->dmPaperLength > 0) {
-        *fx = dm->dmPaperWidth * 100;       /* 0.1 mm -> 0.001 mm */
-        *fy = dm->dmPaperLength * 100;
-    }
+    PageSize(t->pPI, fx, fy);
 }
 
 static void FileCommand(PMTAB t, HWND hDlg, int id, int code)
@@ -958,20 +960,142 @@ static void StampDrawCurve(PMTAB t, LPDRAWITEMSTRUCT di)
 
 /* ---------------------------------------------------------------- Paper / Rotary */
 
-static void PaperLoad(HWND hDlg, const MSET *s)
+static void PageLoad(PMTAB t, HWND hDlg);
+
+/* GL358's Paper tab: Paper Size X / Y, Unit, and the rotary boxes. Paper Size is the job's page, the
+   same devmode fields the Advanced tab's paper list sets (a custom size, as gditest's page=bed). Unit
+   is how this tab shows lengths; it is kept per user in %APPDATA%\Open-GCCLaser\prefs.ini. */
+#define PAPER_MIN   10000                   /* 0.001 mm: 10 mm, the smallest form the driver takes */
+
+static BOOL UnitInch(void)
 {
-    Check(hDlg, IDC_ROTARY, s->Rotary);
-    SetFixed(hDlg, IDC_ROTDIA, (s->RotaryDia + 5) / 10, 2);    /* the tree keeps 0.01 mm */
-    SetFixed(hDlg, IDC_ROTOFF, (s->RotaryOff + 5) / 10, 2);
-    Check(hDlg, IDC_ROTPAGE, s->RotaryPage);
-    SetFixed(hDlg, IDC_ROTWIDTH, (s->RotaryWidth + 5) / 10, 2);
+    WCHAR ini[MAX_PATH];
+    return AppFile(L"prefs.ini", ini, MAX_PATH) && GetPrivateProfileIntW(L"PAPER", L"UNIT", 0, ini) == 1;
 }
 
-static BOOL PaperChange(HWND hDlg, int id, int code, MSET *s)
+static void UnitSave(BOOL inch)
+{
+    WCHAR ini[MAX_PATH];
+    if (AppFile(L"prefs.ini", ini, MAX_PATH))
+        WritePrivateProfileStringW(L"PAPER", L"UNIT", inch ? L"1" : L"0", ini);
+}
+
+static void SetLen(HWND hDlg, int id, int um, BOOL inch)      /* mm with 2 decimals, inch with 3 */
+{
+    if (inch)
+        SetFixed(hDlg, id, (int)(((LONGLONG)um * 10 + 127) / 254), 3);
+    else
+        SetFixed(hDlg, id, (um + 5) / 10, 2);
+}
+
+static BOOL ParseLen(HWND hDlg, int id, BOOL inch, int *um)
 {
     int v;
+    if (!ParseFixed(hDlg, id, inch ? 3 : 2, &v))
+        return FALSE;
+    *um = inch ? (int)(((LONGLONG)v * 254 + 5) / 10) : v * 10;
+    return TRUE;
+}
+
+static POPTITEM FormItem(PPRINTERINFO pPI)
+{
+    UINT i;
+    for (i = 0; pPI->pOptItem && i < pPI->cOptItem; i++)
+        if (pPI->pOptItem[i].DMPubID == DMPUB_FORMNAME)
+            return &pPI->pOptItem[i];
+    return NULL;
+}
+
+/* The job's page now: a paper just picked on the Advanced tab, else the devmode's. 0.001 mm. */
+static void PageSize(PPRINTERINFO pPI, int *cx, int *cy)
+{
+    POPTITEM pOI = FormItem(pPI);
+    const DEVMODEW *dm = &pPI->PlotDM.dm;
+
+    if (pOI && (pOI->Flags & OPTIF_CHANGEONCE) && pPI->pFI1Base && pOI->pOptType &&
+        pOI->Sel >= 0 && pOI->Sel < pOI->pOptType->Count) {
+        const FORM_INFO_1 *f = pPI->pFI1Base + pOI->pOptType->pOptParam[pOI->Sel].lParam;
+        *cx = f->Size.cx;
+        *cy = f->Size.cy;
+        return;
+    }
+    *cx = 635000;
+    *cy = 458000;
+    if (dm->dmPaperWidth > 0 && dm->dmPaperLength > 0) {
+        *cx = dm->dmPaperWidth * 100;       /* 0.1 mm -> 0.001 mm */
+        *cy = dm->dmPaperLength * 100;
+    }
+}
+
+/* Paper Size typed in: a custom page of that size, as GL358 sets it. The Advanced tab's paper list
+   isn't applied over it unless a paper is picked there again. */
+static BOOL SetPageSize(PPRINTERINFO pPI, int cx, int cy)
+{
+    DEVMODEW *dm = &pPI->PlotDM.dm;
+    POPTITEM pOI = FormItem(pPI);
+    LONG dx = pPI->pPlotGPC ? pPI->pPlotGPC->DeviceSize.cx : 635000;
+    LONG dy = pPI->pPlotGPC ? pPI->pPlotGPC->DeviceSize.cy : 458000;
+
+    if (!(pPI->Flags & PIF_DOCPROP) || cx < PAPER_MIN || cy < PAPER_MIN ||
+        !((cx <= dx && cy <= dy) || (cy <= dx && cx <= dy)))
+        return FALSE;
+    dm->dmFields     |= DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
+    dm->dmFields     &= ~DM_FORMNAME;
+    dm->dmPaperSize   = DMPAPER_USER;
+    dm->dmPaperWidth  = (short)((cx + 50) / 100);
+    dm->dmPaperLength = (short)((cy + 50) / 100);
+    dm->dmFormName[0] = 0;
+    if (pOI)
+        pOI->Flags &= ~OPTIF_CHANGEONCE;
+    return TRUE;
+}
+
+static void PaperLoad(PMTAB t, HWND hDlg, const MSET *s)
+{
+    BOOL inch = UnitInch();
+    BOOL rotPage = s->Rotary && s->RotaryPage;
+    int cx, cy, k;
+
+    PageSize(t->pPI, &cx, &cy);
+    if (rotPage) {                          /* the page the job gets: field width x pi x diameter */
+        cx = s->RotaryWidth;
+        cy = (int)(((LONGLONG)s->RotaryDia * 31416 + 5000) / 10000);
+    }
+    SetLen(hDlg, IDC_PAPER_X, cx, inch);
+    SetLen(hDlg, IDC_PAPER_Y, cy, inch);
+    EnableWindow(GetDlgItem(hDlg, IDC_PAPER_X), !rotPage && (t->pPI->Flags & PIF_DOCPROP));
+    EnableWindow(GetDlgItem(hDlg, IDC_PAPER_Y), !rotPage && (t->pPI->Flags & PIF_DOCPROP));
+    CheckRadioButton(hDlg, IDC_UNIT_MM, IDC_UNIT_INCH, inch ? IDC_UNIT_INCH : IDC_UNIT_MM);
+    for (k = IDC_UNIT_L1; k <= IDC_UNIT_L5; k++)
+        SetDlgItemTextW(hDlg, k, inch ? L"inch" : L"mm");
+    Check(hDlg, IDC_ROTARY, s->Rotary);
+    SetLen(hDlg, IDC_ROTDIA, s->RotaryDia, inch);
+    SetLen(hDlg, IDC_ROTOFF, s->RotaryOff, inch);
+    Check(hDlg, IDC_ROTPAGE, s->RotaryPage);
+    SetLen(hDlg, IDC_ROTWIDTH, s->RotaryWidth, inch);
+    SetDlgItemTextW(hDlg, IDC_PAPER_HELP,
+        L"Paper Size is the job's page, as picking a paper on the Advanced tab is (the bed is 635 x 458 mm). "
+        L"With Rotary Fixture and Page on, the page is the field width x pi x the diameter.");
+}
+
+static BOOL PaperChange(PMTAB t, HWND hDlg, int id, int code, MSET *s)
+{
+    BOOL inch = UnitInch();
+    int v, cx, cy;
 
     switch (id) {
+    case IDC_UNIT_MM:
+    case IDC_UNIT_INCH:
+        if (code == BN_CLICKED && IsOn(hDlg, id) && (id == IDC_UNIT_INCH) != inch) {
+            UnitSave(id == IDC_UNIT_INCH);
+            PageLoad(t, hDlg);              /* the same lengths in the other unit */
+        }
+        return FALSE;
+    case IDC_PAPER_X:
+    case IDC_PAPER_Y:
+        if (code == EN_CHANGE && ParseLen(hDlg, IDC_PAPER_X, inch, &cx) && ParseLen(hDlg, IDC_PAPER_Y, inch, &cy))
+            SetPageSize(t->pPI, cx, cy);
+        return FALSE;
     case IDC_ROTARY:
         s->Rotary = IsOn(hDlg, IDC_ROTARY);
         return code == BN_CLICKED;
@@ -979,19 +1103,19 @@ static BOOL PaperChange(HWND hDlg, int id, int code, MSET *s)
         s->RotaryPage = IsOn(hDlg, IDC_ROTPAGE);
         return code == BN_CLICKED;
     case IDC_ROTDIA:
-        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTDIA, 2, &v) || v < 100 || v > 30000)
+        if (code != EN_CHANGE || !ParseLen(hDlg, IDC_ROTDIA, inch, &v) || v < 1000 || v > 300000)
             return FALSE;
-        s->RotaryDia = v * 10;
+        s->RotaryDia = v;
         return TRUE;
     case IDC_ROTOFF:
-        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTOFF, 2, &v) || v > 30000)
+        if (code != EN_CHANGE || !ParseLen(hDlg, IDC_ROTOFF, inch, &v) || v > 300000)
             return FALSE;
-        s->RotaryOff = v * 10;
+        s->RotaryOff = v;
         return TRUE;
     case IDC_ROTWIDTH:
-        if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_ROTWIDTH, 2, &v) || v < 1000 || v > 100000)
+        if (code != EN_CHANGE || !ParseLen(hDlg, IDC_ROTWIDTH, inch, &v) || v < 10000 || v > 1000000)
             return FALSE;
-        s->RotaryWidth = v * 10;
+        s->RotaryWidth = v;
         return TRUE;
     }
     return FALSE;
@@ -1012,7 +1136,7 @@ static void PageLoad(PMTAB t, HWND hDlg)
     case IDD_MERC_ADVANCE: AdvanceLoad(hDlg, &s); break;
     case IDD_MERC_RASTER:  RasterLoad(hDlg, &s, Clamp(MercUIDiffusionSel(t->pPI), 0, 2)); break;
     case IDD_MERC_STAMP:   StampLoad(hDlg, &s); break;
-    case IDD_MERC_PAPER:   PaperLoad(hDlg, &s); break;
+    case IDD_MERC_PAPER:   PaperLoad(t, hDlg, &s); break;
     }
     t->Loading--;
 }
@@ -1032,7 +1156,7 @@ static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
     case IDD_MERC_ADVANCE: put = AdvanceChange(hDlg, id, code, &s); break;
     case IDD_MERC_RASTER:  put = RasterChange(hDlg, id, code, &s); break;
     case IDD_MERC_STAMP:   put = StampChange(hDlg, id, code, &s); break;
-    case IDD_MERC_PAPER:   put = PaperChange(hDlg, id, code, &s); break;
+    case IDD_MERC_PAPER:   put = PaperChange(t, hDlg, id, code, &s); break;
     case IDD_MERC_PEN:
         if (code == BN_CLICKED && id == IDC_PEN_COLOR) {
             PenPickColour(t, hDlg);

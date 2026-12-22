@@ -391,6 +391,13 @@ static DWORD WINAPI Driver(LPVOID unused)
         Expect(L"Raster tab back in B/W", TabIndex(sheet, L"Raster") >= 0 ? L"shown" : L"not there", L"shown");
         pg = Tab(sheet, L"Paper / Rotary");                     /* Paper / Rotary: field width over */
         SetDlgItemTextW(pg, 3604, L"142.88");                   /* the tree's old 16-bit range */
+        CheckRadioButton(pg, 3607, 3608, 3608); Click(pg, 3608);  /* Unit: inch */
+        GetDlgItemTextW(pg, 3604, buf, 64); Expect(L"field width in inch", buf, L"5.625");
+        GetDlgItemTextW(pg, 3610, buf, 64); Expect(L"unit label", buf, L"inch");
+        CheckRadioButton(pg, 3607, 3608, 3607); Click(pg, 3607);  /* back to mm */
+        GetDlgItemTextW(pg, 3604, buf, 64); Expect(L"field width in mm", buf, L"142.88");
+        SetDlgItemTextW(pg, 3605, L"600.00");                   /* Paper Size: a 600 x 400 mm page */
+        SetDlgItemTextW(pg, 3606, L"400.00");
         pg = Mode >= 3 ? NULL : Tab(sheet, L"Advanced");                 /* Advanced (tree); not in prefs */
         if (!pg)
             wprintf(L"  (Advanced tab not opened)\n");
@@ -435,6 +442,8 @@ static DWORD WINAPI Driver(LPVOID unused)
         swprintf(buf, 64, L"%d", GetScrollPos(GetDlgItem(pg, 3533), SB_CTL)); Expect(L"stamp length bar", buf, L"15");
         pg = Tab(sheet, L"Paper / Rotary");
         GetDlgItemTextW(pg, 3604, buf, 64); Expect(L"field width", buf, L"142.88");
+        GetDlgItemTextW(pg, 3605, buf, 64); Expect(L"paper size X", buf, L"600.00");
+        GetDlgItemTextW(pg, 3606, buf, 64); Expect(L"paper size Y", buf, L"400.00");
         PropSheet_PressButton(sheet, PSBTN_CANCEL);
     }
     return 0;
@@ -597,6 +606,9 @@ done:
         if (s->RotaryWidth != 142880 || !s->Cluster || s->ClusterDist != 15500 || s->ScaleX != 10 || s->ScaleY != -10)
             Failures++;
         if (s->Pen[2].R != 10 || s->Pen[2].G != 20 || s->Pen[2].B != 30)
+            Failures++;
+        wprintf(L"devmode: paper %d x %d (0.1 mm), size %d\n", out->dmPaperWidth, out->dmPaperLength, out->dmPaperSize);
+        if (out->dmPaperWidth != 6000 || out->dmPaperLength != 4000 || out->dmPaperSize != DMPAPER_USER)
             Failures++;
         if (s->Dpi != 250 || !s->Mirror || s->Contrast != 51 || s->Pen[0].Speed != 123 ||
             s->Pen[0].Power != 37 || s->Pen[1].Power != 0 || s->Pen[0].Ramp || s->Pen[1].Ramp || !s->Pen[2].Ramp)

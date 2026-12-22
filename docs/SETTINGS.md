@@ -22,7 +22,7 @@ What the tabs show, and where:
 | Option | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Invert, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea`, `Invert` |
 | Pens | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. No Auto Focus: GL358 doesn't show it for the Mercury (the machine's panel button does it). | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
 | Advance | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Scaling X / Y sliders, Vector Function, Cluster | `Position`, `BottomUp`, `ScaleX`, `ScaleY`, `VectorMode`, `Cluster`, `ClusterDistance` |
-| Paper / Rotary | Rotary Fixture, Diameter, Offset and Field width (mm), field width × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Width`, `Page` |
+| Paper / Rotary | Paper Size X / Y (the job's page, a custom size; the same devmode fields as the Advanced tab's paper list), Unit (Metric / Imperial: how this tab shows lengths, kept per user in `%APPDATA%\Open-GCCLaser\prefs.ini`), Rotary Fixture, Diameter, Offset and Field width, field width × π × diameter page (Paper Size then shows that page, greyed) | devmode paper size; `[Rotary]` `Enable`, `Diameter`, `Offset`, `Width`, `Page` |
 | Raster (Black & White mode only, as GL358) | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
 | Stamp (Stamp mode only, as GL358) | Pitch (mm), GL358's two Adjusting bars (Curve, Length) with its bar graph, and Default Values; the 16 levels themselves are on the Advanced tab | `[Stamp]` `Pitch`, `Level1`…`Level16` |
 
@@ -48,7 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out. Image Tuning (−20…+20 on GL358's Paper tab) changes nothing for the Mercury: GL358 jobs at −20, 0 and +20 are byte-identical (Dec 21), and its render code never reads the value.
+setting behind them (border, enhanced vector, dual head, image tuning) are left out. Image Tuning (−20…+20 on GL358's Paper tab) changes nothing for the Mercury: GL358 jobs at −20, 0 and +20 are byte-identical (Dec 21), and its render code never reads the value.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in

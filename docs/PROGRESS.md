@@ -489,3 +489,12 @@ stores it in the devmode (0xcd8) and GL358_MER.dll copies it next to the laser t
 raster code only reads the table entries after it. Three GL358 captures of the same B/W job at
 1000 DPI (1221 bidirectional rows) with Image Tuning −20, 0 and +20 are byte-identical, so the driver
 leaves it out.
+
+### Paper Size and Unit (Dec 21, driver 0.3.0.49)
+
+The Paper / Rotary tab gets GL358's Paper Size X / Y boxes and Unit (Metric / Imperial). Paper Size
+writes the job's page into the devmode as a custom size (`DMPAPER_USER`, as gditest's `page=bed`), and
+stops the Advanced tab's paper list from applying over it unless a paper is picked there again. With
+Rotary Fixture and Page on, the boxes show the rotary page (field width × π × diameter), greyed.
+Loading a GL358 .MER file now applies its FIELD_X / FIELD_Y as the page (rotary off). Unit changes how
+the tab shows lengths (inch with 3 decimals) and is kept per user in prefs.ini, not in the job.

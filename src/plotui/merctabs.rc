@@ -139,17 +139,27 @@ STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
 FONT 8, "MS Shell Dlg"
 CAPTION "Paper / Rotary"
 BEGIN
-    GROUPBOX        "Rotary Parameter", -1, 7, 7, 180, 102
-    AUTOCHECKBOX    "Rotary Fixture", IDC_ROTARY, 14, 20, 160, 10, WS_GROUP | WS_TABSTOP
-    LTEXT           "Diameter :", -1, 14, 38, 40, 8
-    EDITTEXT        IDC_ROTDIA, 58, 36, 48, 14, ES_AUTOHSCROLL | WS_GROUP
-    LTEXT           "mm", -1, 110, 38, 30, 8
-    LTEXT           "Offset :", -1, 14, 56, 40, 8
-    EDITTEXT        IDC_ROTOFF, 58, 54, 48, 14, ES_AUTOHSCROLL
-    LTEXT           "mm", -1, 110, 56, 30, 8
-    LTEXT           "Field width :", -1, 14, 74, 42, 8
-    EDITTEXT        IDC_ROTWIDTH, 58, 72, 48, 14, ES_AUTOHSCROLL
-    LTEXT           "mm", -1, 110, 74, 30, 8
-    AUTOCHECKBOX    "Page: field width x pi x diameter", IDC_ROTPAGE, 14, 92, 166, 10, WS_GROUP | WS_TABSTOP
-    LTEXT           "Paper size: choose the form on the Advanced tab (Paper Size).", -1, 7, 118, 296, 8
+    GROUPBOX        "Paper Size", -1, 7, 7, 148, 52
+    LTEXT           "X :", -1, 18, 22, 20, 8
+    EDITTEXT        IDC_PAPER_X, 42, 20, 56, 14, ES_AUTOHSCROLL | WS_GROUP
+    LTEXT           "mm", IDC_UNIT_L1, 102, 22, 30, 8
+    LTEXT           "Y :", -1, 18, 40, 20, 8
+    EDITTEXT        IDC_PAPER_Y, 42, 38, 56, 14, ES_AUTOHSCROLL
+    LTEXT           "mm", IDC_UNIT_L1 + 1, 102, 40, 30, 8
+    GROUPBOX        "Unit", -1, 162, 7, 141, 52
+    AUTORADIOBUTTON "Metric (mm)", IDC_UNIT_MM, 172, 21, 120, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Imperial (inch)", IDC_UNIT_INCH, 172, 38, 120, 10
+    GROUPBOX        "Rotary Parameter", -1, 7, 66, 296, 98
+    AUTOCHECKBOX    "Rotary Fixture", IDC_ROTARY, 14, 79, 160, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "Diameter :", -1, 14, 97, 40, 8
+    EDITTEXT        IDC_ROTDIA, 58, 95, 56, 14, ES_AUTOHSCROLL | WS_GROUP
+    LTEXT           "mm", IDC_UNIT_L1 + 2, 118, 97, 30, 8
+    LTEXT           "Offset :", -1, 14, 115, 40, 8
+    EDITTEXT        IDC_ROTOFF, 58, 113, 56, 14, ES_AUTOHSCROLL
+    LTEXT           "mm", IDC_UNIT_L1 + 3, 118, 115, 30, 8
+    LTEXT           "Field width :", -1, 14, 133, 42, 8
+    EDITTEXT        IDC_ROTWIDTH, 58, 131, 56, 14, ES_AUTOHSCROLL
+    LTEXT           "mm", IDC_UNIT_L5, 118, 133, 30, 8
+    AUTOCHECKBOX    "Page: field width x pi x diameter", IDC_ROTPAGE, 14, 150, 200, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "", IDC_PAPER_HELP, 7, 170, 296, 26
 END
