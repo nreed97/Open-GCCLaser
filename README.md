@@ -48,7 +48,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Scaling X / Y (Advance Setting, n/1000 bigger or smaller) | Done (0.3.0.42; sliders ±50 in 0.3.0.43) | rule from GL358's code, matches the scaling captures' position and size; laser ✓ (test 7) |
 | Enhanced Vector, SmartCenter | Out of scope | hidden on the Mercury (GL358_MER.ini: SmartCenter `SHOW = 0`, no Enhanced Vector section); not on the user's GL358 Advance tab |
 | Paper Size X / Y, Unit; Image Tuning | Done (0.3.0.49); Image Tuning left out | Image Tuning: GL358's jobs at −20, 0, +20 are byte-identical |
-| Geometric thin lines as cuts | Not done | — |
+| Thin outlines that aren't Hairline (e.g. 0.1 mm) | Engraved, not cut | GL358's code cuts every stroke Windows hands its stroke handler; a print will show whether that includes these ([TEST_PLAN.md](docs/TEST_PLAN.md)) |
 
 The **rotary fixture is required** in the finished driver. Its job format is done, and the driver
 reports the rotary page (field width, 440 mm by default, × π × diameter) itself when Rotary fixture is on.

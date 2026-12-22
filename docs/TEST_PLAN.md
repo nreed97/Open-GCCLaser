@@ -60,6 +60,12 @@ Scaling is left unscaled.
 
 ## Still to check
 
+- [ ] **Thin outlines that aren't Hairline.** Four red rectangles (about 20 mm, no fill) with outlines
+  Hairline, 0.05 mm, 0.1 mm and 0.5 mm, B/W defaults, printed to file through both drivers. GL358's
+  stroke handler (DrvStrokePath 0x408815 → StrokeVector 0x408c9e) never reads the line width, so any
+  stroke Windows hands it becomes a cut; ours cuts only hairlines and engraves the rest. The print shows
+  which outlines reach the stroke handler: if GL358 cuts the thin ones, MercStrokePath should cut every
+  stroke as GL358 does.
 - [ ] **Code only, low priority:** the dither screens other than 7×7 and 8×8 Dot (Bayer, Corner, other
   sizes), Stucki and Jarvis error diffusion, Enhance at sizes other than 8×8, and Invert with error
   diffusion. They come from GL358's own tables and code; one greystep print each would confirm them.
