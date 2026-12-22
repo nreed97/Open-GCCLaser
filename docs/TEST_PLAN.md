@@ -42,7 +42,7 @@ Nothing here goes to the laser: every comparison is a file. The laser checks are
 | 7×7 Dot dither, Floyd error diffusion | Byte for byte | print (CorelDRAW pixels replayed) |
 | Invert (levels: 0.3.0.52), Enhance, Bottom Up | Every level of GL358's greystep | capture, laser |
 | PPI 350 … 800 | Every value and frequency | capture (Dec 21) |
-| 3D levels (nearest of 200 levels × power) | All 20 bars (0.3.0.50) | print (Dec 21) |
+| 3D levels (nearest of 200 levels × power) | All 20 bars; at 500 DPI the strip's 394 rows are byte-identical to GL358's (0.3.0.50) | print (Dec 21) |
 | Stamp shoulder (GL358's rule), Adjusting bars (Curve, Length) | Byte for byte; every pixel on GL358's level | capture, print (Dec 19, Dec 21) |
 | Vector modes: Normal, Vector Sorting, Optimization Sorting, All Raster | Same order and pens | capture, print, laser |
 | Manual Color Fill | Byte for byte | capture, laser |
@@ -60,8 +60,6 @@ Scaling is left unscaled.
 
 ## Still to check
 
-- [ ] **3D bars at 500 DPI** (Dec 21 page, unmoved, **3D Mode** on the Option tab): should be
-  byte-identical to `3d-gl358.prn`. The first try (`3d-ogl.prn`, Dec 21) came out in Black & White mode.
 - [ ] **Invert + Cluster with 0.3.0.52** (the same unmoved page as 358-cluster-invert, 500 DPI): should be
   byte-identical to GL358's file apart from the job name.
 - [ ] **Code only, low priority:** the dither screens other than 7×7 and 8×8 Dot (Bayer, Corner, other

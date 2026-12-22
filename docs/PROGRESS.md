@@ -536,6 +536,10 @@ exactly `63 − level` of the same design's base-grey print, so the earlier "dot
 0.3.0.52 inverts the grey before halftoning for dither, Enhance and error diffusion (the last two code
 only). gditest's grey design inverted now gives `63 − level` for all 21 greys, as GL358's print does.
 
+3D check (Dec 21, 0.3.0.52 installed, 3D rules from 0.3.0.50): our 500 DPI print of the cluster page in 3D
+Mode, Cluster off, has the same start (`PA1113,351`) as GL358's 3d-gl358, and the 394 rows of the grey
+strip are byte-identical to GL358's, all 20 levels included.
+
 ## Still open
 
 See [TEST_PLAN.md](TEST_PLAN.md) for what is still to check. Not built: geometric (non-hairline) thin

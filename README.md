@@ -34,7 +34,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | B/W: 8×8 Dot dither, colour → grey weights, non-pen colours on pen 1 | Done | print (25/25 grey squares) |
 | B/W: other screens (2×2–8×8; Dot, Bayer, Corner) | Done | 7×7 Dot: byte-identical replay; others: code |
 | B/W: error diffusion (Floyd, Stucki, Jarvis) | Done | Floyd: byte-identical replay; others: code |
-| 3D mode (grey → nearest of 200 power levels × pen power) | Done | capture; print: all 20 bars (0.3.0.50) |
+| 3D mode (grey → nearest of 200 power levels × pen power) | Done | capture; print: 20 grey bars byte-identical to GL358's at 500 DPI (0.3.0.50) |
 | Stamp mode: shoulder ramp, GL358's Adjusting bars (Curve, Length) | Done | 4 captures + prints, byte for byte; bars: every pixel on GL358's level |
 | Rotary fixture (Y scale, offset, no park move; field width (440 mm) × π·d page like GL358) | Done | capture (3 files); print: same rows and scale (≤ 1 dot page scaling difference, accepted); laser ✓ (142.88 mm field on an 88.4 mm glass) |
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
