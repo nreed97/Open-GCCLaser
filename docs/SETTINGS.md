@@ -48,7 +48,7 @@ from 1 (1 B/W, 2 Manual Color Fill, 3 3D, 4 Stamp); `PENnBLOWR` is the pen's Ram
 `[OPENGCCLASER]` section that GL358 ignores. `tools/mertest` round-trips a file.
 
 Only in the tree: the paper size, `OriginLenMax` / `OriginOffset`. GL358 controls with no driver
-setting behind them (border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out.
+setting behind them (border, enhanced vector, paper size and units on GL358's Paper tab, dual head, image tuning) are left out. Image Tuning (−20…+20 on GL358's Paper tab) changes nothing for the Mercury: GL358 jobs at −20, 0 and +20 are byte-identical (Dec 21), and its render code never reads the value.
 
 The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255 (+10 → 51, +50 → 255).
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in

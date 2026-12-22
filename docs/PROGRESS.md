@@ -481,3 +481,11 @@ Option, Pens, Advance, Raster, Stamp and Paper / Rotary (GL358 uses short names 
 - Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, a
   custom shoulder curve.
 - Phase 5 installer, more laser tests. (Auto Focus isn't on GL358's Mercury Pen tab: out of scope.)
+
+### Image Tuning (Dec 21)
+
+GL358's Paper tab has an Image Tuning slider (−20…+20, `[IMAGE_TUNING]` in GL358_MER.ini). The UI
+stores it in the devmode (0xcd8) and GL358_MER.dll copies it next to the laser tuning table, but the
+raster code only reads the table entries after it. Three GL358 captures of the same B/W job at
+1000 DPI (1221 bidirectional rows) with Image Tuning −20, 0 and +20 are byte-identical, so the driver
+leaves it out.
