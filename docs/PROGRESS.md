@@ -445,6 +445,6 @@ the Advance tab's help text is set at run time: dialog text stops at 255 charact
 - Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto
   Focus are hidden on the Mercury; dual head is out of scope: single-head machine.)
 - Geometric thin lines as cuts (only cosmetic hairlines count today).
-- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, `PI700` for 750, a
+- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, a
   custom shoulder curve.
 - Phase 5 installer, more laser tests. (Auto Focus isn't on GL358's Mercury Pen tab: out of scope.)

@@ -178,8 +178,11 @@ Each needs only a GL358 print, with the one setting changed.
   multiple of 8 bytes. `widths.svg` (4a) is still a useful check.
 - [ ] **Other DPIs in Home mode.** The same box at 250 and 1000 DPI, Home: is the X offset still 25 mm
   and the park point still 660 mm?
-- [ ] **PPI 750.** Set PPI 750 and check whether the file says `PI700` again (and what other values
-  do).
+- [x] **PPI 750.** Dec 21 captures (ppi-350 … ppi-800): files labelled 350 / 500 / 600 say `PI350`,
+  700 says `PI700`, 750 / 800 say `PI750`. The `PI` value and its frequencies (`*U..R`, `*U..V`, `*M..F`)
+  for 350, 700 and 750 match our formula exactly (500 matched in the earlier penppi capture). So 750 is
+  sent as 750; the old `PI700` and the 500 / 600 / 800 files look like GL358 not taking the typed value,
+  not a rule (asked the user how the value was entered).
 - [ ] **Custom shoulder curve.** Move the Adjusting-bar sliders on the Stamp page and print a stamp
   design. This should show how the sliders map to the 16 `Level` values.
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
