@@ -506,3 +506,15 @@ A 3D print of 20 grey bars (5–100 %, pen power 50 %) from each driver had the 
 its 200 levels, `round(d × 199 / 255)` (d = 255 − grey), where we rounded `d × 200 / 255` down; then
 × power / 100 as before. With CorelDRAW's greys for the bars the new rule gives GL358's 20 levels.
 Relative and Center were compared on the same page: same rows as Home, starts as GL358's.
+
+### Cluster in 3D, Error Diffusion and Invert (Dec 21, driver 0.3.0.51)
+
+GL358 and our driver printed the same page (a 20-bar grey strip and cluster.pdf's four squares, A and B
+5 mm apart) with Cluster on in 3D, Error Diffusion and Invert. 3D and Error Diffusion: the same two
+clusters in the same order, ours at 1000 DPI exactly twice GL358's 500 DPI (1181 / 788 rows against
+591 / 394, widths to 1 dot). Invert differed: GL358 inverts inside each cluster's box, so the strip
+becomes its negative, the A+B cluster burns only the gap between the squares (98 × 197 dots), and the
+lone squares C and D (each its own box, all black) and everything between clusters stay blank. We
+inverted the whole drawn area. 0.3.0.51 does as GL358 when Cluster is on (ErrDiffusePage burns a blank
+dot only inside a cluster box); with Cluster off the whole area is inverted, as the Dec 20 capture shows.
+gditest `cluster invert cluster` now burns just the A–B gap.

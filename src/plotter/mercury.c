@@ -1178,7 +1178,20 @@ static void SortNearest(MVEC *v, ULONG n, int hx, int hy)
    from its top to its bottom (blank rows too, so error is never reset between rows), x counted from
    the area's left edge and error stopping at its edges. The bands stored darkness (one byte per dot);
    this replaces those rows with 1-bit rows spanning the area. Checked dot for dot against GL358's 1a
-   (Floyd) print of greystep. Invert (any halftone) uses the same pass: the area's blank dots burn. */
+   (Floyd) print of greystep. Invert (any halftone) uses the same pass: the area's blank dots burn.
+   With Cluster on, GL358 inverts inside each cluster's box instead (Dec 21 358-cluster-invert: the gap
+   between two clustered squares burns, lone squares and the space between clusters stay blank). */
+static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp);
+
+static BOOL InCluster(const MPASS *ps, ULONG np, LONG x, LONG y)
+{
+    ULONG k;
+    for (k = 0; k < np; k++)
+        if (!ps[k].Rest && x >= ps[k].l && x < ps[k].r && y >= ps[k].t && y < ps[k].b)
+            return TRUE;
+    return FALSE;
+}
+
 static BOOL ErrDiffusePage(PMERCPDEV pm)
 {
     LONG Ul = pm->UL, Ur = pm->UR, W, y, x;
@@ -1187,6 +1200,8 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
     BYTE *dark = NULL, *bits = NULL, *tmp = NULL;
     int K = (pm->S.Diffusion == 1) ? 2 : 3;
     BOOL ok = FALSE;
+    MPASS *cl = NULL;                                   /* Invert + Cluster: the cluster boxes */
+    ULONG ncl = 0;
 
     MercTrace("ErrDiffusePage: area %ld,%ld - %ld,%ld", pm->UL, pm->UT, pm->UR, pm->UB);
 
@@ -1210,6 +1225,8 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
     tmp = (BYTE *)LocalAlloc(LMEM_FIXED, maxb ? maxb : 1);
     if (!pm->Ed || !dark || !bits || !tmp)
         goto out;
+    if (pm->S.Invert && pm->S.Cluster && !(cl = MakePasses(pm, &ncl)))
+        goto out;
     pm->Row = NULL;
     pm->nRow = pm->cRow = 0;
     for (i = 0, y = pm->UT; y < pm->UB; y++) {
@@ -1232,7 +1249,7 @@ static BOOL ErrDiffusePage(PMERCPDEV pm)
             if (!pm->S.Invert)
                 burn = ErrDiffuse(pm, x, y, v);
             else if (!v)                                /* Invert: blank (and white) dots burn */
-                burn = TRUE;
+                burn = !cl || InCluster(cl, ncl, Ul + x, y);
             else if (pm->S.Diffusion) {                 /* not checked against GL358 */
                 int dv = v - pm->S.Contrast;
                 dv = dv < 0 ? 0 : dv > 255 ? 255 : dv;
@@ -1258,6 +1275,7 @@ out:
                 LocalFree(old[i].Rle);
         LocalFree(old);
     }
+    if (cl) LocalFree(cl);
     if (dark) LocalFree(dark);
     if (bits) LocalFree(bits);
     if (tmp) LocalFree(tmp);

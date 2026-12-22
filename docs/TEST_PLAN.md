@@ -209,6 +209,9 @@ Each needs only a GL358 print, with the one setting changed.
   the other (stamp1, Cluster off: one). 0.3.0.44 clusters the one-pen modes too. Our print
   (stamp-cluster1k, 0.3.0.49, page moved, bars at default): the same two passes, first a block
   590 dots wide and 591 rows, then the rest (630 rows), each edge within 1 dot of GL358's.
+- [x] **Cluster in 3D, Error Diffusion and Invert.** Dec 21 358-cluster-* / ogl-cluster-*: 3D and ED match
+  (same clusters and order, at twice the scale). Invert: GL358 inverts inside each cluster's box;
+  fixed in 0.3.0.51 (PROGRESS.md).
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
   **Bottom Up**: one print each with the basic design, to learn what they send.
 - [x] **Dec 20 captures (GL358, CorelDRAW, greystep / vectest / rotary50; not in the repo):**
