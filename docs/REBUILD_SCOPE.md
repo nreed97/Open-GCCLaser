@@ -5,8 +5,9 @@ Started 2026-10-29 as a static analysis of the v3.58 driver files; kept up to da
 How to read it:
 - **§1** describes GL358.
 - **§2** is the current reference for the wire protocol and GL358's rendering rules, with the addresses they came from. Code changes that follow a new rule go here too.
-- **§3–§4** are the original options and plan, kept for history. Option B (a native driver) was chosen; its plan and status are in [OPTION_B_NATIVE_DRIVER_PLAN.md](OPTION_B_NATIVE_DRIVER_PLAN.md) and [PROGRESS.md](PROGRESS.md).
-- **§5** lists risks.
+- **§3** lists risks.
+
+The project rebuilt GL358 as a native driver on Microsoft's MSPLOT sample (the sample's WDK 8.0 source is archived in `github.com/microsoftarchive/msdn-code-gallery-microsoft`, "MSPLOT Plotter Driver Sample"). The alternatives considered at the start, a standalone job sender and a 32-bit VM, are in the git history of this file.
 
 ---
 
@@ -17,7 +18,7 @@ How to read it:
 | `GL358_MER.dll` | **Rendering DLL.** 32-bit (i386) *user-mode* GDI printer driver (exports `DrvEnableDriver`, `DrvQueryDriverInfo`, `DrvDisableDriver`; imports `Eng*`/`PATHOBJ_*`/`CLIPOBJ_*` from GDI32 and `WritePrinter` from winspool). Built 2007-01-25. |
 | `GL358_MERUI.dll` | **UI DLL.** Property sheets: pen table, DPI, modes, position, etc. (`DrvDocumentPropertySheets`, `DrvDeviceCapabilities`, `DrvConvertDevMode`…). Reads/writes `.MER` parameter files. |
 | `GL358.PCD` | Plotter characterization data. Magic `Plot`, model name "GCC Mercury (Laser)", init string `;BP;IN;SP0;`, paper sizes. This is the binary format made by Microsoft's **`plotgpc.exe`**. |
-| `GL358_MER.ini` | Machine profile: DPI list, 16-pen defaults, bed size, compression, frequency limits, shoulder table (see §3). |
+| `GL358_MER.ini` | Machine profile: DPI list, 16-pen defaults, bed size, compression, frequency limits, shoulder table. |
 | `GL358LNG.ini`, `GL358MLNG.ini` | UTF-16 UI string tables (multi-language). |
 | `GL358.inf` | Win2000/XP plotter-class INF. **x86 only** (`SourceDisksNames.x86`). |
 
@@ -142,12 +143,12 @@ Found from `tests/rotary/` (GL358, 500 DPI, Home) and GL358_MER.dll / GL358_MERU
 - A pen with Vector unticked drops its vector paths (the pen 2 outline is absent from -6, -8 and -stamp), the same way Raster-off drops raster.
 - The third frequency branch (300 < V ≤ 6000 → F = 6000) is confirmed by capture -6 (30 % → 340/340/6000).
 
-### Still unknown (needs captures with one setting changed; see [TEST_PLAN.md](TEST_PLAN.md) §4)
-- The Home X offset and park point at other DPIs (only 500 DPI captured; assumed to be 25 mm and 660 mm).
-- ~~`RS` bit~~: solved Dec 19, it is the per-pen Ramp checkbox (see the header table).
-- Why 750 became `PI700`.
-- Stamp shoulder: rule read from the code (see the raster section) and checked at 250 and 500 DPI. Still unchecked: a non-default Adjusting-bar curve.
-- Color-Fill mode, invert, Without Home, Bottom Up, and Home with other end modes.
+### Settled by later captures (Dec 20–21)
+- Home X offset and park point at 250 and 1000 DPI: LEN_MAX and OFFSET each converted at the DPI and truncated (245 / 491 / 983 dots); park 660 mm at every DPI.
+- `RS` bits: the per-pen Ramp checkbox (see the header table).
+- PPI 750: GL358 sends `PI750`; the old `PI700` was a value that hadn't been applied.
+- Stamp shoulder with moved Adjusting bars, Color Fill, Invert, Without Home, Bottom Up: all match the rules here.
+- Nothing still unknown changes a Mercury job.
 
 ### Rendering features the driver implements (and a rebuild must too)
 Implementation status of each rule: [PROGRESS.md](PROGRESS.md) and the README's feature table. Rules marked "code" there haven't been compared with GL358's output yet.
@@ -168,42 +169,9 @@ Implementation status of each rule: [PROGRESS.md](PROGRESS.md) and the README's 
 - Vector ordering, chosen by `[VECTOR] VECT_DEF` (`+0x6f4`, 0x40cbb0): 0 Normal → 0x40b5a3, a stable insertion sort by pen (`+0x10`, set from 0x405ff3, the nearest pen colour within squared distance 0x30000); 1 All-raster → no sort, and hairlines go to the raster handler (0x408c18 instead of StrokeVector 0x408c9e); 2 Vector → 0x40b659, inside-first (a path moves in front of the first earlier path whose bounding box contains its own, edges inclusive); 3 Optimized → 0x40b76b `VectorSortNearest`: greedy from the head (`+0x1db8/0x1dbc`), take the path whose start or end is strictly nearest (squared distance, 0x40b729), reversing a path whenever its end beats the best so far (that reversal sticks even if another path wins).
 - Bed 635 × 458 mm (units 0.001 mm). DPI 200–1000. Top-down/bottom-up direction. Mirror, invert, rotary (diameter), dual-head, border, position modes (Home / Without Home / Relative / Center).
 
-## 3. Rebuild options (history: Option B was chosen)
-
-### Option A — Standalone 64-bit job sender (recommended first)
-A Windows app (Python or C#) that takes **PDF / SVG / EMF** exported from CorelDRAW, Inkscape, Illustrator etc. (or printed through "Microsoft Print to PDF"). It shows the 16-pen table and job settings, renders and dithers the raster, extracts hairline vectors, emits the byte stream above, and sends it **RAW** through `OpenPrinter`/`WritePrinter` to a "Generic / Text Only" queue on LPT1 (or writes `\\.\LPT1` directly).
-
-- ✅ No driver signing and no spooler architecture issues. Not affected by Microsoft's third-party driver phase-out or by Windows Protected Print Mode.
-- ✅ Can import/export the original `.MER` pen files.
-- ❌ You can't hit Print in CorelDRAW; there's an export-then-send step. (A "print to PDF, then watched folder → auto-send" mode closes most of that gap.)
-
-### Option B — Native x64 printer driver (port of MSPLOT + GCC changes)
-Recompile Microsoft's MSPLOT sample for x64 (it shipped in WDK 7.1.0 and the Windows 8/8.1 sample archives; it was removed from the current Windows-driver-samples repo). Then re-implement GCC's additions: header, `ESC!` pen tables, raster/dither pipeline, vector sort, and a new property-sheet UI.
-
-- ✅ Same workflow as before: pick "Mercury" in any app's Print dialog.
-- ❌ About 3× the work. You'd re-implement GDI driver callbacks, and the UI DLL is a full rewrite.
-- ❌ An x64 v3 driver package needs a signed catalog. For personal use that means a self-signed cert added to Trusted Root + Trusted Publishers (doable, but fiddly).
-- ❌ v3 drivers are being phased out. Microsoft stops servicing third-party drivers in stages from 2025 to 2027. Existing drivers still install and work, but Windows Protected Print Mode (opt-in, Win 11 24H2+) blocks them entirely.
-
-### Option C — Stopgap: 32-bit VM
-Run Windows XP/7 32-bit in a VM with the original driver and pass through LPT (VMware/VirtualBox host parallel port). This works today with zero development, but host LPT passthrough is flaky on modern hypervisors. **We need this VM anyway** to capture reference output (see §4).
-
-## 4. Work plan (Option A, not followed)
-
-| # | Phase | Deliverable | Rough effort |
-|---|---|---|---|
-| 0 | **Reference captures** | 32-bit XP/7 VM + original driver printing to `FILE:`. Capture ~15 test jobs (single vector line, filled square at each DPI, each dither type, 3D gradient, multi-pen, each position mode). These become golden fixtures. | 1–2 days |
-| 1 | Protocol completion | Decode the RLE compressor exactly; identify the unknown `ESC!` fields (`!sR`, `!rA`, `!rN`, `!rB/M`, `!mS/!sS`) by diffing captures while toggling one UI option at a time. | 2–4 days |
-| 2 | Byte-stream generator | Library: header / raster band / vector / footer writer, unit-tested byte-for-byte against the captures. | 3–4 days |
-| 3 | Rendering pipeline | PDF/SVG → raster at job DPI. Halftoning (ordered + 3 error-diffusion kernels), 3D and Stamp modes, colour → pen mapping, hairline → vector extraction with nearest-neighbour ordering. | 5–8 days |
-| 4 | Transport | RAW send via winspool to LPT1 / USB00x; job cancel; "Generic / Text Only" queue setup helper. | 1 day |
-| 5 | UI | Pen table (16 colours), job settings, `.MER` load/save, preview, send button; optional watched-folder mode. | 4–6 days |
-| 6 | Hardware validation | Graduated tests on the machine: low power, small jobs, then real jobs. Confirm uncompressed vs compressed, home/position behaviour, air assist. | 2–3 days |
-
-**Total ≈ 3–5 weeks** of focused work. Option B would add roughly 6–10 weeks on top of phases 0–2.
-
-## 5. Risks / open questions
-- **Unverified rules.** Anything taken only from GL358's code is a guess until a capture or side-by-side print agrees ([TEST_PLAN.md](TEST_PLAN.md)). The `ESC!` fields turned out to be Explorer-only and don't matter for the Mercury.
+## 3. Risks
+- **Unverified rules.** Anything taken only from GL358's code is a guess until a capture or side-by-side print agrees ([TEST_PLAN.md](TEST_PLAN.md) lists what's left). The `ESC!` fields turned out to be Explorer-only and don't matter for the Mercury.
+- **Driver signing and Windows' printer-driver policy.** The packages are test-signed (a local certificate trusted on each PC). Microsoft is phasing out third-party v3 printer drivers in stages (2025–2027); installed drivers keep working, but Windows Protected Print Mode (opt-in, Windows 11 24H2+) blocks them.
 - **Laser safety.** A malformed power/speed table could fire at full power. Validate against limits before sending (power 0–100, speed ≤ `SPEED_MAX`=1067, PPI range), and test the first jobs at low power on scrap.
 - **Firmware variants.** Profiles for other GCC models (Explorer, Venus, Spirit…) appear in the INF, commented out. Only Mercury is in scope.
 - **Parallel hardware.** The PC needs a real LPT port (onboard or PCIe card) or a USB printer-class adapter. The driver never reads status, so one-way adapters are fine.

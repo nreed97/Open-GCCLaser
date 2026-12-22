@@ -21,9 +21,9 @@ full in [REBUILD_SCOPE.md](REBUILD_SCOPE.md) §2.
 - 64-bit fixes in the MSPLOT source: SEH keywords in `cachegpc.c`, pointer arithmetic in `plotgpc.c`
   (the PCD compiler now produces byte-identical `.pcd` files on x64 and x86).
 - **Windows 11 x64:** installs test-signed without test-signing mode. A GDI test page prints correct
-  HP-GL/2 vectors, fills and RTL raster (`tests/phase1/msplot64-dj750c-gdi-test.prn`).
+  HP-GL/2 vectors, fills and RTL raster (capture removed Dec 21; in the git history).
 - **Windows 7 32-bit with CorelDRAW:** installs with `install-win7.cmd`. CorelDRAW prints outlines,
-  fills and text through the driver (`tests/phase1/msplot-x86-win7-coreldraw.prn`). Designs outside
+  fills and text through the driver (capture removed Dec 21; in the git history). Designs outside
   the page are clipped, so the laser driver needs forms matching the bed.
 
 ## Phase 2: function map (Dec)
@@ -49,7 +49,7 @@ reference `tools/merctest/mercref.py` holds the same rules.
 - **First real prints on Windows 11 (Dec 18):** `tools/gditest` drew test designs through the installed
   driver. gccview decodes all three outputs with no lint errors. A 20 × 10 mm box gives exactly 197
   rows at y = 10.0 mm, fills and text come out as raster, red and blue hairlines as cuts on pens 2 and
-  5, and the job name comes through (`tests/phase3/win11-gditest-*.prn`).
+  5, and the job name comes through (those early outputs were removed Dec 21).
 - Bring-up bugs fixed:
   - MSPLOT overwrites the PCD's device name with the INF model name, so the model is recognised by
     its data file (`MERCURY.PCD`).
@@ -103,7 +103,7 @@ with a 10 mm offset; `tests/rotary/`) plus GL358's code give the rule:
 - no park move at the end;
 - GL358's UI sets the page to 440 mm × π × diameter.
 
-Both encoders rebuild all three captures byte for byte. The page size is set by hand until Phase 4.
+Both encoders rebuild all three captures byte for byte. The page size was set by hand at that point.
 
 ### Stamp shoulder (Dec 18, driver 0.3.0.11)
 
@@ -200,7 +200,7 @@ out): accepted as a known cosmetic difference, rotary only.
 
 ### First jobs on the laser (Dec 19, driver 0.3.0.24)
 
-`lasertest.pdf` printed to file through both drivers gave identical files, and the job ran on the laser at
+`lasertest.pdf` (removed Dec 21) printed to file through both drivers gave identical files, and the job ran on the laser at
 10 % from our driver and from GL358. Safety finding: the Mercury fires at what looks like full power when a
 pen is sent at 0 % (GL358 sends it as is). Our driver now treats `Power=0` as pen off.
 
@@ -473,15 +473,6 @@ is back in place the next time the dialog opens. uitest now finds tabs by name a
 changing, the long names made the tab row jump between one and two lines, so the tabs are now named
 Option, Pens, Advance, Raster, Stamp and Paper / Rotary (GL358 uses short names too).
 
-## Still open
-
-- Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto
-  Focus are hidden on the Mercury; dual head is out of scope: single-head machine.)
-- Geometric thin lines as cuts (only cosmetic hairlines count today).
-- Rotary: CorelDRAW scales the page ~0.05 % differently on GL358's rotary device (≤ 1 dot, cosmetic), the Home offset at other DPIs, a
-  custom shoulder curve.
-- Phase 5 installer, more laser tests. (Auto Focus isn't on GL358's Mercury Pen tab: out of scope.)
-
 ### Image Tuning (Dec 21)
 
 GL358's Paper tab has an Image Tuning slider (−20…+20, `[IMAGE_TUNING]` in GL358_MER.ini). The UI
@@ -518,3 +509,23 @@ lone squares C and D (each its own box, all black) and everything between cluste
 inverted the whole drawn area. 0.3.0.51 does as GL358 when Cluster is on (ErrDiffusePage burns a blank
 dot only inside a cluster box); with Cluster off the whole area is inverted, as the Dec 20 capture shows.
 gditest `cluster invert cluster` now burns just the A–B gap.
+
+### Comparison prints, our driver against GL358 (Dec 21, drivers 0.3.0.49–0.3.0.51)
+
+- **Stamp** (stamp1 page, 1000 DPI, pitch 0.30 mm): our print of the unmoved page had the same start,
+  header and 630 rows, and every pixel (1.6 million) on the same shoulder level as GL358's; only the
+  level values differed, because our bars were left at the default levels and GL358's were at Curve 13,
+  Length 15. A Curve 13 job here comes out with Curve 13's values.
+- **Stamp + Cluster:** the same two passes as GL358's stamp-cluster (a block 590 dots wide and 591 rows,
+  then the rest, 630 rows), each edge within 1 dot (moved page).
+- **250 and 1000 DPI, Home** (black square plus three hairline squares): measured from each job's own
+  start, the raster square and the cuts sit where GL358's do, to 1 dot. GL358's raster starts about
+  0.25 mm further right at 1000 DPI than its cuts predict, and ours does the same.
+- **Relative and Center** (3D page): within each driver the rows are the same in all three position
+  modes; ours at 1000 DPI start at twice GL358's 500 DPI starts, to 1–2 dots (rel 1246, 703 against
+  622, 351; center −2245, −393 against −1123, −197).
+
+## Still open
+
+See [TEST_PLAN.md](TEST_PLAN.md) for what is still to check. Not built: geometric (non-hairline) thin
+lines as cuts, Border (no visible effect on the Mercury), and a release installer.

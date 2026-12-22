@@ -2,8 +2,8 @@
 
 Read this before changing code. It covers how the driver is put together, how a change gets checked,
 how to read GCC's original driver for the rules it follows, and the traps already found.
-Related docs: [SETTINGS.md](SETTINGS.md) (every job setting), [TEST_PLAN.md](TEST_PLAN.md) (prints
-still to make), [PROGRESS.md](PROGRESS.md) (what was found when), [REBUILD_SCOPE.md](REBUILD_SCOPE.md)
+Related docs: [SETTINGS.md](SETTINGS.md) (every job setting), [TEST_PLAN.md](TEST_PLAN.md) (what
+is checked and what is open), [PROGRESS.md](PROGRESS.md) (what was found when), [REBUILD_SCOPE.md](REBUILD_SCOPE.md)
 §2 (the wire protocol and GL358's rendering rules).
 
 ## Ground rules
@@ -18,7 +18,7 @@ still to make), [PROGRESS.md](PROGRESS.md) (what was found when), [REBUILD_SCOPE
   them in their own folder, and never run anything from inside one.
 - **Laser safety comes first.** A bad stream can fire the tube at the wrong power or move the head off
   the bed. Keep the clamps (`LoadSettings`: power 0..100 %, speed 1..1000), lint every new output with gccview,
-  and give nothing to the machine until it has been compared with GL358 (Phase 6).
+  and check every new mode as a file against GL358 before it goes to the machine.
 - **Don't touch GCC's printer.** Install, uninstall and test scripts must only ever act on printers
   and drivers named `Open-GCCLaser…`. The Windows 7 machine also runs GL358 for comparisons.
 - **Write text files as UTF-8.** Python's default on Windows is cp1252, and a failed write once emptied
@@ -80,7 +80,7 @@ Key points:
 - **Pens.** Fills use `RasterPen`: an exact pen-colour match, otherwise pen 1. Hairlines use
   `NearestPen`. A pen with Raster or Vector switched off drops those objects.
 - **Settings.** `LoadSettings` reads `mercury.ini` from the driver's own folder when the device context
-  is created (see [SETTINGS.md](SETTINGS.md)). Phase 4 moves them into the DEVMODE and property pages.
+  is created when "Settings from" says so; otherwise the settings come from the DEVMODE (see [SETTINGS.md](SETTINGS.md)).
 - **Encoder.** `merc.c` knows nothing about GDI. It gets the job settings (`MERC_JOB`), the machine
   constants (`MERC_MACHINE`, GL358's `[MACHINE]` defaults), and rows and paths in page dots. That's why
   it can be tested on its own against the captures.
@@ -150,7 +150,7 @@ files outside the repo; the scripts take their paths as arguments.
 - `tools/re/xref.py` is a capstone helper for cross-references. For ad-hoc reading, disassemble with
   `pefile` + `capstone`: `pe.get_data(addr - imagebase, size)`. Use `skipdata=True` when sweeping all
   of `.text`, or linear disassembly stops early.
-- `tools/re/dialogs.py` dumps the UI DLL's dialogs (for Phase 4). `tools/re/screens.py` extracts the
+- `tools/re/dialogs.py` dumps the UI DLL's dialogs. `tools/re/screens.py` extracts the
   dither tables into `src/plotter/gl358_screens.h`.
 - Useful anchors in `GL358_MER.dll` (image base `0x400000`): the PDEV callback slots are in
   [function_map.md](function_map.md). The rendering-rule addresses (halftone, error diffusion, vector

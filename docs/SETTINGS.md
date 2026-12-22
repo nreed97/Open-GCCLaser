@@ -1,11 +1,10 @@
 # Job settings reference
 
-From driver 0.3.0.25 every setting below is in **Printing Preferences** (and in an application's
-printer **Properties**), as one settings tree under "Mercury laser". From 0.3.0.26 the tree is the
-**Advanced** tab, behind GL358-style tabs (Option Setting, Pen Setting, Advance Setting, Raster
-Setting, Stamp Parameter, Paper / Rotary). The tabs and the tree change the same values: a change on
-a tab shows in the tree and the other way round, and OK on any tab saves them. The values travel
-with each job. From 0.3.0.34 they are also **sticky**, like GL358's: OK saves the Mercury settings as
+Every setting below is in **Printing Preferences** (and in an application's printer **Properties**):
+on GL358-style tabs (Option, Pens, Advance, Paper / Rotary, then Raster in Black & White mode or Stamp
+in Stamp mode) and in one settings tree, the **Advanced** tab. The tabs and the tree change the same
+values: a change on a tab shows in the tree and the other way round, and OK on any tab saves them. The
+values travel with each job. They are also **sticky**, like GL358's: OK saves the Mercury settings as
 your default for that printer even when the dialog came from a program's Print dialog (CorelDRAW keeps
 Properties changes for one job only, and asks for the default again next time). Paper size,
 orientation and copies stay per job.
@@ -54,11 +53,11 @@ The Contrast bar's −50 … +50 maps linearly onto the setting's −255 … 255
 That scale is our choice: GL358's own slider-to-value mapping hasn't been checked. A value set in
 the tree that falls between two bar steps is kept unless the bar is moved.
 
-From 0.3.0.27 each pen also has **Ramp**. That makes the saved settings block bigger, so Printing
-Preferences saved by 0.3.0.25 or 0.3.0.26 are no longer recognised: the driver falls back to
-`mercury.ini` (Settings from: mercury.ini) until you set the job up and press OK again.
+If a new build changes the size of the saved settings, Printing Preferences saved by an older build
+aren't recognised: the driver falls back to `mercury.ini` (Settings from: mercury.ini) until you set
+the job up and press OK again.
 
-The pen colours (`R`, `G`, `B`) aren't tree items, but from 0.3.0.28 the Pen tab changes them:
+The pen colours (`R`, `G`, `B`) aren't tree items, but the Pens tab changes them:
 **Color...**, a double-click on a pen, or a click on its colour swatch opens the colour picker for that
 pen. The tree's pen headers show a changed colour ("Pen 3 (R10 G20 B30)"). Each pen needs its own
 colour (it's what picks the pen), so a colour another pen has is refused. The park point

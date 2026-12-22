@@ -1,7 +1,7 @@
-# Laser test pack (drivers 0.3.0.36–0.3.0.43)
+# Laser test pack
 
-Checks the features added in 0.3.0.36–0.3.0.42 on the real machine. They match GL358's output in
-every capture. **Result (user's machine): tests 1–4 passed on Dec 20, tests 5–7 on Dec 21.** See the
+Burns the features added in 0.3.0.36–0.3.0.42 on the real machine (they match GL358's output in
+every capture). Worth running again after a change to the raster or cut path. **Result (user's machine): tests 1–4 passed on Dec 20, tests 5–7 on Dec 21.** See the
 table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
 All of them are small and sit near the top-left of the bed.
 
