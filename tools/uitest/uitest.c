@@ -227,6 +227,52 @@ static void AnswerMsgBox(int id)
     Sleep(400);
 }
 
+
+/* Index of the sheet's tab with this title, or -1 (the Stamp tab is there only in Stamp mode). */
+static int TabIndex(HWND sheet, const wchar_t *title)
+{
+    HWND tab = PropSheet_GetTabControl(sheet);
+    TCITEMW ti;
+    wchar_t buf[64];
+    int i;
+
+    for (i = 0; i < TabCtrl_GetItemCount(tab); i++) {
+        void *pt;
+        ZeroMemory(&ti, sizeof(ti));
+        ti.mask = TCIF_TEXT; ti.pszText = buf; ti.cchTextMax = 64;
+        if (Drive) {
+            RSend(tab, TCM_GETITEMW, i, &ti, 0, NULL, 0, &pt);
+            ti.pszText = (LPWSTR)pt;
+        }
+        buf[0] = 0;
+        RSend(tab, TCM_GETITEMW, i, &ti, sizeof(ti), Drive ? buf : NULL, 64, NULL);
+        if (!wcscmp(buf, title))
+            return i;
+    }
+    return -1;
+}
+
+static HWND Tab(HWND sheet, const wchar_t *title)
+{
+    int i = TabIndex(sheet, title);
+    if (i < 0) {
+        wprintf(L"  no tab [%s]\n", title);
+        Failures++;
+        return NULL;
+    }
+    return Page(sheet, i);
+}
+
+static void SetMode(HWND sheet, int id)                     /* Option Setting: B/W 3100, Stamp 3102 */
+{
+    HWND pg = Tab(sheet, L"Option");
+    static const int Ids[] = { 3100, 3101, 3102, 3116 };
+    int k;
+    for (k = 0; k < 4; k++)
+        CheckDlgButton(pg, Ids[k], Ids[k] == id ? BST_CHECKED : BST_UNCHECKED);
+    Click(pg, id);
+}
+
 static DWORD WINAPI Driver(LPVOID unused)
 {
     HWND sheet = NULL, pg, tab, list, tv;
@@ -271,32 +317,32 @@ static DWORD WINAPI Driver(LPVOID unused)
     wprintf(L"\n");
 
     if (Mode == 5) {
-        pg = Page(sheet, 0);                                    /* Option Setting: File Function */
+        pg = Tab(sheet, L"Option");                                    /* Option Setting: File Function */
         SendDlgItemMessageW(pg, 3115, LB_SETCURSEL, 0, 0);
         PostMessageW(pg, WM_COMMAND, MAKEWPARAM(3115, LBN_DBLCLK), (LPARAM)GetDlgItem(pg, 3115));
         AnswerMsgBox(IDOK);                                     /* "not applied" list, if any */
         GetDlgItemTextW(pg, 3103, buf, 64); wprintf(L"  DPI after load: %s\n", buf);
-        pg = Page(sheet, 1);
+        pg = Tab(sheet, L"Pens");
         list = GetDlgItem(pg, 3200);
         for (i = 0; i < 2; i++) {
             wchar_t sp[64], pw[64], rp[64], co[64];
             Row(list, i, 1, co); Row(list, i, 2, sp); Row(list, i, 3, pw); Row(list, i, 6, rp);
             wprintf(L"  pen %d: colour %s speed %s power %s ramp %s\n", i + 1, co, sp, pw, rp);
         }
-        pg = Page(sheet, 0);
+        pg = Tab(sheet, L"Option");
         PostMessageW(pg, WM_COMMAND, MAKEWPARAM(3113, BN_CLICKED), (LPARAM)GetDlgItem(pg, 3113));
         AnswerMsgBox(IDOK);
         PropSheet_PressButton(sheet, PSBTN_OK);
         return 0;
     }
     if (Mode == 0 || Mode == 3 || Mode == 4) {
-        pg = Page(sheet, 0);                                    /* Option Setting */
+        pg = Tab(sheet, L"Option");                                    /* Option Setting */
         Combo(pg, 3103, 1);                                     /* DPI 250 */
         if (IsDlgButtonChecked(pg, 3106) != BST_CHECKED) {      /* Mirror on */
             CheckDlgButton(pg, 3106, BST_CHECKED);
             Click(pg, 3106);
         }
-        pg = Page(sheet, 1);                                    /* Pen Setting */
+        pg = Tab(sheet, L"Pens");                                    /* Pen Setting */
         list = GetDlgItem(pg, 3200);
         SelectPen(list, 0);
         Track(pg, 3201, 123);
@@ -314,7 +360,7 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 2, 1, buf); Expect(L"pen 3 colour in list", buf, L"R10 G20 B30");
         Row(list, 0, 3, buf); Expect(L"pen 1 power in list", buf, L"37 %");
         Row(list, 1, 3, buf); Expect(L"pen 2 power in list", buf, L"0 (OFF)");
-        pg = Page(sheet, 2);                                    /* Advance Setting: Cluster 15.5 mm */
+        pg = Tab(sheet, L"Advance");                                    /* Advance Setting: Cluster 15.5 mm */
         if (IsDlgButtonChecked(pg, 3305) != BST_CHECKED) {
             CheckDlgButton(pg, 3305, BST_CHECKED);
             Click(pg, 3305);
@@ -331,14 +377,21 @@ static DWORD WINAPI Driver(LPVOID unused)
             GetDlgItemTextW(pg, 3322, help, 600);
             Expect(L"advance help ends", wcsstr(help, L"smaller (-).") ? L"whole" : L"cut", L"whole");
         }
-        pg = Page(sheet, 3);                                    /* Raster Setting */
+        pg = Tab(sheet, L"Raster");                                    /* Raster Setting */
         Track(pg, 3400, 10);
-        pg = Page(sheet, 4);                                    /* Stamp: GL358's stamp1 bars, 13 / 15 */
+        Expect(L"no Stamp tab in B/W mode", TabIndex(sheet, L"Stamp") < 0 ? L"none" : L"shown", L"none");
+        SetMode(sheet, 3102);                                   /* Stamp Mode: the tab comes back */
+        Expect(L"Stamp tab in Stamp mode", TabIndex(sheet, L"Stamp") >= 0 ? L"shown" : L"not there", L"shown");
+        Expect(L"no Raster tab in Stamp mode", TabIndex(sheet, L"Raster") < 0 ? L"none" : L"shown", L"none");
+        pg = Tab(sheet, L"Stamp");                    /* Stamp: GL358's stamp1 bars, 13 / 15 */
         SendMessageW(pg, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, 13), (LPARAM)GetDlgItem(pg, 3532));
         swprintf(buf, 64, L"%d", GetScrollPos(GetDlgItem(pg, 3532), SB_CTL)); Expect(L"stamp curve bar", buf, L"13");
-        pg = Page(sheet, 5);                                    /* Paper / Rotary: field width over */
+        SetMode(sheet, 3100);                                   /* back to B/W: the tab goes again */
+        Expect(L"Stamp tab gone in B/W", TabIndex(sheet, L"Stamp") < 0 ? L"gone" : L"still there", L"gone");
+        Expect(L"Raster tab back in B/W", TabIndex(sheet, L"Raster") >= 0 ? L"shown" : L"not there", L"shown");
+        pg = Tab(sheet, L"Paper / Rotary");                     /* Paper / Rotary: field width over */
         SetDlgItemTextW(pg, 3604, L"142.88");                   /* the tree's old 16-bit range */
-        pg = Mode >= 3 ? NULL : Page(sheet, 6);                 /* Advanced (tree); not in prefs */
+        pg = Mode >= 3 ? NULL : Tab(sheet, L"Advanced");                 /* Advanced (tree); not in prefs */
         if (!pg)
             wprintf(L"  (Advanced tab not opened)\n");
         else if ((tv = FindWindowExW(pg, NULL, L"SysTreeView32", NULL)) != NULL) {
@@ -353,14 +406,14 @@ static DWORD WINAPI Driver(LPVOID unused)
             n = 0; TreeLines(tv, TreeView_GetRoot(tv), L"Scaling", &n);
         } else
             wprintf(L"  no tree on tab 6\n");
-        pg = Page(sheet, 1);                                    /* back to Pen: still there? */
+        pg = Tab(sheet, L"Pens");                                    /* back to Pen: still there? */
         Row(GetDlgItem(pg, 3200), 0, 2, buf); Expect(L"pen 1 speed after tree", buf, L"12.3 %");
         PropSheet_PressButton(sheet, PSBTN_OK);
     } else {
-        pg = Page(sheet, 0);
+        pg = Tab(sheet, L"Option");
         GetDlgItemTextW(pg, 3103, buf, 64); Expect(L"DPI", buf, L"250");
         Expect(L"Mirror", IsDlgButtonChecked(pg, 3106) == BST_CHECKED ? L"on" : L"off", L"on");
-        pg = Page(sheet, 1);
+        pg = Tab(sheet, L"Pens");
         list = GetDlgItem(pg, 3200);
         Row(list, 0, 2, buf); Expect(L"pen 1 speed", buf, L"12.3 %");
         Row(list, 0, 3, buf); Expect(L"pen 1 power", buf, L"37 %");
@@ -368,18 +421,19 @@ static DWORD WINAPI Driver(LPVOID unused)
         Row(list, 1, 6, buf); Expect(L"pen 2 ramp", buf, L"-");
         Row(list, 2, 6, buf); Expect(L"pen 3 ramp", buf, L"Yes");
         Row(list, 2, 1, buf); Expect(L"pen 3 colour", buf, L"R10 G20 B30");
-        pg = Page(sheet, 2);
+        pg = Tab(sheet, L"Advance");
         Expect(L"Cluster", IsDlgButtonChecked(pg, 3305) == BST_CHECKED ? L"on" : L"off", L"on");
         GetDlgItemTextW(pg, 3306, buf, 64); Expect(L"cluster distance", buf, L"15.50");
         swprintf(buf, 64, L"%d", (int)SendDlgItemMessageW(pg, 3307, TBM_GETPOS, 0, 0)); Expect(L"scaling X slider", buf, L"10");
         swprintf(buf, 64, L"%d", (int)SendDlgItemMessageW(pg, 3308, TBM_GETPOS, 0, 0)); Expect(L"scaling Y slider", buf, L"-10");
         GetDlgItemTextW(pg, 3320, buf, 64); Expect(L"scaling X label", buf, L"+10");
-        pg = Page(sheet, 3);
+        pg = Tab(sheet, L"Raster");
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
-        pg = Page(sheet, 4);
+        SetMode(sheet, 3102);                                   /* Stamp Mode to see the tab (then Cancel) */
+        pg = Tab(sheet, L"Stamp");
         swprintf(buf, 64, L"%d", GetScrollPos(GetDlgItem(pg, 3532), SB_CTL)); Expect(L"stamp curve bar", buf, L"13");
         swprintf(buf, 64, L"%d", GetScrollPos(GetDlgItem(pg, 3533), SB_CTL)); Expect(L"stamp length bar", buf, L"15");
-        pg = Page(sheet, 5);
+        pg = Tab(sheet, L"Paper / Rotary");
         GetDlgItemTextW(pg, 3604, buf, 64); Expect(L"field width", buf, L"142.88");
         PropSheet_PressButton(sheet, PSBTN_CANCEL);
     }

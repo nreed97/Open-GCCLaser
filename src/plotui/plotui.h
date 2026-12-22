@@ -82,6 +82,10 @@ typedef struct _PRINTERINFO {
     PPLOTDEVMODE    pPlotDMOut;     // output devmode
     PFNCOMPROPSHEET pfnCPS;         // Open-GCCLaser: CPSUI's function and sheet handle, copied
     HANDLE          hCPS;           //   at INIT (the PROPSHEETUI_INFO itself doesn't last)
+    HANDLE          hMercAdvance;   // Open-GCCLaser: CPSUI handles of the Advance Setting page, and of
+    HANDLE          hMercRaster;    //   Raster Setting (B/W mode only) and Stamp Parameter (Stamp mode
+    HANDLE          hMercStamp;     //   only), NULL while hidden
+    HANDLE          hMercPaper;     // Open-GCCLaser: Paper / Rotary page (mode pages go before it)
     BOOL            MercApplied;    // Open-GCCLaser: a Mercury tab saved on OK/Apply
     DWORD           dw64Align;      // QWORD alignment.
     DWORD           ExtraData;      // starting of extra data

@@ -462,6 +462,17 @@ two bars and GL358's mirrored bar graph (level 16 black in the middle) instead o
 stay on the Advanced tab. The bars aren't stored: the tab finds the setting that gives the current
 curve, else shows 10 / 15 as GL358 does.
 
+### Tabs that follow the mode (Dec 21, driver 0.3.0.48)
+
+As in GL358, Raster Setting is shown only in Black & White mode and Stamp Parameter only in Stamp
+mode. CPSUI adds the page (`CPSFUNC_INSERT_PSUIPAGE`) or deletes it (`CPSFUNC_DELETE_HCOMPROPSHEET`)
+when the mode changes on Option Setting, or when a Mercury tab is next opened after the Advanced tab
+changed it. As in GL358's sheet the mode's tab comes after Paper / Rotary. CPSUI puts a page added
+while the dialog is open at the very end (after the Advanced tree) whatever position is asked for; it
+is back in place the next time the dialog opens. uitest now finds tabs by name and checks both. With the tab count
+changing, the long names made the tab row jump between one and two lines, so the tabs are now named
+Option, Pens, Advance, Raster, Stamp and Paper / Rotary (GL358 uses short names too).
+
 ## Still open
 
 - Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto

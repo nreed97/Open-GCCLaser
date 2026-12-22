@@ -1,8 +1,8 @@
 /*
  * merctabs.c - Open-GCCLaser: the Mercury's GL358-style tabs in Printing Preferences.
  *
- * Six plain property sheet pages (Option Setting, Pen Setting, Advance Setting, Raster Setting,
- * Stamp Parameter, Paper / Rotary) go in front of the settings tree, which becomes the "Advanced"
+ * Six plain property sheet pages (Option, Pens, Advance, Raster (B/W only), Stamp (Stamp mode only),
+ * Paper / Rotary) go in front of the settings tree, which becomes the "Advanced"
  * tab. The tree's OPTITEMs (mercui.c) hold the settings while the dialog is open, so there is one
  * copy: a tab reads them when it comes to the front (MercUIGet) and writes each change straight
  * back (MercUIPut), and the tree shows the change when it comes to the front. OK/Apply on a tab
@@ -629,7 +629,7 @@ static void PenPickColour(PMTAB t, HWND hDlg)
     for (i = 0; i < MERC_PEN_COUNT; i++)
         if (i != k && RGB(s.Pen[i].R, s.Pen[i].G, s.Pen[i].B) == cc.rgbResult) {
             StringCchPrintfW(msg, COUNTOF(msg), L"Pen %d already has this colour. Each pen needs its own colour.", i + 1);
-            MessageBoxW(hDlg, msg, L"Pen Setting", MB_OK | MB_ICONEXCLAMATION);
+            MessageBoxW(hDlg, msg, L"Pens", MB_OK | MB_ICONEXCLAMATION);
             return;
         }
     MercUISetPenColour(t->pPI, k, GetRValue(cc.rgbResult), GetGValue(cc.rgbResult), GetBValue(cc.rgbResult));
@@ -1017,6 +1017,8 @@ static void PageLoad(PMTAB t, HWND hDlg)
     t->Loading--;
 }
 
+static void SyncModePages(PPRINTERINFO pPI);
+
 static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
 {
     MSET s;
@@ -1049,6 +1051,8 @@ static void PageCommand(PMTAB t, HWND hDlg, int id, int code)
         MercUIPut(t->pPI, &s);
         if (id == IDC_SHOULDER_DEF)
             PageLoad(t, hDlg);
+        if (t->Page == IDD_MERC_OPTION)
+            SyncModePages(t->pPI);          /* the mode's pages: Raster (B/W), Stamp */
     }
 }
 
@@ -1203,6 +1207,8 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
             break;
         switch (nm->code) {
         case PSN_SETACTIVE:
+            if (t->Page != IDD_MERC_STAMP && t->Page != IDD_MERC_RASTER)
+                SyncModePages(t->pPI);      /* the mode may have changed on the Advanced tab */
             PageLoad(t, hDlg);              /* the Advanced tab may have changed something */
             SetWindowLongPtr(hDlg, DWLP_MSGRESULT, 0);
             return TRUE;
@@ -1278,26 +1284,86 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
 }
 
 
+static void FillPage(PROPSHEETPAGEW *psp, PPRINTERINFO pPI, WORD id)
+{
+    ZeroMemory(psp, sizeof(*psp));
+    psp->dwSize      = sizeof(*psp);
+    psp->dwFlags     = PSP_DEFAULT;
+    psp->hInstance   = (HINSTANCE)hPlotUIModule;
+    psp->pszTemplate = MAKEINTRESOURCEW(id);
+    psp->pfnDlgProc  = MercTabProc;
+    psp->lParam      = (LPARAM)pPI;
+}
+
+/* As GL358, Raster Setting is there only in Black & White mode and Stamp Parameter only in Stamp
+   mode, each last of the Mercury tabs as in GL358's sheet: when the mode changes CPSUI deletes the
+   page or adds it again. A page added while the dialog is open goes at the very end of the sheet
+   (after the Advanced tree) whatever position is asked for; it is back in place at the next open. */
+static BOOL PageShown(const MSET *s, WORD id)
+{
+    return id == IDD_MERC_RASTER ? s->Mode == MERC_MODE_BW :
+           id == IDD_MERC_STAMP  ? s->Mode == MERC_MODE_STAMP : TRUE;
+}
+
+static void SyncOnePage(PPRINTERINFO pPI, const MSET *s, WORD id, HANDLE *ph)
+{
+    BOOL show = PageShown(s, id);
+
+    if (show && !*ph) {
+        PROPSHEETPAGEW psp;
+        INSERTPSUIPAGE_INFO ins;
+        LONG_PTR h;
+        FillPage(&psp, pPI, id);
+        ZeroMemory(&ins, sizeof(ins));
+        ins.cbSize  = sizeof(ins);
+        ins.Type    = PSUIPAGEINSERT_PROPSHEETPAGE;
+        ins.Mode    = INSPSUIPAGE_MODE_BEFORE;
+        ins.dwData1 = (ULONG_PTR)&psp;
+        h = pPI->pfnCPS(pPI->hCPS, CPSFUNC_INSERT_PSUIPAGE, (LPARAM)pPI->hMercPaper, (LPARAM)&ins);
+        if (h > 0)
+            *ph = (HANDLE)h;
+    } else if (!show && *ph) {
+        if (pPI->pfnCPS(pPI->hCPS, CPSFUNC_DELETE_HCOMPROPSHEET, (LPARAM)*ph, 0) > 0)
+            *ph = NULL;
+    }
+}
+
+static void SyncModePages(PPRINTERINFO pPI)
+{
+    MSET s;
+
+    if (!pPI || !pPI->pfnCPS || !pPI->hCPS || !pPI->hMercPaper)
+        return;
+    MercUIGet(pPI, &s);
+    SyncOnePage(pPI, &s, IDD_MERC_RASTER, &pPI->hMercRaster);   /* delete first, then insert */
+    SyncOnePage(pPI, &s, IDD_MERC_STAMP, &pPI->hMercStamp);
+    SyncOnePage(pPI, &s, IDD_MERC_RASTER, &pPI->hMercRaster);
+}
+
 VOID MercUIAddPages(PPRINTERINFO pPI, PPROPSHEETUI_INFO pPSUIInfo)
 {
     static const WORD Pages[] = {
-        IDD_MERC_OPTION, IDD_MERC_PEN, IDD_MERC_ADVANCE, IDD_MERC_RASTER, IDD_MERC_STAMP, IDD_MERC_PAPER
-    };
+        IDD_MERC_OPTION, IDD_MERC_PEN, IDD_MERC_ADVANCE, IDD_MERC_PAPER, IDD_MERC_RASTER, IDD_MERC_STAMP
+    };                                      /* GL358's order: the mode's own tab comes last */
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS };
     PROPSHEETPAGEW psp;
+    MSET s;
+    LONG_PTR h;
     UINT i;
 
     InitCommonControlsEx(&icc);
     pPI->pfnCPS = pPSUIInfo->pfnComPropSheet;
     pPI->hCPS   = pPSUIInfo->hComPropSheet;
+    pPI->hMercAdvance = pPI->hMercRaster = pPI->hMercStamp = pPI->hMercPaper = NULL;
+    MercUIGet(pPI, &s);
     for (i = 0; i < COUNTOF(Pages); i++) {
-        ZeroMemory(&psp, sizeof(psp));
-        psp.dwSize      = sizeof(psp);
-        psp.dwFlags     = PSP_DEFAULT;
-        psp.hInstance   = (HINSTANCE)hPlotUIModule;
-        psp.pszTemplate = MAKEINTRESOURCEW(Pages[i]);
-        psp.pfnDlgProc  = MercTabProc;
-        psp.lParam      = (LPARAM)pPI;
-        pPSUIInfo->pfnComPropSheet(pPSUIInfo->hComPropSheet, CPSFUNC_ADD_PROPSHEETPAGE, (LPARAM)&psp, 0);
+        if (!PageShown(&s, Pages[i]))
+            continue;
+        FillPage(&psp, pPI, Pages[i]);
+        h = pPSUIInfo->pfnComPropSheet(pPSUIInfo->hComPropSheet, CPSFUNC_ADD_PROPSHEETPAGE, (LPARAM)&psp, 0);
+        if (h > 0 && Pages[i] == IDD_MERC_ADVANCE) pPI->hMercAdvance = (HANDLE)h;
+        if (h > 0 && Pages[i] == IDD_MERC_RASTER)  pPI->hMercRaster = (HANDLE)h;
+        if (h > 0 && Pages[i] == IDD_MERC_STAMP)   pPI->hMercStamp = (HANDLE)h;
+        if (h > 0 && Pages[i] == IDD_MERC_PAPER)   pPI->hMercPaper = (HANDLE)h;
     }
 }

@@ -19,12 +19,12 @@ What the tabs show, and where:
 
 | Tab | Controls | Settings |
 |---|---|---|
-| Option Setting | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Invert, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea`, `Invert` |
-| Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: GL358 doesn't show it for the Mercury. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
-| Advance Setting | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Vector Function | `Position`, `BottomUp`, `VectorMode` |
-| Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
-| Stamp Parameter | Pitch (mm), GL358's two Adjusting bars (Curve, Length) with its bar graph, and Default Values; the 16 levels themselves are on the Advanced tab | `[Stamp]` `Pitch`, `Level1`…`Level16` |
+| Option | Mode (Black & White, 3D, Stamp), DPI, PPI (0 = Auto), Mirror, Use Acceleration Area, Invert, File Function (below), Settings from | `Mode`, `Dpi`, `Ppi`, `Mirror`, `UseAccelerationArea`, `Invert` |
+| Pens | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. No Auto Focus: GL358 doesn't show it for the Mercury (the machine's panel button does it). | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
+| Advance | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Scaling X / Y sliders, Vector Function, Cluster | `Position`, `BottomUp`, `ScaleX`, `ScaleY`, `VectorMode`, `Cluster`, `ClusterDistance` |
 | Paper / Rotary | Rotary Fixture, Diameter, Offset and Field width (mm), field width × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Width`, `Page` |
+| Raster (Black & White mode only, as GL358) | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
+| Stamp (Stamp mode only, as GL358) | Pitch (mm), GL358's two Adjusting bars (Curve, Length) with its bar graph, and Default Values; the 16 levels themselves are on the Advanced tab | `[Stamp]` `Pitch`, `Level1`…`Level16` |
 
 ### File Function (settings files, .MER)
 
