@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.43**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.44**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -53,7 +53,7 @@ captured file byte for byte; **print** = the same design through both drivers ga
 | Hairlines as cuts on the nearest pen; pen Raster/Vector switches | Done | Windows 11 prints |
 | Vector modes: Normal / All Raster / Vector Sorting / Optimization Sorting | Done | Normal: capture (several paths: 0.3.0.36, laser ✓); Vector / Optimization Sorting: GL358 captures follow our rules; All Raster (0.3.0.43: exact pen colours solid on their pen, other colours grey on pen 1, as GL358): captures; laser ✓ |
 | Manual Color Fill (each fill colour solid on its nearest pen, one pass per pen) | Done (0.3.0.38) | capture (fill-color): driver byte-identical; pen rule from GL358's code; laser ✓ |
-| Cluster (a pen's shapes closer than the distance burn as one block); one raster pass per pen | Done (0.3.0.41) | captures (cluster-off, cluster-on10, fill-color): driver byte-identical |
+| Cluster (a pen's shapes closer than the distance burn as one block); one raster pass per pen | Done (0.3.0.41; Stamp 0.3.0.44) | captures (cluster-off, cluster-on10, fill-color): driver byte-identical; stamp-cluster: GL358 clusters Stamp jobs too; laser ✓ |
 | Border | Left out | captures: no visible effect on the Mercury (B/W rows start 0.2 mm earlier; Stamp unchanged) |
 | Scaling X / Y (Advance Setting, n/1000 bigger or smaller) | Done (0.3.0.42; sliders ±50 in 0.3.0.43) | rule from GL358's code, matches the scaling captures' position and size; laser ✓ (test 7) |
 | Enhanced Vector, SmartCenter | Out of scope | hidden on the Mercury (GL358_MER.ini: SmartCenter `SHOW = 0`, no Enhanced Vector section); not on the user's GL358 Advance tab |
@@ -94,7 +94,7 @@ reports the rotary page (field width, 440 mm by default, × π × diameter) itse
    **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
    0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width; 0.3.0.38 adds
    Manual Color Fill; 0.3.0.39 fixes the rotary field width, which 0.3.0.36–0.3.0.38 saved as 10 mm;
-   0.3.0.41 adds Cluster and burns each pen as its own raster pass, as GL358 does; 0.3.0.42 adds Scaling; 0.3.0.43 makes it sliders (±50) and gives All Raster GL358's pen rule.
+   0.3.0.41 adds Cluster and burns each pen as its own raster pass, as GL358 does; 0.3.0.42 adds Scaling; 0.3.0.43 makes it sliders (±50) and gives All Raster GL358's pen rule; 0.3.0.44 clusters Stamp jobs and drops the Auto Focus box.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 

@@ -838,6 +838,13 @@ static BOOL SplitPens(const PMERCPDEV pm)
     return pm->S.Mode == MERC_MODE_BW && !pm->S.Diffusion && !pm->S.Invert;
 }
 
+/* Objects are tracked for clusters when pens are split, and with Cluster on in the one-pen modes too:
+   GL358 burns a Stamp job's clusters one after another (stamp-cluster capture: two passes). */
+static BOOL TrackObjects(const PMERCPDEV pm)
+{
+    return SplitPens(pm) || pm->S.Cluster;
+}
+
 static void ProcessBand(PMERCPDEV pm)
 {
     SURFOBJ *pso;
@@ -847,6 +854,7 @@ static void ProcessBand(PMERCPDEV pm)
     BOOL color = (pm->S.Mode == MERC_MODE_COLOR);
     BOOL ed = (depth == 1 && !color && (pm->S.Diffusion || pm->S.Invert));   /* store darkness; halftoned per page */
     BOOL split = SplitPens(pm);                             /* a row per pen */
+    BOOL track = TrackObjects(pm);                          /* objects' pens kept for clusters */
     ULONG pens, nact;                                       /* pens burning in the row; objects on it */
     int sd = ed ? 8 : depth;                                /* bits per stored dot */
     int pw1 = pm->S.Pen[0].Power;
@@ -856,7 +864,7 @@ static void ProcessBand(PMERCPDEV pm)
         rows = pm->BandH;
     if (!pm->nObj)
         return;
-    if (split && !Grow((void **)&pm->Act, &pm->cAct, pm->nObj, sizeof(ULONG)))
+    if (track && !Grow((void **)&pm->Act, &pm->cAct, pm->nObj, sizeof(ULONG)))
         return;
     if (!(pso = EngLockSurface((HSURF)pm->hbm)))
         return;
@@ -869,7 +877,7 @@ static void ProcessBand(PMERCPDEV pm)
             if (pm->Obj[k].t <= y && y < pm->Obj[k].b) {
                 if (pm->Obj[k].l < L) L = pm->Obj[k].l;
                 if (pm->Obj[k].r > R) R = pm->Obj[k].r;
-                if (split)
+                if (track)
                     pm->Act[nact++] = k;
             }
         }
@@ -897,14 +905,14 @@ static void ProcessBand(PMERCPDEV pm)
             pm->LineSize = need;
         }
         ZeroMemory(pm->Line, n);
-        if (split && (ULONG)(R - L) > pm->PenLineSize) {
+        if (track && (ULONG)(R - L) > pm->PenLineSize) {
             if (pm->PenLine) LocalFree(pm->PenLine);
             pm->PenLineSize = 0;
             if (!(pm->PenLine = (BYTE *)LocalAlloc(LMEM_FIXED, (SIZE_T)(R - L))))
                 break;
             pm->PenLineSize = (ULONG)(R - L);
         }
-        if (split)
+        if (track)
             ZeroMemory(pm->PenLine, (SIZE_T)(R - L));
         pens = 0;
         {
@@ -980,6 +988,12 @@ static void ProcessBand(PMERCPDEV pm)
             }
         }
         if (!split) {
+            if (track) {                                    /* one pen: every stored dot is "pen 1" */
+                for (k = 0; k < (ULONG)(R - L); k++)
+                    if (sd == 1 ? (pm->Line[k >> 3] & (0x80 >> (k & 7))) : pm->Line[k])
+                        pm->PenLine[k] = 1;
+                MarkObjects(pm, nact, L, R - L);
+            }
             pm->RowPen = 0;
             FinishRow(pm, pm->Line, y, L, R, n, sd);
         } else {
@@ -999,7 +1013,7 @@ static void ProcessBand(PMERCPDEV pm)
         }
     }
     EngUnlockSurface(pso);
-    if (split)                                          /* keep the band's objects for the clusters */
+    if (track)                                          /* keep the band's objects for the clusters */
         for (k = 0; k < pm->nObj; k++)
             if (pm->Obj[k].Pens && Grow((void **)&pm->PObj, &pm->cPObj, pm->nPObj + 1, sizeof(MOBJ)))
                 pm->PObj[pm->nPObj++] = pm->Obj[k];
@@ -1279,7 +1293,7 @@ static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp)
     int pen;
 
     *pnp = 0;
-    if (!SplitPens(pm)) {                               /* one pass, the grid at the drawn area's left */
+    if (!TrackObjects(pm)) {                            /* one pass, the grid at the drawn area's left */
         if (!(ps = (MPASS *)LocalAlloc(LPTR, sizeof(MPASS))))
             return NULL;
         ps->l = pm->S.Mirror ? pm->PageW - pm->UR : pm->UL;
@@ -1329,6 +1343,24 @@ static MPASS *MakePasses(PMERCPDEV pm, ULONG *pnp)
     }
     if (!(ps = (MPASS *)LocalAlloc(LPTR, (nc + MERC_PEN_COUNT) * sizeof(MPASS))))
         goto out;
+    if (!SplitPens(pm)) {                               /* one pen: rows carry pen 0, the raster pen */
+        for (q = 0; q < nc; q++) {
+            ps[np] = c[q];
+            ps[np].Pen = 0;
+            if (pm->S.Mirror) {
+                ps[np].l = pm->PageW - c[q].r;
+                ps[np].r = pm->PageW - c[q].l;
+            }
+            np++;
+        }
+        ps[np].Pen = 0;
+        ps[np].Rest = TRUE;
+        ps[np].t = -0x7fffffff;
+        ps[np].b = 0x7fffffff;
+        np++;
+        *pnp = np;
+        goto out;
+    }
     for (pen = 1; pen <= MERC_PEN_COUNT; pen++) {
         for (q = 0; q < nc; q++)
             if (c[q].Pen == pen) {

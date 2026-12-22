@@ -40,7 +40,7 @@
 #define IDC_PEN_RASTER      3205
 #define IDC_PEN_VECTOR      3206
 #define IDC_PEN_RAMP        3207    /* GL358's Blow control, labelled Ramp for the Mercury */
-#define IDC_PEN_AF          3208
+/* 3208 was the greyed Auto Focus box (removed in 0.3.0.44) */
 #define IDC_PEN_NOTE        3209
 #define IDC_PEN_COLOR       3210
 

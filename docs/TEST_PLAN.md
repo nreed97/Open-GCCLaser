@@ -176,14 +176,24 @@ Each needs only a GL358 print, with the one setting changed.
 
 - [x] **Extra 32-dot block.** Solved without a print (Dec 19): it's the padding that makes every row a
   multiple of 8 bytes. `widths.svg` (4a) is still a useful check.
-- [ ] **Other DPIs in Home mode.** The same box at 250 and 1000 DPI, Home: is the X offset still 25 mm
-  and the park point still 660 mm?
+- [~] **Other DPIs in Home mode.** Dec 21 captures 250dpi and 1kdpi (a black square plus red, green
+  and blue hairline squares). Park: 6495 and 25983 dots, 660 mm as at 500 DPI. The cut squares fit our
+  Home offset (LEN_MAX and OFFSET each converted at the DPI and truncated: 245 at 250, 983 at 1000):
+  their 1000-DPI X is 4 × the 250-DPI X + 4..7, where the offsets give + 3. The black square's raster
+  starts about 10 dots (0.25 mm) further right at 1000 DPI than the cuts predict (+ 13 instead of + 3).
+  Open: whether our driver does the same; needs the same file printed with ours at 250 and 1000 DPI.
 - [x] **PPI 750.** Dec 21 captures ppi-350 … ppi-800 (redone with Apply; GL358's PPI is a number
   box): each file says its own value (`PI350`, `PI500`, `PI600`, `PI700`, `PI750`, `PI800`), and every
   `*U..R`, `*U..V`, `*M..F` frequency matches our formula; the rest of the job is unchanged. The old
   `PI700` for 750 was a value that hadn't been applied.
-- [ ] **Custom shoulder curve.** Move the Adjusting-bar sliders on the Stamp page and print a stamp
-  design. This should show how the sliders map to the 16 `Level` values.
+- [~] **Custom shoulder curve.** Dec 21 capture stamp1 (1000 DPI, pitch 0.30 mm, both sliders moved;
+  the curve rises fast near the edge in GL358's preview). From the edge the shoulder burns 2, 2, 3, 5, 7,
+  11, 16, 32, 45, 60 % then full, which by GL358's rule `curve[k × 14 / P + 1]` (P = 11 dots) are
+  Level 2, 3, 4, 6, 7, 8, 9, 11, 12, 13. The other six and how the two scroll bars (1262, 1263) set
+  the curve are still unknown: needs GL358_MERUI's scroll-bar code, or the user's GL358_MER.ini
+  `[SHOULDER]` after setting the sliders.
+- [x] **Cluster in Stamp mode.** Dec 21 capture stamp-cluster: GL358 burns two blocks one after
+  the other (stamp1, Cluster off: one). 0.3.0.44 clusters the one-pen modes too.
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
   **Bottom Up**: one print each with the basic design, to learn what they send.
 - [x] **Dec 20 captures (GL358, CorelDRAW, greystep / vectest / rotary50; not in the repo):**

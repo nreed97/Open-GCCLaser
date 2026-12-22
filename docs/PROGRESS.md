@@ -440,6 +440,19 @@ other colour → rastered like a fill (B/W: grey on pen 1; Color mode: nearest p
 Scaling is now two sliders, −50 to +50 (/ 1000), GL358's range (the user's GL358 screenshots), and
 the Advance tab's help text is set at run time: dialog text stops at 255 characters, which cut it off.
 
+### PPI, other DPIs, shoulder curve, Stamp clusters (Dec 21, driver 0.3.0.44)
+
+- **PPI:** GL358's captures at 350–800 each send their own value, with the frequencies our formula
+  gives. Its PPI is a number box that needs Apply; the old `PI700` for 750 wasn't applied.
+- **Home at 250 / 1000 DPI:** park 660 mm at both; the cuts fit our Home offset. The raster sits about
+  0.25 mm further right at 1000 DPI than the cuts predict; ours not compared yet (see TEST_PLAN).
+- **Shoulder curve:** stamp1 gives 10 of the 16 levels for one slider setting; the slider mapping
+  is still open.
+- **Cluster in Stamp:** GL358 burns a Stamp job's clusters one after another (stamp-cluster). The
+  driver now builds clusters in the one-pen modes too (Stamp, 3D, error diffusion, Invert) when Cluster
+  is on (`TrackObjects`); with it off nothing changes. B/W cluster-on10 still byte-identical.
+- **Auto Focus:** the greyed box is gone from the Pen tab; the user uses the machine's panel button.
+
 ## Still open
 
 - Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto

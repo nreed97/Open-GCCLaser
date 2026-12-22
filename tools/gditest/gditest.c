@@ -113,7 +113,7 @@ int wmain(int argc, wchar_t **argv)
     const wchar_t *design = argc > 3 ? argv[3] : L"basic";
 
     if (argc < 2) {
-        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey|fill] [page=bed|default|none] [invert|enhance|bottomup|nohome|errdif|color ...]\n");
+        fwprintf(stderr, L"usage: gditest \"<printer>\" [output.prn] [basic|box|hair|grey|fill] [page=bed|default|none] [invert|enhance|bottomup|nohome|errdif|color|stamp|3d|cluster ...]\n");
         return 2;
     }
     {
@@ -137,6 +137,8 @@ int wmain(int argc, wchar_t **argv)
                     else if (!_wcsicmp(argv[k], L"nohome")) s->Position = MERC_POS_NOHOME;
                     else if (!_wcsicmp(argv[k], L"errdif")) { s->Dither = 1; s->Diffusion = 1; }
                     else if (!_wcsicmp(argv[k], L"color")) s->Mode = MERC_MODE_COLOR;
+                    else if (!_wcsicmp(argv[k], L"stamp")) s->Mode = MERC_MODE_STAMP;
+                    else if (!_wcsicmp(argv[k], L"3d")) s->Mode = MERC_MODE_3D;
                     else if (!_wcsicmp(argv[k], L"cluster")) { s->Cluster = 1; s->ClusterDist = 10000; }
                     else if (!_wcsicmp(argv[k], L"allraster")) s->VectorMode = MERC_VEC_ALLRASTER;
                     else if (!_wcsicmp(argv[k], L"mirror")) s->Mirror = 1;

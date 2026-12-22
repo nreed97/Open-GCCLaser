@@ -1,7 +1,7 @@
 /*
  * merctabs.rc - Open-GCCLaser: the Mercury's GL358-style tabs. Own layouts, after the control lists
  * in docs/re/GL358_MERUI.dialogs.md; no GCC resources. Controls GL358 has but the driver has no
- * setting for are left out, except Auto Focus (greyed: its job format isn't confirmed).
+ * setting for are left out (Auto Focus too: the machine's panel button does it).
  * Generated layout; edit freely.
  */
 #include "merctabs.h"
@@ -54,7 +54,6 @@ BEGIN
     CONTROL         "Raster", IDC_PEN_RASTER, "Button", BS_3STATE | WS_TABSTOP, 250, 137, 53, 10
     CONTROL         "Vector", IDC_PEN_VECTOR, "Button", BS_3STATE | WS_TABSTOP, 250, 149, 53, 10
     CONTROL         "Ramp", IDC_PEN_RAMP, "Button", BS_3STATE | WS_TABSTOP, 250, 161, 53, 10
-    AUTOCHECKBOX    "Auto Focus", IDC_PEN_AF, 250, 173, 53, 10, WS_DISABLED
 END
 
 IDD_MERC_ADVANCE DIALOGEX 0, 0, 310, 200

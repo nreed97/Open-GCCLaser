@@ -101,7 +101,7 @@ against GL358:
 | `Mirror` | `0`, 1 | Option Setting → Mirror | capture | Mirrors the job in X. |
 | `UseAccelerationArea` | `1`, 0 | Option Setting → Use Acceleration Area | capture | Adds the blank acceleration runway to both ends of each raster row. |
 | `VectorMode` | `NORMAL`, `ALLRASTER`, `VECTOR`, `OPTIMIZED` | Advance Setting → Vector Function: Normal / All Raster / Vector Sorting / Optimization Sorting | code (NORMAL: capture) | How hairlines are handled; see [Vector modes](#vector-modes). |
-| `Cluster` | `0`, 1 | Advance Setting → Cluster | capture (10 mm) | B/W (without error diffusion or Invert) and Manual Color Fill: a pen's raster shapes closer together than `ClusterDistance` burn as one block, and blocks one after another, so the head doesn't sweep across the gaps. Off: one block per pen. See [Raster passes](#raster-passes). |
+| `Cluster` | `0`, 1 | Advance Setting → Cluster | capture (10 mm; Stamp) | A pen's raster shapes closer together than `ClusterDistance` burn as one block, and blocks one after another, so the head doesn't sweep across the gaps. Off: one block per pen. B/W and Manual Color Fill split by pen; Stamp, 3D, error diffusion and Invert are one pen (Stamp: GL358's stamp-cluster capture; the others assumed the same). See [Raster passes](#raster-passes). |
 | `ClusterDistance` | `10000` (0.001 mm), 100..635000 | Advance Setting → Cluster → Distance (mm; the tree: 0.1 mm) | capture (10 mm) | GL358 `[CLUSTER] DIST_DEF`. |
 | `ScaleX`, `ScaleY` | `0`, −50..50 (/ 1000) | Advance Setting → Scaling X / Y | capture (+10 / −10) | Makes the job n/1000 bigger (+) or smaller (−) in X / Y. As GL358 (0x40c5f7): Windows is told the resolution ((1000 + n) × DPI + 500) / 1000, so the program draws the design that much bigger; the job still says DPI, and the Home offset and Cluster margin use the scaled resolution. Sliders, −50 to +50 as GL358's; .MER values outside ±50 are clamped with a note. The whole page is stretched from the home corner, so shapes move as well as grow. The park move isn't scaled (GL358's is, oddly). |
 | `Halftone` | `DITHER`, `ERRDIF`, `THRESHOLD` | Raster Setting → Halftone: Dithering / Error Diffusion | DITHER 8×8 Dot: print. ERRDIF: code. THRESHOLD: ours | How grey becomes on/off dots in B/W mode. THRESHOLD is a plain cut-off for testing (`Threshold` below). |
@@ -152,7 +152,7 @@ Only used with `Mode=STAMP`.
 | Key | Default | GL358 control | Checked | What it does |
 |---|---|---|---|---|
 | `Pitch` | `300` (0.001 mm) | Stamp Parameter → Pitch | capture (0.3 and 1.0 mm) | Shoulder width: floor(pitch in dots) − 1 dots on every edge. |
-| `Level1` .. `Level16` | 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 (%) | Stamp Parameter → Shoulder Level curve (the "Adjusting bar" sliders) | default curve: capture | The ramp's steps. Dot k from the edge burns at full × the largest step ≤ (k + 0.6) / pitch-in-dots. How GL358's sliders turn into these 16 numbers hasn't been captured. |
+| `Level1` .. `Level16` | 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 (%) | Stamp Parameter → Shoulder Level curve (the "Adjusting bar" sliders) | default curve: capture | The ramp's steps. Dot k from the edge burns at full × the largest step ≤ (k + 0.6) / pitch-in-dots. How GL358's two sliders turn into these 16 numbers isn't known yet (stamp1 capture: 10 of the 16 for one slider setting; see TEST_PLAN). |
 
 ## `[Rotary]`
 
