@@ -90,6 +90,14 @@ typedef struct _MERCDM {
 
 extern const BYTE MercDefPenRGB[MERC_PEN_COUNT][3];
 extern const int  MercDefShoulder[16];           /* GL358 [SHOULDER] LEVEL_1..16, % */
+/* GL358's Stamp "Adjusting bar" scroll bars (GL358_MERUI 0x40cdb0): curve 0..20 (10 = straight),
+   length 1..15 (15 = the whole ramp). Levels 2..16 follow from them; level 1 is left as it is. */
+#define MERC_BAR_CURVE_MAX  20
+#define MERC_BAR_CURVE_DEF  10
+#define MERC_BAR_LEN_MIN    1
+#define MERC_BAR_LEN_MAX    15
+void MercShoulderFromBars(int curve, int len, int shoulder[16]);
+BOOL MercBarsFromShoulder(const int shoulder[16], int *curve, int *len);   /* FALSE: no bar setting gives it */
 
 void MercLoadSettings(MSET *s, HMODULE hMod);   /* defaults, then MERCURY.INI next to hMod */
 void MercClampSettings(MSET *s);                /* force every field into its valid range */

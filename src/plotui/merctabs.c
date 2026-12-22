@@ -851,42 +851,38 @@ static BOOL RasterChange(HWND hDlg, int id, int code, MSET *s)
 
 /* ---------------------------------------------------------------- Stamp Parameter */
 
+/* GL358's two "Adjusting bar" scroll bars set the shoulder curve (MercShoulderFromBars); the 16
+   levels themselves are on the Advanced tab. GL358 opens the page with the bars at 10 / 15; here they
+   show the setting that gives the current curve, when there is one. */
 static void StampInit(HWND hDlg)
 {
-    int i;
-
-    for (i = 0; i < 16; i++)
-        SendDlgItemMessageW(hDlg, IDC_SHOULDER + i, EM_LIMITTEXT, 3, 0);
+    SetScrollRange(GetDlgItem(hDlg, IDC_SHOULDER_A), SB_CTL, 0, MERC_BAR_CURVE_MAX, FALSE);
+    SetScrollRange(GetDlgItem(hDlg, IDC_SHOULDER_B), SB_CTL, MERC_BAR_LEN_MIN, MERC_BAR_LEN_MAX, FALSE);
     SendDlgItemMessageW(hDlg, IDC_PITCH, EM_LIMITTEXT, 8, 0);
+    SetDlgItemTextW(hDlg, IDC_SHOULDER_HELP,
+        L"Curve: left of centre the ramp rises fast at the edge, right of centre slowly. Length: further "
+        L"left, the ramp reaches full power sooner. The 16 levels are also on the Advanced tab.");
 }
 
 static void StampLoad(HWND hDlg, const MSET *s)
 {
-    int i;
+    int c, l;
 
     SetFixed(hDlg, IDC_PITCH, s->Pitch, 3);
-    for (i = 0; i < 16; i++)
-        SetDlgItemInt(hDlg, IDC_SHOULDER + i, (UINT)s->Shoulder[i], FALSE);
+    MercBarsFromShoulder(s->Shoulder, &c, &l);
+    SetScrollPos(GetDlgItem(hDlg, IDC_SHOULDER_A), SB_CTL, c, TRUE);
+    SetScrollPos(GetDlgItem(hDlg, IDC_SHOULDER_B), SB_CTL, l, TRUE);
     InvalidateRect(GetDlgItem(hDlg, IDC_SHOULDER_GRAPH), NULL, TRUE);
 }
 
 static BOOL StampChange(HWND hDlg, int id, int code, MSET *s)
 {
-    BOOL ok;
     int v;
 
     if (id == IDC_PITCH && code == EN_CHANGE) {
         if (!ParseFixed(hDlg, IDC_PITCH, 3, &v) || v < 1 || v > 30000)
             return FALSE;
         s->Pitch = v;
-        return TRUE;
-    }
-    if (id >= IDC_SHOULDER && id < IDC_SHOULDER + 16 && code == EN_CHANGE) {
-        v = GetInt(hDlg, id, &ok);
-        if (!ok || v < 0 || v > 100)
-            return FALSE;
-        s->Shoulder[id - IDC_SHOULDER] = v;
-        InvalidateRect(GetDlgItem(hDlg, IDC_SHOULDER_GRAPH), NULL, TRUE);
         return TRUE;
     }
     if (id == IDC_SHOULDER_DEF && code == BN_CLICKED) {
@@ -897,15 +893,47 @@ static BOOL StampChange(HWND hDlg, int id, int code, MSET *s)
     return FALSE;
 }
 
-/* The shoulder curve: level 1..16 across, 0..100 % up. */
+/* A bar moved: GL358 steps 1 for the arrows, 5 for the page area (0x40cdb0). */
+static void StampScroll(PMTAB t, HWND hDlg, int code, int thumb, HWND hBar)
+{
+    int id = GetDlgCtrlID(hBar), lo, hi, pos;
+    MSET s;
+
+    if (id != IDC_SHOULDER_A && id != IDC_SHOULDER_B)
+        return;
+    GetScrollRange(hBar, SB_CTL, &lo, &hi);
+    pos = GetScrollPos(hBar, SB_CTL);
+    switch (code) {
+    case SB_LINELEFT:      pos--; break;
+    case SB_LINERIGHT:     pos++; break;
+    case SB_PAGELEFT:      pos -= 5; break;
+    case SB_PAGERIGHT:     pos += 5; break;
+    case SB_LEFT:          pos = lo; break;
+    case SB_RIGHT:         pos = hi; break;
+    case SB_THUMBTRACK:
+    case SB_THUMBPOSITION: pos = thumb; break;
+    default:               return;
+    }
+    pos = Clamp(pos, lo, hi);
+    SetScrollPos(hBar, SB_CTL, pos, TRUE);
+    if (t->Loading)
+        return;
+    MercUIGet(t->pPI, &s);
+    MercShoulderFromBars(GetScrollPos(GetDlgItem(hDlg, IDC_SHOULDER_A), SB_CTL),
+                         GetScrollPos(GetDlgItem(hDlg, IDC_SHOULDER_B), SB_CTL), s.Shoulder);
+    MercUIPut(t->pPI, &s);
+    InvalidateRect(GetDlgItem(hDlg, IDC_SHOULDER_GRAPH), NULL, TRUE);
+}
+
+/* The shoulder as GL358 shows it: both edges of a stamp line, level 1 at the outsides rising to
+   level 16 in the middle (black), one bar per level. */
 static void StampDrawCurve(PMTAB t, LPDRAWITEMSTRUCT di)
 {
-    RECT r = di->rcItem;
+    RECT r = di->rcItem, b;
     HDC hdc = di->hDC;
-    POINT pt[16];
-    HPEN hPen, hOld;
+    HBRUSH blue, black;
     MSET s;
-    int i, w, h;
+    int i, w, h, lv;
 
     MercUIGet(t->pPI, &s);
     FillRect(hdc, &r, GetSysColorBrush(COLOR_WINDOW));
@@ -913,15 +941,18 @@ static void StampDrawCurve(PMTAB t, LPDRAWITEMSTRUCT di)
     InflateRect(&r, -6, -6);
     w = r.right - r.left;
     h = r.bottom - r.top;
-    for (i = 0; i < 16; i++) {
-        pt[i].x = r.left + w * i / 15;
-        pt[i].y = r.bottom - h * Clamp(s.Shoulder[i], 0, 100) / 100;
+    blue = CreateSolidBrush(RGB(96, 96, 255));
+    black = CreateSolidBrush(RGB(0, 0, 0));
+    for (i = 0; i < 32; i++) {
+        lv = i < 16 ? i : 31 - i;
+        b.left = r.left + w * i / 32 + 1;
+        b.right = r.left + w * (i + 1) / 32;
+        b.bottom = r.bottom;
+        b.top = r.bottom - h * Clamp(s.Shoulder[lv], 0, 100) / 100;
+        FillRect(hdc, &b, lv == 15 ? black : blue);
     }
-    hPen = CreatePen(PS_SOLID, 2, GetSysColor(COLOR_HIGHLIGHT));
-    hOld = (HPEN)SelectObject(hdc, hPen);
-    Polyline(hdc, pt, 16);
-    SelectObject(hdc, hOld);
-    DeleteObject(hPen);
+    DeleteObject(blue);
+    DeleteObject(black);
 }
 
 
@@ -1153,6 +1184,8 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 PenScroll(t, hDlg, (HWND)lParam);
             else if (t->Page == IDD_MERC_ADVANCE)
                 ScaleScroll(t, hDlg, (HWND)lParam);
+            else if (t->Page == IDD_MERC_STAMP)
+                StampScroll(t, hDlg, LOWORD(wParam), (short)HIWORD(wParam), (HWND)lParam);
             else if (t->Page == IDD_MERC_RASTER && GetDlgCtrlID((HWND)lParam) == IDC_CONTRAST)
                 ContrastScroll(t, hDlg);
         }

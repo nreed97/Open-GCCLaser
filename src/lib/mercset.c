@@ -18,6 +18,55 @@ const int MercDefShoulder[16] = {                   /* GL358_MER.ini [SHOULDER] 
     0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100
 };
 
+/* GL358_MERUI 0x40cdb0, after a scroll: for k = 1..15, v = 100 k / len; curve > 10: (curve - 10) times
+   v = v k / len + 2; curve < 10: v = 100 (16 - k) / len, (10 - curve) times v = (16 - k) v / len - 2, then
+   100 - v; at most 100 each time. Integer division as GL358's (toward zero). The user's stamp1 capture
+   is curve 13, length 15 exactly. */
+void MercShoulderFromBars(int curve, int len, int shoulder[16])
+{
+    int k, i, v;
+
+    if (len < MERC_BAR_LEN_MIN) len = MERC_BAR_LEN_MIN;
+    if (len > MERC_BAR_LEN_MAX) len = MERC_BAR_LEN_MAX;
+    if (curve < 0) curve = 0;
+    if (curve > MERC_BAR_CURVE_MAX) curve = MERC_BAR_CURVE_MAX;
+    for (k = 1; k <= 15; k++) {
+        v = 100 * k / len;
+        if (curve > 10) {
+            for (i = 0; i < curve - 10; i++)
+                if ((v = v * k / len + 2) > 100)
+                    v = 100;
+        } else if (curve < 10) {
+            v = 100 * (16 - k) / len;
+            for (i = 0; i < 10 - curve; i++)
+                if ((v = (16 - k) * v / len - 2) > 100)
+                    v = 100;
+            v = 100 - v;
+        }
+        shoulder[k] = v > 100 ? 100 : v;
+    }
+}
+
+BOOL MercBarsFromShoulder(const int shoulder[16], int *curve, int *len)
+{
+    int c, l, k, t[16];
+
+    for (l = MERC_BAR_LEN_MAX; l >= MERC_BAR_LEN_MIN; l--)
+        for (c = 0; c <= MERC_BAR_CURVE_MAX; c++) {
+            MercShoulderFromBars(c, l, t);
+            for (k = 1; k <= 15 && t[k] == shoulder[k]; k++)
+                ;
+            if (k > 15) {
+                *curve = c;
+                *len = l;
+                return TRUE;
+            }
+        }
+    *curve = MERC_BAR_CURVE_DEF;                        /* GL358 opens the page at 10 / 15 */
+    *len = MERC_BAR_LEN_MAX;
+    return FALSE;
+}
+
 static void IniStr(PCWSTR sec, PCWSTR key, PCWSTR def, PWSTR buf, DWORD cch, PCWSTR ini)
 {
     PWSTR p;

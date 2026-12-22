@@ -83,9 +83,12 @@
 /* Stamp Parameter */
 #define IDC_PITCH           3500
 #define IDC_PITCH_SPIN      3501
-#define IDC_SHOULDER        3510    /* + 0..15 */
+#define IDC_SHOULDER        3510    /* + 0..15: the level boxes before 0.3.0.45 (now on the Advanced tab only) */
 #define IDC_SHOULDER_DEF    3530
 #define IDC_SHOULDER_GRAPH  3531
+#define IDC_SHOULDER_A      3532    /* Adjusting bar: curve 0..20 */
+#define IDC_SHOULDER_B      3533    /* Adjusting bar: length 1..15 */
+#define IDC_SHOULDER_HELP   3534
 
 /* Paper / Rotary */
 #define IDC_ROTARY          3600

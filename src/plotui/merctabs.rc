@@ -123,41 +123,15 @@ BEGIN
     EDITTEXT        IDC_PITCH, 39, 10, 56, 14, ES_AUTOHSCROLL
     CONTROL         "", IDC_PITCH_SPIN, "msctls_updown32", UDS_ARROWKEYS, 95, 10, 11, 14
     LTEXT           "mm", -1, 110, 12, 30, 8
-    GROUPBOX        "Shoulder Level (%)", -1, 7, 34, 296, 159
-    CTEXT           "1", -1, 14, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 0, 14, 58, 16, 13, ES_NUMBER | ES_CENTER | WS_GROUP
-    CTEXT           "2", -1, 32, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 1, 32, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "3", -1, 50, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 2, 50, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "4", -1, 68, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 3, 68, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "5", -1, 86, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 4, 86, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "6", -1, 104, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 5, 104, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "7", -1, 122, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 6, 122, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "8", -1, 140, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 7, 140, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "9", -1, 158, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 8, 158, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "10", -1, 176, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 9, 176, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "11", -1, 194, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 10, 194, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "12", -1, 212, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 11, 212, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "13", -1, 230, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 12, 230, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "14", -1, 248, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 13, 248, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "15", -1, 266, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 14, 266, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CTEXT           "16", -1, 284, 48, 16, 8
-    EDITTEXT        IDC_SHOULDER + 15, 284, 58, 16, 13, ES_NUMBER | ES_CENTER
-    CONTROL         "", IDC_SHOULDER_GRAPH, "Static", SS_OWNERDRAW, 14, 78, 284, 88
-    PUSHBUTTON      "Default Values", IDC_SHOULDER_DEF, 122, 172, 66, 16, WS_GROUP | WS_TABSTOP
+    GROUPBOX        "Shoulder Level", -1, 7, 34, 296, 140
+    GROUPBOX        "Adjusting bar", -1, 13, 48, 64, 72
+    LTEXT           "Curve", -1, 19, 60, 52, 8
+    SCROLLBAR       IDC_SHOULDER_A, 19, 70, 52, 11, SBS_HORZ | WS_TABSTOP | WS_GROUP
+    LTEXT           "Length", -1, 19, 90, 52, 8
+    SCROLLBAR       IDC_SHOULDER_B, 19, 100, 52, 11, SBS_HORZ | WS_TABSTOP
+    PUSHBUTTON      "Default Values", IDC_SHOULDER_DEF, 13, 128, 64, 16, WS_GROUP | WS_TABSTOP
+    CONTROL         "", IDC_SHOULDER_GRAPH, "Static", SS_OWNERDRAW, 84, 46, 212, 120
+    LTEXT           "", IDC_SHOULDER_HELP, 7, 178, 296, 18
 END
 
 IDD_MERC_PAPER DIALOGEX 0, 0, 310, 200

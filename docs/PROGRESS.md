@@ -453,6 +453,15 @@ the Advance tab's help text is set at run time: dialog text stops at 255 charact
   is on (`TrackObjects`); with it off nothing changes. B/W cluster-on10 still byte-identical.
 - **Auto Focus:** the greyed box is gone from the Pen tab; the user uses the machine's panel button.
 
+### Stamp Adjusting bars (Dec 21, driver 0.3.0.45)
+
+GL358's Stamp page sets the shoulder with two scroll bars, not numbers. Its code (GL358_MERUI
+0x40cdb0, after each scroll) builds levels 2–16 from them: Curve 0..20 (10 = straight) and Length
+1..15. The user's stamp1 capture is Curve 13, Length 15 to the last level. The Stamp tab now has the
+two bars and GL358's mirrored bar graph (level 16 black in the middle) instead of 16 boxes; the levels
+stay on the Advanced tab. The bars aren't stored: the tab finds the setting that gives the current
+curve, else shows 10 / 15 as GL358 does.
+
 ## Still open
 
 - Nothing left on GL358's Mercury tabs. (Border is left out; Enhanced Vector, SmartCenter and Auto

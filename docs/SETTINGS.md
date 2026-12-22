@@ -23,7 +23,7 @@ What the tabs show, and where:
 | Pen Setting | 16-pen list (colour, speed, power, raster, vector, ramp); Speed and Power bars, Raster, Vector and Ramp boxes for the selected pens (several at once is fine). Power 0 shows as **OFF**: the pen doesn't fire. Auto Focus is greyed: GL358 doesn't show it for the Mercury. | `[PenN]` `Speed`, `Power`, `Raster`, `Vector`, `Ramp` |
 | Advance Setting | Position Mode (Home, Without Home, Relative, Center), Bottom Up, Vector Function | `Position`, `BottomUp`, `VectorMode` |
 | Raster Setting | Contrast bar (−50 … +50, as GL358's), Halftone (Dithering, Error Diffusion, Threshold), Dithering Matrix, Pattern Type, Enhance, Diffusion Type, threshold level | `Contrast`, `Halftone`, `Matrix`, `Pattern`, `Enhance`, `Diffusion`, `Threshold` |
-| Stamp Parameter | Pitch (mm), shoulder levels 1–16 (%) with a curve and Default Values | `[Stamp]` `Pitch`, `Level1`…`Level16` |
+| Stamp Parameter | Pitch (mm), GL358's two Adjusting bars (Curve, Length) with its bar graph, and Default Values; the 16 levels themselves are on the Advanced tab | `[Stamp]` `Pitch`, `Level1`…`Level16` |
 | Paper / Rotary | Rotary Fixture, Diameter, Offset and Field width (mm), field width × π × diameter page | `[Rotary]` `Enable`, `Diameter`, `Offset`, `Width`, `Page` |
 
 ### File Function (settings files, .MER)
@@ -152,7 +152,7 @@ Only used with `Mode=STAMP`.
 | Key | Default | GL358 control | Checked | What it does |
 |---|---|---|---|---|
 | `Pitch` | `300` (0.001 mm) | Stamp Parameter → Pitch | capture (0.3 and 1.0 mm) | Shoulder width: floor(pitch in dots) − 1 dots on every edge. |
-| `Level1` .. `Level16` | 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 (%) | Stamp Parameter → Shoulder Level curve (the "Adjusting bar" sliders) | default curve: capture | The ramp's steps. Dot k from the edge burns at full × the largest step ≤ (k + 0.6) / pitch-in-dots. How GL358's two sliders turn into these 16 numbers isn't known yet (stamp1 capture: 10 of the 16 for one slider setting; see TEST_PLAN). |
+| `Level1` .. `Level16` | 0, 6, 13, 19, 26, 33, 39, 46, 53, 59, 66, 73, 79, 86, 93, 100 (%) | Stamp Parameter → Shoulder Level curve (the "Adjusting bar" sliders) | default curve: capture | The ramp's steps. Dot k from the edge burns at full × the largest step ≤ (k + 0.6) / pitch-in-dots. GL358's Adjusting bars set levels 2–16 (GL358_MERUI 0x40cdb0; `MercShoulderFromBars`): Curve 0..20 (10 = straight), Length 1..15. For k = 1..15, v = 100k / Length; Curve > 10: (Curve − 10) times v = v·k / Length + 2; Curve < 10: v = 100(16 − k) / Length, (10 − Curve) times v = (16 − k)·v / Length − 2, then 100 − v; at most 100. Level 1 is left alone. The user's stamp1 capture is Curve 13, Length 15 exactly. The bars aren't stored: the tab shows the setting that gives the current curve (GL358 always opens at 10 / 15). |
 
 ## `[Rotary]`
 

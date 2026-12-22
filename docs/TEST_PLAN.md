@@ -186,12 +186,11 @@ Each needs only a GL358 print, with the one setting changed.
   box): each file says its own value (`PI350`, `PI500`, `PI600`, `PI700`, `PI750`, `PI800`), and every
   `*U..R`, `*U..V`, `*M..F` frequency matches our formula; the rest of the job is unchanged. The old
   `PI700` for 750 was a value that hadn't been applied.
-- [~] **Custom shoulder curve.** Dec 21 capture stamp1 (1000 DPI, pitch 0.30 mm, both sliders moved;
-  the curve rises fast near the edge in GL358's preview). From the edge the shoulder burns 2, 2, 3, 5, 7,
-  11, 16, 32, 45, 60 % then full, which by GL358's rule `curve[k × 14 / P + 1]` (P = 11 dots) are
-  Level 2, 3, 4, 6, 7, 8, 9, 11, 12, 13. The other six and how the two scroll bars (1262, 1263) set
-  the curve are still unknown: needs GL358_MERUI's scroll-bar code, or the user's GL358_MER.ini
-  `[SHOULDER]` after setting the sliders.
+- [x] **Custom shoulder curve.** Dec 21 capture stamp1 (1000 DPI, pitch 0.30 mm, both bars moved).
+  From the edge the shoulder burns 2, 2, 3, 5, 7, 11, 16, 32, 45, 60 % then full: by GL358's rule
+  `curve[k × 14 / P + 1]` (P = 11 dots) curve entries 2, 3, 4, 6, 7, 8, 9, 11, 12, 13. GL358_MERUI's
+  scroll-bar code (0x40cdb0: bar 1262 Curve 0..20, bar 1263 Length 1..15, page opens at 10 / 15) gives
+  exactly these for Curve 13, Length 15, and no other setting does. Built in 0.3.0.45.
 - [x] **Cluster in Stamp mode.** Dec 21 capture stamp-cluster: GL358 burns two blocks one after
   the other (stamp1, Cluster off: one). 0.3.0.44 clusters the one-pen modes too.
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,

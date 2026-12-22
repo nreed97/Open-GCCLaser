@@ -25,7 +25,7 @@ GL358's output byte for byte wherever it can be checked.
 | 5 | Signed installer for Windows 10/11 x64 | Planned (test-signed packages work today) |
 | 6 | Validation against GL358, then real cuts | Started: Windows 7 side-by-side prints |
 
-Current test driver: **0.3.0.44**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current test driver: **0.3.0.45**. The detailed history is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 > **Safety:** the Mercury fires at what looks like full power when a pen is sent at 0 %. In our driver
 > `Power=0` turns the pen off (nothing is sent with it); GL358 sends 0 to the machine as is.
@@ -94,7 +94,7 @@ reports the rotary page (field width, 440 mm by default, × π × diameter) itse
    **File Function** on Option Setting saves and loads GL358's `.MER` settings files (0.3.0.35).
    0.3.0.36 adds Invert, Enhance, Bottom Up, Without Home and the rotary field width; 0.3.0.38 adds
    Manual Color Fill; 0.3.0.39 fixes the rotary field width, which 0.3.0.36–0.3.0.38 saved as 10 mm;
-   0.3.0.41 adds Cluster and burns each pen as its own raster pass, as GL358 does; 0.3.0.42 adds Scaling; 0.3.0.43 makes it sliders (±50) and gives All Raster GL358's pen rule; 0.3.0.44 clusters Stamp jobs and drops the Auto Focus box.
+   0.3.0.41 adds Cluster and burns each pen as its own raster pass, as GL358 does; 0.3.0.42 adds Scaling; 0.3.0.43 makes it sliders (±50) and gives All Raster GL358's pen rule; 0.3.0.44 clusters Stamp jobs and drops the Auto Focus box; 0.3.0.45 gives the Stamp tab GL358's Adjusting bars.
 3. **Print** to the Mercury printer from any program, on a 635 × 458 mm page.
 4. **Check the file:** `python -I tools\gccview\gccview.py printout-mercury.prn --png preview.png`.
 
