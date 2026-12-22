@@ -176,12 +176,14 @@ Each needs only a GL358 print, with the one setting changed.
 
 - [x] **Extra 32-dot block.** Solved without a print (Dec 19): it's the padding that makes every row a
   multiple of 8 bytes. `widths.svg` (4a) is still a useful check.
-- [~] **Other DPIs in Home mode.** Dec 21 captures 250dpi and 1kdpi (a black square plus red, green
+- [x] **Other DPIs in Home mode.** Dec 21 captures 250dpi and 1kdpi (a black square plus red, green
   and blue hairline squares). Park: 6495 and 25983 dots, 660 mm as at 500 DPI. The cut squares fit our
   Home offset (LEN_MAX and OFFSET each converted at the DPI and truncated: 245 at 250, 983 at 1000):
   their 1000-DPI X is 4 × the 250-DPI X + 4..7, where the offsets give + 3. The black square's raster
   starts about 10 dots (0.25 mm) further right at 1000 DPI than the cuts predict (+ 13 instead of + 3).
-  Open: whether our driver does the same; needs the same file printed with ours at 250 and 1000 DPI.
+  Our driver (0.3.0.49, bw-250 / bw-1k, the page moved and PPI Auto): measured from each job's own
+  start, the raster square and the three cut squares sit where GL358's do, to 1 dot at both DPIs (the
+  rounding a moved page gives). So our raster-to-cut spacing at 1000 DPI is GL358's too.
 - [x] **PPI 750.** Dec 21 captures ppi-350 … ppi-800 (redone with Apply; GL358's PPI is a number
   box): each file says its own value (`PI350`, `PI500`, `PI600`, `PI700`, `PI750`, `PI800`), and every
   `*U..R`, `*U..V`, `*M..F` frequency matches our formula; the rest of the job is unchanged. The old
@@ -196,7 +198,9 @@ Each needs only a GL358 print, with the one setting changed.
   so only the level values (the bars) differ. A Curve 13 test job here comes out with Curve 13's
   values, so the bars reach the job.
 - [x] **Cluster in Stamp mode.** Dec 21 capture stamp-cluster: GL358 burns two blocks one after
-  the other (stamp1, Cluster off: one). 0.3.0.44 clusters the one-pen modes too.
+  the other (stamp1, Cluster off: one). 0.3.0.44 clusters the one-pen modes too. Our print
+  (stamp-cluster1k, 0.3.0.49, page moved, bars at default): the same two passes, first a block
+  590 dots wide and 591 rows, then the rest (630 rows), each edge within 1 dot of GL358's.
 - [ ] **Manual Color Fill** mode, **Enhance Dithering**, **Enhanced Vector**, **Without Home**,
   **Bottom Up**: one print each with the basic design, to learn what they send.
 - [x] **Dec 20 captures (GL358, CorelDRAW, greystep / vectest / rotary50; not in the repo):**
