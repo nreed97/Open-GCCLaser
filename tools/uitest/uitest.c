@@ -320,8 +320,17 @@ static DWORD WINAPI Driver(LPVOID unused)
             Click(pg, 3305);
         }
         SetDlgItemTextW(pg, 3306, L"15.50");
-        SetDlgItemTextW(pg, 3307, L"10");                       /* Scaling X +10, Y -10 */
-        SetDlgItemTextW(pg, 3308, L"-10");
+        Track(pg, 3307, 10);                                    /* Scaling sliders X +10, Y -10 */
+        Track(pg, 3308, -10);
+        GetDlgItemTextW(pg, 3320, buf, 64); Expect(L"scaling X label", buf, L"+10");
+        GetDlgItemTextW(pg, 3321, buf, 64); Expect(L"scaling Y label", buf, L"-10");
+        Expect(L"scaling slider range", SendDlgItemMessageW(pg, 3307, TBM_GETRANGEMAX, 0, 0) == 50 &&
+               (int)SendDlgItemMessageW(pg, 3307, TBM_GETRANGEMIN, 0, 0) == -50 ? L"-50..50" : L"other", L"-50..50");
+        {
+            WCHAR help[600];
+            GetDlgItemTextW(pg, 3322, help, 600);
+            Expect(L"advance help ends", wcsstr(help, L"smaller (-).") ? L"whole" : L"cut", L"whole");
+        }
         pg = Page(sheet, 3);                                    /* Raster Setting */
         Track(pg, 3400, 10);
         pg = Page(sheet, 5);                                    /* Paper / Rotary: field width over */
@@ -359,8 +368,9 @@ static DWORD WINAPI Driver(LPVOID unused)
         pg = Page(sheet, 2);
         Expect(L"Cluster", IsDlgButtonChecked(pg, 3305) == BST_CHECKED ? L"on" : L"off", L"on");
         GetDlgItemTextW(pg, 3306, buf, 64); Expect(L"cluster distance", buf, L"15.50");
-        GetDlgItemTextW(pg, 3307, buf, 64); Expect(L"scaling X", buf, L"10");
-        GetDlgItemTextW(pg, 3308, buf, 64); Expect(L"scaling Y", buf, L"-10");
+        swprintf(buf, 64, L"%d", (int)SendDlgItemMessageW(pg, 3307, TBM_GETPOS, 0, 0)); Expect(L"scaling X slider", buf, L"10");
+        swprintf(buf, 64, L"%d", (int)SendDlgItemMessageW(pg, 3308, TBM_GETPOS, 0, 0)); Expect(L"scaling Y slider", buf, L"-10");
+        GetDlgItemTextW(pg, 3320, buf, 64); Expect(L"scaling X label", buf, L"+10");
         pg = Page(sheet, 3);
         GetDlgItemTextW(pg, 3401, buf, 64); Expect(L"contrast", buf, L"+10");
         pg = Page(sheet, 5);

@@ -702,14 +702,28 @@ BOOL MercStrokePath(SURFOBJ *pso, PATHOBJ *ppo, CLIPOBJ *pco, XFORMOBJ *pxo, BRU
         return TRUE;
     }
     if (plineattrs && !(plineattrs->fl & LA_GEOMETRIC) && pbo && !IsWhiteBrush(pbo)) {
-        /* All Raster: GL358 engraves a hairline as a solid line on its nearest pen, one pass per pen
-           (vec-allraster capture), not as grey. Draw it in the marker colour that carries the pen. */
+        /* All Raster: GL358 engraves a hairline in an exact pen colour as a solid line on that pen,
+           one pass per pen (vec-allraster capture). Any other colour is rastered like a fill: in
+           B/W that is grey on pen 1 (allraster-merc capture, CorelDRAW's colours from a PDF); in
+           Color mode its nearest pen, solid. The marker colour carries the pen to ProcessBand. */
         BRUSHOBJ bo;
+        int r, g, b;
         c = pbo->iSolidColor;
-        pen = (c == 0xFFFFFFFF) ? 0 : NearestPen(pm, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+        r = (c >> 16) & 0xFF; g = (c >> 8) & 0xFF; b = c & 0xFF;
+        if (c == 0xFFFFFFFF)
+            pen = 0;
+        else if (pm->S.Mode == MERC_MODE_COLOR)
+            pen = NearestPen(pm, r, g, b);
+        else {
+            pen = RasterPen(pm, r, g, b);
+            if (pen == 0 && (pm->S.Pen[0].R != r || pm->S.Pen[0].G != g || pm->S.Pen[0].B != b))
+                pen = -1;                               /* not a pen colour: grey, as a fill */
+        }
+        AddPathObj(pPDev, ppo, pco, 1);
+        if (pen < 0)
+            return EngStrokePath(pso, ppo, pco, pxo, pbo, pptlBrushOrg, plineattrs, mix);
         ZeroMemory(&bo, sizeof(bo));
         bo.iSolidColor = HAIR_COLOR(pen);
-        AddPathObj(pPDev, ppo, pco, 1);
         return EngStrokePath(pso, ppo, pco, pxo, &bo, pptlBrushOrg, plineattrs, mix);
     }
     if (!IsWhiteBrush(pbo))

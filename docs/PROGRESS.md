@@ -400,7 +400,7 @@ New GL358 captures (Border, Cluster, the vector modes) showed:
   is its cluster code (IsAddNewCluster 0x40a591) with Cluster off. With Cluster on, a pen's shapes
   closer than the distance form a block (0x40a3da: boxes grown by half the distance overlap); the
   head no longer crosses the gaps between blocks.
-- All Raster engraves hairlines as solid one-dot lines, each on its nearest pen.
+- All Raster engraves hairlines as solid one-dot lines on their pen (exact pen colours; see 0.3.0.43).
 - Border changes nothing visible (B/W rows start 4 dots earlier, Stamp is unchanged, the thickness
   does nothing), so it's left out.
 
@@ -423,6 +423,22 @@ now does the same (`MercScaledRes` in FillDeviceCaps: page size, LogPixels, aspe
 ScaleY on Advance Setting, in the tree, mercury.ini (`[Job] ScaleX`, `ScaleY`) and .MER files
 (`SCALING_X`, `SCALING_Y`). `gditest ... box page=bed sx=10 sy=-10` reports 505 x 495 dpi and a 20 x 10
 mm box as 397 x 195 dots. GL358 also moves its park point oddly under Scaling; ours stays put.
+
+### Laser tests 5–7, All Raster colours, Scaling sliders (Dec 21, driver 0.3.0.43)
+
+Laser tests 5 (Cluster), 6 (All Raster) and 7 (Scaling X +50) passed. Scaling stretches the whole
+page from the home corner, so the shapes also move: about 9 mm at 14 cm from home with +50, as
+GL358 (its +10 capture moves the design 1 %). The All Raster outlines burned very faintly on the
+test wood, with GL358's job as well.
+
+GL358's job for the same All Raster test (allraster-merc) has the three outlines on pen 1 as grey
+(dithered) lines in one pass: CorelDRAW's colours from the PDF aren't exactly the pen colours, and
+GL358 only gives a hairline its own pen for an exact pen colour, as with fills. 0.3.0.41–0.3.0.42 used
+the nearest pen. 0.3.0.43 follows GL358: exact pen colour → solid on that pen (vec-allraster); any
+other colour → rastered like a fill (B/W: grey on pen 1; Color mode: nearest pen, solid).
+
+Scaling is now two sliders, −50 to +50 (/ 1000), GL358's range (the user's GL358 screenshots), and
+the Advance tab's help text is set at run time: dialog text stops at 255 characters, which cut it off.
 
 ## Still open
 

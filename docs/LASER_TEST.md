@@ -1,8 +1,8 @@
-# Laser test pack (driver 0.3.0.42)
+# Laser test pack (drivers 0.3.0.36–0.3.0.43)
 
 Checks the features added in 0.3.0.36–0.3.0.42 on the real machine. They match GL358's output in
-every capture. **Result (Dec 20, user's machine): tests 1–4 passed**; tests 5 and 6 (0.3.0.41) are
-new, and test 7 (0.3.0.42). See the table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
+every capture. **Result (user's machine): tests 1–4 passed on Dec 20, tests 5–7 on Dec 21.** See the
+table at the end. The designs are in `tools/gditest` (`laser-*.svg` and `.pdf`).
 All of them are small and sit near the top-left of the bed.
 
 ## Before you start
@@ -89,9 +89,10 @@ A black 10 mm square and three nested hairline squares: red (pen 2), blue (pen 5
 
 - Use test 1's six red hairline shapes. Advance Setting: Scaling X **+50**, Y **0** (5 % wider). Print.
 - **Look for:** each 15 mm square measures about 15.75 mm across and still 15 mm top to bottom; the
-  row of shapes is about 5 % longer than in test 1. Set Scaling back to 0 afterwards.
+  row of shapes is about 5 % longer than in test 1. The shapes also move away from home by 5 % of
+  their distance from it (the whole page is stretched, as in GL358). Set Scaling back to 0 afterwards.
 
-## Results (Dec 20, driver 0.3.0.38 / 0.3.0.39)
+## Results (Dec 20–21, drivers 0.3.0.38–0.3.0.42)
 
 | Test | Result |
 |---|---|
@@ -103,9 +104,9 @@ A black 10 mm square and three nested hairline squares: red (pen 2), blue (pen 5
 | 3d Bottom Up | Pass |
 | 3e Without Home | Pass |
 | 4 Rotary field width | Pass with 0.3.0.39 (0.3.0.36–0.3.0.38 saved the field width as 10 mm) and the glass's real diameter (88.4 mm) |
-| 5 Cluster | not run yet (0.3.0.41) |
-| 6 All Raster | not run yet (0.3.0.41) |
-| 7 Scaling | not run yet (0.3.0.42) |
+| 5 Cluster | Pass (Dec 21, 0.3.0.42) |
+| 6 All Raster | Pass (Dec 21, 0.3.0.42): outlines burned, very faint on the test wood (GL358's job too). GL358 puts these CorelDRAW colours on pen 1 as grey; 0.3.0.43 does the same |
+| 7 Scaling | Pass (Dec 21, 0.3.0.42): 5 % wider, and moved ~9 mm further from home, as expected |
 
 ## What to send back
 

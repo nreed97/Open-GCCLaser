@@ -670,6 +670,32 @@ static LRESULT PenCustomDraw(HWND hDlg, LPNMLVCUSTOMDRAW cd)
 
 /* ---------------------------------------------------------------- Advance Setting */
 
+/* Scaling sliders, -50..50 (/ 1000), as GL358's. The help is set here: dialog text stops at 255 characters. */
+static void AdvanceInit(HWND hDlg)
+{
+    int i;
+
+    for (i = IDC_SCALE_X; i <= IDC_SCALE_Y; i++) {
+        SendDlgItemMessageW(hDlg, i, TBM_SETRANGE, FALSE, MAKELPARAM(-MERC_SCALE_MAX, MERC_SCALE_MAX));
+        SendDlgItemMessageW(hDlg, i, TBM_SETTICFREQ, 10, 0);
+        SendDlgItemMessageW(hDlg, i, TBM_SETPAGESIZE, 0, 5);
+    }
+    SetDlgItemTextW(hDlg, IDC_ADV_HELP,
+        L"Without Home skips the park move; Relative starts where the head is; Center centres the job on "
+        L"the head. Bottom Up engraves the bottom row first. All Raster engraves hairlines instead of "
+        L"cutting them; Vector Sorting cuts inner shapes first, Optimization Sorting the nearest next. "
+        L"Cluster engraves a pen's shapes closer than the distance as one block. Scaling makes the job "
+        L"n/1000 bigger (+) or smaller (-).");
+}
+
+static void ScaleText(HWND hDlg, int id, int v)
+{
+    WCHAR buf[16];
+
+    StringCchPrintfW(buf, COUNTOF(buf), v > 0 ? L"+%d" : L"%d", v);
+    SetDlgItemTextW(hDlg, id == IDC_SCALE_X ? IDC_SCALE_X_VAL : IDC_SCALE_Y_VAL, buf);
+}
+
 static void AdvanceLoad(HWND hDlg, const MSET *s)
 {
     CheckRadioButton(hDlg, IDC_POS_HOME, IDC_POS_NOHOME,
@@ -680,24 +706,16 @@ static void AdvanceLoad(HWND hDlg, const MSET *s)
     CheckRadioButton(hDlg, IDC_VEC_NORMAL, IDC_VEC_OPTIMIZED, IDC_VEC_NORMAL + s->VectorMode);
     Check(hDlg, IDC_CLUSTER, s->Cluster);
     SetFixed(hDlg, IDC_CLUSTER_DIST, (s->ClusterDist + 5) / 10, 2);
-    SetDlgItemInt(hDlg, IDC_SCALE_X, (UINT)s->ScaleX, TRUE);
-    SetDlgItemInt(hDlg, IDC_SCALE_Y, (UINT)s->ScaleY, TRUE);
+    SendDlgItemMessageW(hDlg, IDC_SCALE_X, TBM_SETPOS, TRUE, s->ScaleX);
+    SendDlgItemMessageW(hDlg, IDC_SCALE_Y, TBM_SETPOS, TRUE, s->ScaleY);
+    ScaleText(hDlg, IDC_SCALE_X, s->ScaleX);
+    ScaleText(hDlg, IDC_SCALE_Y, s->ScaleY);
 }
 
 static BOOL AdvanceChange(HWND hDlg, int id, int code, MSET *s)
 {
     int i, v;
 
-    if (id == IDC_SCALE_X || id == IDC_SCALE_Y) {
-        BOOL ok;
-        if (code != EN_CHANGE)
-            return FALSE;
-        v = GetInt(hDlg, id, &ok);
-        if (!ok || v < -MERC_SCALE_MAX || v > MERC_SCALE_MAX)
-            return FALSE;
-        if (id == IDC_SCALE_X) s->ScaleX = v; else s->ScaleY = v;
-        return TRUE;
-    }
     if (id == IDC_CLUSTER_DIST) {
         if (code != EN_CHANGE || !ParseFixed(hDlg, IDC_CLUSTER_DIST, 2, &v) || v < 10 || v > 63500)
             return FALSE;
@@ -1018,6 +1036,22 @@ static void PenScroll(PMTAB t, HWND hDlg, HWND hCtl)
                        (int)SendDlgItemMessageW(hDlg, IDC_PEN_POWER, TBM_GETPOS, 0, 0));
 }
 
+static void ScaleScroll(PMTAB t, HWND hDlg, HWND hCtl)
+{
+    MSET s;
+    int id = GetDlgCtrlID(hCtl), v;
+
+    if (id != IDC_SCALE_X && id != IDC_SCALE_Y)
+        return;
+    v = (int)SendMessageW(hCtl, TBM_GETPOS, 0, 0);
+    ScaleText(hDlg, id, v);
+    if (t->Loading)
+        return;
+    MercUIGet(t->pPI, &s);
+    if (id == IDC_SCALE_X) s.ScaleX = v; else s.ScaleY = v;
+    MercUIPut(t->pPI, &s);
+}
+
 static void ContrastScroll(PMTAB t, HWND hDlg)
 {
     MSET s;
@@ -1094,6 +1128,7 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
         case IDD_MERC_OPTION: OptionInit(hDlg); break;
         case IDD_MERC_PEN:    PenInit(hDlg); break;
         case IDD_MERC_RASTER: RasterInit(hDlg); break;
+        case IDD_MERC_ADVANCE: AdvanceInit(hDlg); break;
         case IDD_MERC_STAMP:  StampInit(hDlg); break;
         }
         PageLoad(t, hDlg);
@@ -1116,6 +1151,8 @@ static INT_PTR CALLBACK MercTabProcInner(HWND hDlg, UINT msg, WPARAM wParam, LPA
         if (t && lParam) {
             if (t->Page == IDD_MERC_PEN)
                 PenScroll(t, hDlg, (HWND)lParam);
+            else if (t->Page == IDD_MERC_ADVANCE)
+                ScaleScroll(t, hDlg, (HWND)lParam);
             else if (t->Page == IDD_MERC_RASTER && GetDlgCtrlID((HWND)lParam) == IDC_CONTRAST)
                 ContrastScroll(t, hDlg);
         }

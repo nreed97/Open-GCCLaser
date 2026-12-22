@@ -8,6 +8,7 @@
  *            rectangle and circle, blue hairline cross
  *   box      one black 20x10 box at (10,10)
  *   hair     one red hairline rectangle 30x15 at (10,10), nothing else
+ *   pensoff  as pens, in colours near but not equal to the pen colours (CorelDRAW's CMYK primaries)
  *   grey     grey steps for checking the halftone: 15x15 squares on a 20 mm pitch from x = 10.
  *            Row 1 (y = 10): greys 10 % .. 90 % dark, RGB 255 - round(2.55 * p) each channel.
  *            Row 2 (y = 30): greys 5 % .. 95 % dark in 10 % steps.
@@ -213,6 +214,14 @@ int wmain(int argc, wchar_t **argv)
         Hairline(dc, RGB(0, 255, 0));
         Rectangle(dc, X(50), Y(20), X(60), Y(30));
         Hairline(dc, RGB(0, 0, 255));
+        Rectangle(dc, X(45), Y(15), X(75), Y(35));
+    } else if (!wcscmp(design, L"pensoff")) {           /* pens in colours near, not equal to, the pens' */
+        Box(dc, RGB(0, 0, 0), 10, 10, 20, 20);
+        Hairline(dc, RGB(237, 28, 36));
+        Rectangle(dc, X(40), Y(10), X(80), Y(40));
+        Hairline(dc, RGB(0, 166, 81));
+        Rectangle(dc, X(50), Y(20), X(60), Y(30));
+        Hairline(dc, RGB(46, 49, 146));
         Rectangle(dc, X(45), Y(15), X(75), Y(35));
     } else if (!wcscmp(design, L"hair")) {
         Hairline(dc, RGB(255, 0, 0));

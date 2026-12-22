@@ -68,13 +68,13 @@ BEGIN
     AUTORADIOBUTTON "Relative", IDC_POS_RELATIVE, 14, 49, 130, 10
     AUTORADIOBUTTON "Center", IDC_POS_CENTER, 14, 63, 130, 10
     AUTOCHECKBOX    "Bottom Up", IDC_BOTTOMUP, 14, 86, 130, 10, WS_GROUP | WS_TABSTOP
-    GROUPBOX        "Scaling", -1, 7, 100, 148, 46
-    LTEXT           "X :", -1, 14, 115, 14, 8
-    EDITTEXT        IDC_SCALE_X, 30, 113, 40, 14, ES_AUTOHSCROLL | WS_GROUP
-    LTEXT           "/ 1000", -1, 74, 115, 30, 8
-    LTEXT           "Y :", -1, 14, 131, 14, 8
-    EDITTEXT        IDC_SCALE_Y, 30, 129, 40, 14, ES_AUTOHSCROLL
-    LTEXT           "/ 1000", -1, 74, 131, 30, 8
+    GROUPBOX        "Scaling ( / 1000 )", -1, 7, 100, 148, 46
+    LTEXT           "X :", -1, 14, 115, 12, 8
+    CONTROL         "", IDC_SCALE_X, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP | WS_GROUP, 26, 111, 100, 15
+    LTEXT           "", IDC_SCALE_X_VAL, 128, 115, 24, 8
+    LTEXT           "Y :", -1, 14, 131, 12, 8
+    CONTROL         "", IDC_SCALE_Y, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, 26, 127, 100, 15
+    LTEXT           "", IDC_SCALE_Y_VAL, 128, 131, 24, 8
     GROUPBOX        "Vector Function", -1, 163, 7, 140, 74
     AUTORADIOBUTTON "Normal", IDC_VEC_NORMAL, 170, 21, 126, 10, WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "All Raster", IDC_VEC_ALLRASTER, 170, 35, 126, 10
@@ -84,7 +84,7 @@ BEGIN
     AUTOCHECKBOX    "Distance :", IDC_CLUSTER, 170, 97, 50, 10, WS_GROUP | WS_TABSTOP
     EDITTEXT        IDC_CLUSTER_DIST, 222, 95, 44, 14, ES_AUTOHSCROLL
     LTEXT           "mm", -1, 270, 98, 20, 8
-    LTEXT           "Without Home skips the park move; Relative starts where the head is; Center centres the job on the head. Bottom Up engraves the bottom row first. All Raster engraves hairlines instead of cutting them; Vector Sorting cuts inner shapes first, Optimization Sorting the nearest next. Cluster engraves a pen's shapes closer than the distance as one block. Scaling makes the job n/1000 bigger (+) or smaller (-), -100 to 100.", -1, 7, 151, 296, 46
+    LTEXT           "", IDC_ADV_HELP, 7, 151, 296, 46
 END
 
 IDD_MERC_RASTER DIALOGEX 0, 0, 310, 200
