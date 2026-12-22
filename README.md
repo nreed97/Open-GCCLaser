@@ -236,3 +236,9 @@ docs/          see above
 
 GCC's original driver files aren't in this repo and must not be added. Numbers and rules worked out from
 them are documented with the address they came from.
+
+## License
+
+MIT: see [LICENSE](LICENSE). [NOTICE.md](NOTICE.md) lists what that doesn't cover: the MSPLOT sample
+(Microsoft, its own MIT license), the material derived from GCC's GL358 driver (its dither tables, GL358
+print captures and analysis notes), and GCC's trademarks.
